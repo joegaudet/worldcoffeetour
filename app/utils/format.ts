@@ -38,8 +38,8 @@ export const join = (...parts: (string | null | undefined)[]) =>
   parts.filter(Boolean).join(' · ');
 
 /**
- * The stacked layout: phones, and tablets held upright. The globe is above the deck and the
- * stop sheet comes up from the bottom. It must match the main media query in app.css.
+ * The stacked layout: phones and tablets held upright. The globe is above the deck and the stop
+ * sheet comes up from the bottom. A screen on its side uses the side layout, with the compact
+ * rules for short screens. It must match the main media query in app.css.
  */
-export const STACKED =
-  '(width <= 768px), (orientation: portrait) and (width <= 1100px)';
+export const STACKED = '(orientation: portrait) and (width <= 1100px)';
