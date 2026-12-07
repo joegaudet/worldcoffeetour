@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Rolodex to sheet · World Coffee Tour</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem("wct-theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");</script>
+<link rel="icon" type="image/png" href="/icon-64.png">
+<!-- The real site styles: the header, the dock and the stop sheet below use the site's own markup. -->
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+#map { position: fixed; inset: 0; z-index: 0; background: var(--space); }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+
+/* The variation switch: only in this mock-up. */
+.variant { position: fixed; z-index: 70; top: calc(4.4rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.5rem; padding: 4px 4px 4px 0.85rem; border-radius: 999px; background: var(--glass-strong); border: 1px dashed var(--primary); backdrop-filter: blur(14px); font: 500 0.72rem var(--font-mono); color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.variant button { border: 0; background: none; color: var(--foreground); font: 500 0.85rem var(--font-sans); text-transform: none; letter-spacing: 0; padding: 0.4rem 0.8rem; border-radius: 999px; cursor: pointer; }
+.variant button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+.variant-note { position: fixed; z-index: 70; top: calc(7.1rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0; max-width: min(34rem, calc(100vw - 2rem)); margin: 0; text-align: center; font-size: 0.82rem; color: var(--muted-foreground); text-wrap: balance; }
+body.has-sheet .variant-note { display: none; }
+@media (width > 768px) { body.has-sheet .variant { left: 22.5vw; } }
+
+/* The rolodex on the globe. */
+.rx { position: fixed; z-index: 22; inset: 0; pointer-events: none; perspective: 900px; }
+.rx > * { pointer-events: auto; }
+.rx-card { position: absolute; left: 1.5rem; top: 50%; width: 400px; max-width: calc(100vw - 2rem); margin-top: -58px; display: flex; gap: 1rem; align-items: center; padding: 12px 18px 12px 12px; border-radius: 18px; background: var(--glass-strong); border: 1px solid var(--glass-line); color: var(--foreground); text-decoration: none; box-shadow: 0 18px 40px rgb(0 0 0 / 35%); backdrop-filter: blur(14px); transform-origin: 50% 50% -60px; transition: transform 0.45s var(--ease-out), opacity 0.45s var(--ease-out), filter 0.45s var(--ease-out), left 0.6s var(--ease-out), top 0.6s var(--ease-out), width 0.6s var(--ease-out), margin 0.6s var(--ease-out); user-select: none; -webkit-user-drag: none; cursor: pointer; }
+.rx-card img, .rx-card .ph { width: 92px; height: 92px; border-radius: 12px; object-fit: cover; object-position: center; flex: none; background: var(--muted); pointer-events: none; transition: width 0.6s var(--ease-out), height 0.6s var(--ease-out); }
+.rx-card .t { display: grid; gap: 0.2rem; min-width: 0; }
+.rx-card .t b { font: 600 1.25rem/1.2 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rx-card .place { font: 500 0.8rem var(--font-mono); color: var(--muted-foreground); display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; overflow: hidden; }
+.rx-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.rx-ctrls { position: absolute; left: calc(1.5rem + 416px); top: 50%; translate: 0 -50%; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; transition: opacity 0.3s; }
+.rx-ctrls button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--glass-line); background: var(--glass-strong); color: var(--foreground); cursor: pointer; backdrop-filter: blur(8px); }
+.rx-ctrls .count { font: 500 0.75rem var(--font-mono); padding: 0.15rem 0.45rem; border-radius: 6px; background: var(--glass); }
+.rx-scrub { position: absolute; left: 1.5rem; bottom: 6.2rem; width: min(400px, calc(100vw - 3rem)); display: grid; gap: 0.25rem; padding: 0.6rem 0.9rem; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); transition: opacity 0.3s; }
+.rx-scrub input { width: 100%; accent-color: var(--primary); }
+.rx-scrub .yrs { display: flex; justify-content: space-between; font: 500 0.68rem var(--font-mono); color: var(--muted-foreground); }
+.rx-hint { font: 500 0.68rem var(--font-mono); color: var(--muted-foreground); }
+body.has-sheet .rx-scrub, body.has-sheet .rx-ctrls { opacity: 0; pointer-events: none; }
+
+/* V3: the rolodex docks at the top of the pane and keeps working there. */
+.rx.docked { z-index: 30; }
+.rx.docked .rx-card { box-shadow: 0 10px 30px rgb(0 0 0 / 18%); }
+.rx.docked .rx-ctrls { opacity: 1 !important; pointer-events: auto !important; flex-direction: row; translate: none; }
+.stop-sheet.v3 .sheet-inner { padding-top: 0; }
+.stop-sheet.v3 .sheet-top { display: none; }
+.stop-sheet .dock-space { display: none; }
+.stop-sheet.v3 .dock-space { display: block; height: var(--dock-h, 150px); }
+
+/* The sheet parts come in one after the other (V1 and V3). */
+.stagger > * { animation: rise-in 0.5s var(--ease-out) both; }
+.stagger > :nth-child(2) { animation-delay: 0.05s; } .stagger > :nth-child(3) { animation-delay: 0.1s; }
+.stagger > :nth-child(4) { animation-delay: 0.15s; } .stagger > :nth-child(5) { animation-delay: 0.2s; }
+.stagger > :nth-child(6) { animation-delay: 0.25s; } .stagger > :nth-child(n + 7) { animation-delay: 0.3s; }
+.stop-sheet.no-slide { animation: none; }
+.ghost { position: fixed; z-index: 40; margin: 0; pointer-events: none; }
+.hide { visibility: hidden; }
+
+@media (width <= 768px) {
+  .variant { top: auto; bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .variant > span { display: none; }
+  .variant-note { display: none; }
+  .rx-card { left: 0.75rem; width: calc(100% - 1.5rem); top: auto; bottom: 15rem; margin-top: 0; }
+  .rx-ctrls { left: auto; right: 0.75rem; top: auto; bottom: 21.5rem; translate: none; flex-direction: row; }
+  .rx-scrub { left: 0.75rem; width: calc(100% - 1.5rem); bottom: 10rem; }
+}
+@media (prefers-reduced-motion: reduce) { .rx-card { transition: opacity 0.2s; } .stagger > * { animation: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <a href="#" class="brand" id="home"><svg class="stamp brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><filter id="stamp-duo-s" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.33 0.5 0.17 0 0 0.33 0.5 0.17 0 0 0.33 0.5 0.17 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="0.10 0.55 0.95"/><feFuncG type="table" tableValues="0.06 0.35 0.86"/><feFuncB type="table" tableValues="0.03 0.18 0.76"/></feComponentTransfer></filter><clipPath id="stamp-face-s"><circle cx="32" cy="32" r="26"/></clipPath></defs><circle class="stamp-fill" cx="32" cy="32" r="31"/><image href="/joe.jpg" x="6" y="6" width="52" height="52" clip-path="url(#stamp-face-s)" filter="url(#stamp-duo-s)" preserveAspectRatio="xMidYMid slice"/></svg><span>World Coffee Tour</span></a>
+  <button class="search-btn" type="button" aria-label="Search, or press Command K"><span aria-hidden="true">⌕</span><span class="search-label">Search cafes, cities…</span><kbd>⌘K</kbd></button>
+  <nav class="site-nav" aria-label="Main"><a href="#" class="active" aria-current="page">Tour</a><a href="#">About</a></nav>
+  <button class="theme-btn" type="button" id="theme" aria-label="Switch theme"><span class="sun" aria-hidden="true">☀</span><span class="moon" aria-hidden="true">☾</span></button>
+</header>
+
+<div class="variant" role="group" aria-label="Transition variation"><span>Click a card ·</span>
+  <button type="button" data-v="1">1 · Morph</button>
+  <button type="button" data-v="2">2 · Page turn</button>
+  <button type="button" data-v="3">3 · Dock</button>
+</div>
+<p class="variant-note" id="note"></p>
+
+<main id="main" class="site-main"></main>
+<div class="rx" id="rx"></div>
+
+<nav class="dock" aria-label="Browse the tour">
+  <div class="dock-modes" role="group" aria-label="Browse by">
+    <button type="button" data-mode="regions" aria-pressed="false">Regions</button>
+    <button type="button" data-mode="timeline" aria-pressed="true">Timeline</button>
+  </div>
+  <div class="dock-strip dock-regions" id="regions" style="display: none"></div>
+  <div class="dock-strip dock-timeline" id="timeline"></div>
+</nav>
+
+<article class="stop-sheet" id="sheet" aria-labelledby="stop-title" hidden></article>
+<div id="map" aria-hidden="true"></div>
+
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script type="application/json" id="stops">[{"slug": "2015-01-04-cafe-gravity", "title": "Cafe Gravity", "city": "Calgary", "country": "Canada", "continent": "North America", "visited": "2015-01-04", "rating": "5", "lat": 51.0524577, "lng": -114.067287, "caption": "Science coffee birches #worldcoffeetour #giveadamn", "ig": "https://www.instagram.com/p/xcbbMkqPzl/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2015-01-04-cafe-gravity/0.jpg"]}, {"slug": "2015-03-14-18-grams", "title": "18 Grams", "city": "Kowloon", "country": "China", "continent": "Asia", "visited": "2015-03-14", "rating": "4", "lat": 22.316013, "lng": 114.1732214, "caption": "18 grams - cold brewed coffee #worldcoffeetour", "ig": "https://www.instagram.com/p/0MxuG7qP1g/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2015-03-14-18-grams/0.jpg"]}, {"slug": "2015-06-03-seaside-false-creek-south", "title": "Matchstick", "city": "Vancouver", "country": "Canada", "continent": "North America", "visited": "2015-06-03", "rating": "4", "lat": 49.2694409, "lng": -123.1359178, "caption": "Afternoon doing a bit o work #worldcoffeetour #worldbeertour", "ig": "https://www.instagram.com/p/3e4x9mKP9Q/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2015-06-03-seaside-false-creek-south/0.jpg"]}, {"slug": "2024-01-16-jingumae-4", "title": "Hipster coffee in Tokyo", "city": "Shibuya", "country": "Japan", "continent": "Asia", "visited": "2024-01-16", "rating": "5+", "lat": 35.6693687, "lng": 139.7099053, "caption": "Located some fine hipster coffee in Tokyo #coffeearoundtheworld", "ig": "https://www.instagram.com/p/C2LgS4CBBvc/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-16-jingumae-4/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-16-jingumae-4/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-16-jingumae-4/2.jpg"]}, {"slug": "2024-01-16-koffee-mameya", "title": "Koffee Mameya", "city": "Tokyo", "country": "Japan", "continent": "Asia", "visited": "2024-01-16", "rating": "5+", "lat": 35.6684763, "lng": 139.7108953, "caption": "Possibly the best coffee experience I’ve had to date, amazing recommendation from a workmate.\n#worldcoffeetour", "ig": "https://www.instagram.com/p/C2LtbEERBnq/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-16-koffee-mameya/0.jpg"]}, {"slug": "2024-01-17-atelier-head-porter", "title": "Atelier Head Porter", "city": "Shibuya", "country": "Japan", "continent": "Asia", "visited": "2024-01-17", "rating": "3", "lat": 35.664594, "lng": 139.6997717, "caption": "Last coffee post from Tokyo, amazing French press before I hop on the 🚄 to Osaka #worldcoffeetour", "ig": "https://www.instagram.com/p/C2MBMRSRIJD/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-17-atelier-head-porter/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-17-atelier-head-porter/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-17-atelier-head-porter/2.jpg"]}, {"slug": "2024-01-18-glitch-coffee-roasters", "title": "Glitch Coffee & Roasters", "city": "Osaka", "country": "Japan", "continent": "Asia", "visited": "2024-01-18", "rating": "5+", "lat": 34.6936643, "lng": 135.4955293, "caption": "Ok, Japan just keeps slaying it with the cafe game, this spot was in the bottom of an office tower featured vintage over stuffed seating, vinyl spinning, and espresso gin martini that was Next. level.\n#worldcoffeetour", "ig": "https://www.instagram.com/p/C2O4f_CRCGg/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-18-glitch-coffee-roasters/0.jpg"]}, {"slug": "2024-01-18-another-excellent-stop-on-the-worldcoffeetour-this", "title": "Coffee, wine and donuts", "city": "Kita Ward", "country": "Japan", "continent": "Asia", "visited": "2024-01-18", "rating": "5+", "lat": 34.6934048, "lng": 135.4955867, "caption": "Another excellent stop on the #worldcoffeetour this super cool spot boasts freshly roasted beans and wine by the glass, and delicious donuts.", "ig": "https://www.instagram.com/p/C2Ojt2JxXIn/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-18-another-excellent-stop-on-the-worldcoffeetour-this/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-18-another-excellent-stop-on-the-worldcoffeetour-this/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-18-another-excellent-stop-on-the-worldcoffeetour-this/2.jpg"]}, {"slug": "2024-01-19-大阪府済生会中津病院", "title": "Shipping container cafe, Nakazakicho", "city": "Osaka", "country": "Japan", "continent": "Asia", "visited": "2024-01-19", "rating": "5+", "lat": 34.7082118, "lng": 135.4954862, "caption": "Another great stop on the #worldcoffeetour Osaka edition, a cool shipping container cafe that just opened in Nakazakicho a hipster neighbour that somehow escaped destruction during the war. The flair produced fantastic espresso.", "ig": "https://www.instagram.com/p/C2RuOwURrJ-/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-%E5%A4%A7%E9%98%AA%E5%BA%9C%E6%B8%88%E7%94%9F%E4%BC%9A%E4%B8%AD%E6%B4%A5%E7%97%85%E9%99%A2/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-%E5%A4%A7%E9%98%AA%E5%BA%9C%E6%B8%88%E7%94%9F%E4%BC%9A%E4%B8%AD%E6%B4%A5%E7%97%85%E9%99%A2/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-%E5%A4%A7%E9%98%AA%E5%BA%9C%E6%B8%88%E7%94%9F%E4%BC%9A%E4%B8%AD%E6%B4%A5%E7%97%85%E9%99%A2/2.jpg"]}, {"slug": "2024-01-19-jingumae-4", "title": "Roaster cafe, Nakazakicho", "city": "Shibuya", "country": "Japan", "continent": "Asia", "visited": "2024-01-19", "rating": "5+", "lat": 35.6693687, "lng": 139.7099053, "caption": "Another cool cafe in Nakazakicho - this one giving very 33 acres vibes. They also had their own roaster which is something you don’t see too often.\n#worldcoffeetour", "ig": "https://www.instagram.com/p/C2RuS6yxEqZ/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-jingumae-4/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-jingumae-4/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-jingumae-4/2.jpg"]}, {"slug": "2024-01-20-muromachi-street", "title": "Sneaky wine and coffee bar", "city": "Kyoto", "country": "Japan", "continent": "Asia", "visited": "2024-01-20", "rating": "4", "lat": 34.9989933, "lng": 135.7581573, "caption": "Kyoto coming in hard at the end of leg one of the Japan trip, another sneaky wine and coffee bar. #worlcoffeetour", "ig": "https://www.instagram.com/p/C2UrezJxomY/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-muromachi-street/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-muromachi-street/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-muromachi-street/2.jpg"]}, {"slug": "2024-01-20-cafe-kitsune", "title": "Cafe Kitsune", "city": "Kyoto", "country": "Japan", "continent": "Asia", "visited": "2024-01-20", "rating": "5", "lat": 35.0095976, "lng": 135.7601051, "caption": "Today’s entrance in the #worldcoffeetour Kyoto edition, beautiful cafe on a park.", "ig": "https://www.instagram.com/p/C2UXNRpRait/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-cafe-kitsune/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-cafe-kitsune/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-cafe-kitsune/2.jpg"]}, {"slug": "2024-01-23-national-highway-route-148", "title": "On-slope flat whites", "city": "Hakuba", "country": "Japan", "continent": "Asia", "visited": "2024-01-23", "rating": "3", "lat": 36.6633649, "lng": 137.8263725, "caption": "On slope edition of the #worldcoffeetour - from Melbourne so we drink flat whites.", "ig": "https://www.instagram.com/p/C2b0p6WRYpL/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-23-national-highway-route-148/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-23-national-highway-route-148/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-23-national-highway-route-148/2.jpg"]}, {"slug": "2024-01-24-cafe-cubanos", "title": "Cafe Cubanos", "city": "Hakuba", "country": "Japan", "continent": "Asia", "visited": "2024-01-24", "rating": "4", "lat": 42.8589999, "lng": 140.7055636, "caption": "Another stop on the #worldcoffeetour, forgot to take a shot of the “long black” I had, sure was tasty tho.", "ig": "https://www.instagram.com/p/C2eYUtGxy6t/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-24-cafe-cubanos/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-24-cafe-cubanos/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-24-cafe-cubanos/2.jpg"]}, {"slug": "2024-01-25-worldcoffeetour-still-alive-with-a-late-night-haku", "title": "Late-night roaster, Hakuba", "city": "Hakuba", "country": "Japan", "continent": "Asia", "visited": "2024-01-25", "rating": "5+", "lat": 36.6954707, "lng": 137.863226, "caption": "#worldcoffeetour still alive with a late night hakuba edition, amazing little coffee roaster.", "ig": "https://www.instagram.com/p/C2hP8sIRvX6/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-25-worldcoffeetour-still-alive-with-a-late-night-haku/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-25-worldcoffeetour-still-alive-with-a-late-night-haku/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-25-worldcoffeetour-still-alive-with-a-late-night-haku/2.jpg"]}, {"slug": "2024-01-27-atmos-ginza", "title": "Cafe at MUJI Ginza", "city": "Tokyo", "country": "Japan", "continent": "Asia", "visited": "2024-01-27", "rating": "3", "lat": 35.6732986, "lng": 139.7654733, "caption": "Cafe in the top of the 7 floor muji headquarters which included a hotel.\n#worldcoffeetour", "ig": "https://www.instagram.com/p/C2n1lu2h97l/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-27-atmos-ginza/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-27-atmos-ginza/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-27-atmos-ginza/2.jpg"]}, {"slug": "2024-01-28-final-entry-in-the-worldcoffeetour-japan-edition-t", "title": "Glitch Coffee & Roasters (the OG)", "city": "Chuo City", "country": "Japan", "continent": "Asia", "visited": "2024-01-28", "rating": "5+", "lat": 35.668888, "lng": 139.768673, "caption": "Final entry in the #worldcoffeetour Japan edition, this is the OG glitch, a big shout out to @insta_msa my line mate and company for this amazing last coffee experience.", "ig": "https://www.instagram.com/p/C2oPhSRR9rp/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-28-final-entry-in-the-worldcoffeetour-japan-edition-t/0.jpg"]}, {"slug": "2024-08-28-12", "title": "Coffeewerk + Press", "city": "Galway", "country": "Ireland", "continent": "Europe", "visited": "2024-08-28", "rating": "5+", "lat": 53.2695442, "lng": -9.0762528, "caption": "Amazing stop on the #worldcoffeetour with @turnerbri. Voted best cafe in Ireland 6 years in a row, @coffeewerkandpress features immaculate coffee, and an incredible space filled with interesting art and curated hipster merch, highly recommend if you find yourself in Galway.", "ig": null, "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-28-12/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-28-12/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-28-12/2.jpg"]}, {"slug": "2024-08-30-bear-mrkt", "title": "Bear Mrkt", "city": "Dublin", "country": "Ireland", "continent": "Europe", "visited": "2024-08-30", "rating": "4", "lat": 53.3373678, "lng": -6.251787, "caption": "Another stop on the Dublin leg of the #worldcoffeetour, delicious americano and a sweat treat", "ig": "https://www.instagram.com/p/C_Sw5HOs99E/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-bear-mrkt/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-bear-mrkt/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-bear-mrkt/2.jpg"]}, {"slug": "2024-08-30-kaph", "title": "Kaph", "city": "Dublin", "country": "Ireland", "continent": "Europe", "visited": "2024-08-30", "rating": "5", "lat": 53.3425924, "lng": -6.2633012, "caption": "A highly recommended stop on the #worldcoffeetour in Dublin. Featured here, a “Noisette”!", "ig": "https://www.instagram.com/p/C_Sz5FsMKKh/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-kaph/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-kaph/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-kaph/2.jpg"]}, {"slug": "2024-11-13-1366", "title": "Fahrenheit Coffee", "city": "Toronto", "country": "Canada", "continent": "North America", "visited": "2024-11-13", "rating": "4", "lat": 43.6496914, "lng": -79.4279235, "caption": "Fahrenheit Coffee #worldcoffeetour", "ig": "https://www.instagram.com/p/DCUmVavxeiF/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-13-1366/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-13-1366/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-13-1366/2.jpg"]}, {"slug": "2024-11-14-great-stop-on-the-worldcoffeetour-in-kensington-ma", "title": "Kensington Market stop", "city": "Toronto", "country": "Canada", "continent": "North America", "visited": "2024-11-14", "rating": "5+", "lat": 43.6544546, "lng": -79.4018767, "caption": "Great stop on the #worldcoffeetour in Kensington Market, YYZ continues to be amazing.", "ig": "https://www.instagram.com/p/DCVxAMYxwwS/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-14-great-stop-on-the-worldcoffeetour-in-kensington-ma/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-14-great-stop-on-the-worldcoffeetour-in-kensington-ma/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-14-great-stop-on-the-worldcoffeetour-in-kensington-ma/2.jpg"]}, {"slug": "2024-11-15-a-toronto-classic-voodoo-child-on-college-the-last", "title": "Voodoo Child", "city": "Toronto", "country": "Canada", "continent": "North America", "visited": "2024-11-15", "rating": "4", "lat": 43.65706, "lng": -79.405553, "caption": "A Toronto classic, Voodoo Child on College, the last time I was in this cafe was in much less happy circumstances for the funeral of @jamesgolick, incidentally the person I lifted the #worldcoffeetour habit from. Gone but never forgotten.", "ig": "https://www.instagram.com/p/DCZa_bDxH3a/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-15-a-toronto-classic-voodoo-child-on-college-the-last/0.jpg"]}, {"slug": "2024-11-16-buno-giorno-caffe-panini", "title": "Buno Giorno Caffe & Panini", "city": "Toronto", "country": "Canada", "continent": "North America", "visited": "2024-11-16", "rating": "5", "lat": 43.6228894, "lng": -79.5195451, "caption": "Second last day in TO before I head to NYC, took a beautiful stroll through High park (check out this gorgeous tree I found….) and yet another cheeky stop on the #worldcoffeetour Buno on Queen west, cute blue motif, great espresso.", "ig": "https://www.instagram.com/p/DCck8VgRkbp/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-16-buno-giorno-caffe-panini/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-16-buno-giorno-caffe-panini/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-16-buno-giorno-caffe-panini/2.jpg"]}, {"slug": "2024-11-16-milkys", "title": "Milky's", "city": "Toronto", "country": "Canada", "continent": "North America", "visited": "2024-11-16", "rating": "4", "lat": 43.6522487, "lng": -79.406892, "caption": "Cute little stop on the #worldcoffeetour neighbourhood spot of my gracious hosts Milky’s - espresso was very much on point", "ig": "https://www.instagram.com/p/DCcFdXxxIlH/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-16-milkys/0.jpg"]}, {"slug": "2024-11-18-toronto-leg-of-the-trip-coming-to-a-close-one-last", "title": "Made Rite", "city": "Toronto", "country": "Canada", "continent": "North America", "visited": "2024-11-18", "rating": "5+", "lat": 43.6529591, "lng": -79.4040933, "caption": "Toronto leg of the trip coming to a close, one last stop on the #worldcoffeetour, Made Rite, a super cool new cafe with a Lego espresso machine that some one obviously needs to buy for me.", "ig": "https://www.instagram.com/p/DChOR58RbN4/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-18-toronto-leg-of-the-trip-coming-to-a-close-one-last/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-18-toronto-leg-of-the-trip-coming-to-a-close-one-last/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-18-toronto-leg-of-the-trip-coming-to-a-close-one-last/2.jpg"]}, {"slug": "2024-11-21-east-river-esplanade", "title": "Coffee Check", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-21", "rating": "5", "lat": 40.7319701, "lng": -73.9729708, "caption": "So it turns out Brooklyn is where the goods are, found this brand new place in green point @coffeechecknyc, amazingly friendly staff gave me a list of recos for both coffee and food. We’ll have them to thank for the improvement of the #worldcoffeetour NYC leg", "ig": "https://www.instagram.com/p/DCpe9LkTw_k/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-21-east-river-esplanade/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-21-east-river-esplanade/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-21-east-river-esplanade/2.jpg"]}, {"slug": "2024-11-23-105", "title": "Bklyn Macs", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-23", "rating": "5", "lat": 40.6848004, "lng": -73.9642992, "caption": "Unreal stop on the #worldcoffeetour @bklynmacs in the east village. The best ice cream sandwich I have ever had in my life, and superb espresso.", "ig": "https://www.instagram.com/p/DCuCTruPvIe/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-23-105/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-23-105/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-23-105/2.jpg"]}, {"slug": "2024-11-25-amazing-stop-on-the-worldcoffeetour-in-dumbo-bk-ar", "title": "% Arabica", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-25", "rating": "5", "lat": 40.702598, "lng": -73.994138, "caption": "Amazing stop on the #worldcoffeetour in Dumbo BK % arabica.", "ig": "https://www.instagram.com/p/DCzaXgKyVin/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-25-amazing-stop-on-the-worldcoffeetour-in-dumbo-bk-ar/0.jpg"]}, {"slug": "2024-11-26-16", "title": "Art Shack Cafe Bar", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-26", "rating": "4", "lat": 40.7053941, "lng": -73.9325271, "caption": "Bed-Stuy stop on the #wordcofeetour @artshackcafebar super friendly staff, with a neat ceramics store inside.", "ig": "https://www.instagram.com/p/DC2DwT-SR30/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-26-16/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-26-16/1.jpg"]}, {"slug": "2024-11-26-gloomy-day-walk-on-the-worldcoffeetour-pairs-nicel", "title": "Coffee Project New York", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-26", "rating": "5", "lat": 40.707122, "lng": -74.004987, "caption": "Gloomy day walk on the #worldcoffeetour pairs nicely with a single origin pour over from @coffeeprojectny and the amazing tunes of @trophywifeofficial (I’ve had them in loop since Friday night)", "ig": "https://www.instagram.com/p/DC11tLsxItj/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-26-gloomy-day-walk-on-the-worldcoffeetour-pairs-nicel/0.jpg"]}, {"slug": "2024-11-27-orleans", "title": "Til Death", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-27", "rating": "5+", "lat": 40.6976123, "lng": -73.9283362, "caption": "Probably the coolest stop on the #worldcoffeetour nyc leg. @tildeathnyc", "ig": "https://www.instagram.com/p/DC5Je9YSFQW/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-27-orleans/0.jpg"]}, {"slug": "2024-11-29-16", "title": "SEY Coffee", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-29", "rating": "5", "lat": 40.7053941, "lng": -73.9325271, "caption": "SEY Cafe in Bushwick, highly recommend by all the coffee dorks I’ve met on this trip. #worldcoffeetour", "ig": "https://www.instagram.com/p/DC-CpiCRRb_/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-29-16/0.jpg"]}, {"slug": "2024-11-29-k-found-some-more-good-coffee-in-fidi-black-fox-wo", "title": "Black Fox Coffee", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-11-29", "rating": "4", "lat": 40.7054219, "lng": -73.9323788, "caption": "K found some more good coffee in FIDI, black fox. #worldcoffeetour", "ig": "https://www.instagram.com/p/DC9vxhCR1vv/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-29-k-found-some-more-good-coffee-in-fidi-black-fox-wo/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-29-k-found-some-more-good-coffee-in-fidi-black-fox-wo/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-29-k-found-some-more-good-coffee-in-fidi-black-fox-wo/2.jpg"]}, {"slug": "2024-12-02-conwell-coffee-hall", "title": "Conwell Coffee Hall", "city": "New York", "country": "United States", "continent": "North America", "visited": "2024-12-02", "rating": "4", "lat": 40.7054382, "lng": -74.0091433, "caption": "Final stop on the nyc #worldcoffeetour amazing breakfast sammich", "ig": "https://www.instagram.com/p/DDFTngax936/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-02-conwell-coffee-hall/0.jpg"]}, {"slug": "2024-12-16-22", "title": "First stop in CDMX", "city": "Mexico City", "country": "Mexico", "continent": "North America", "visited": "2024-12-16", "rating": "4", "lat": 19.4149387, "lng": -99.1703631, "caption": "Made it to CDMX safe and sound, I may be too old for red eye flights. Nothing a little coffee from the first stop on the #worldcoffeetour Mexico edition (it may include some tacos as well)", "ig": "https://www.instagram.com/p/DDptvhvzBda/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-16-22/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-16-22/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-16-22/2.jpg"]}, {"slug": "2024-12-17-brown-caffeine-lab", "title": "Brown Caffeine Lab", "city": "Mexico City", "country": "Mexico", "continent": "North America", "visited": "2024-12-17", "rating": "5+", "lat": 19.4068846, "lng": -99.1599318, "caption": "Probably the best stop on the #worldcoffeetour in CDMX so far, brown caffeine lab, they roast their own beans and are clearly Star Wars fans. Drink is a cold brew and tonic with a squeeze of orange, incredible.", "ig": "https://www.instagram.com/p/DDsZganzrxE/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-17-brown-caffeine-lab/0.jpg"]}, {"slug": "2024-12-17-162", "title": "Day two in CDMX", "city": "Mexico City", "country": "Mexico", "continent": "North America", "visited": "2024-12-17", "rating": "4", "lat": 19.410032, "lng": -99.1786124, "caption": "Day two on #worldcoffeetour CDMX version, @tinaaluu and I are on the struggle bus today, some combination of altitude, air quality, and mezcal. The city has they extremely lovely boulevards which made for a nice walk this morning.", "ig": "https://www.instagram.com/p/DDsM917To74/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-17-162/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-17-162/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-17-162/2.jpg"]}, {"slug": "2024-12-18-1", "title": "The designey one", "city": "Mexico City", "country": "Mexico", "continent": "North America", "visited": "2024-12-18", "rating": "5+", "lat": 19.4209591, "lng": -99.2600282, "caption": "The most “designey” shop so far on the #worldcoffeetour in CDMX - super cool space and first time I’ve seen a slayer single group head in the wild. Espresso was perfection.", "ig": "https://www.instagram.com/p/DDudNV1RZpf/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-18-1/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-18-1/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-18-1/2.jpg"]}, {"slug": "2024-12-19-circuito-bicentenario", "title": "La Romana", "city": "Mexico City", "country": "Mexico", "continent": "North America", "visited": "2024-12-19", "rating": "5", "lat": 19.4188633, "lng": -99.1779091, "caption": "La Romana in Roma Norte - funky like cafe I found while @tinaaluu recovers from last nice #worldcoffeetour", "ig": "https://www.instagram.com/p/DDxVyiixkWV/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-19-circuito-bicentenario/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-19-circuito-bicentenario/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-19-circuito-bicentenario/2.jpg"]}, {"slug": "2024-12-21-calle-orquídea", "title": "Boulevard americano", "city": "Mexico City", "country": "Mexico", "continent": "North America", "visited": "2024-12-21", "rating": "4", "lat": 19.2611115, "lng": -99.0036244, "caption": "I don’t know how I will go back to non boulevard life… it’s just better, quick lil stop for an americano on my walk today. #worldcoffeetour", "ig": "https://www.instagram.com/p/DD3CgPmocxM/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-21-calle-orqu%C3%ADdea/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-21-calle-orqu%C3%ADdea/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-21-calle-orqu%C3%ADdea/2.jpg"]}, {"slug": "2024-12-24-extremely-charming-southern-alberta-stop-of-the-wo", "title": "Seeds", "city": "Pincher Creek", "country": "Canada", "continent": "North America", "visited": "2024-12-24", "rating": "4", "lat": 49.4857337, "lng": -113.9475802, "caption": "Extremely charming southern Alberta stop of the #worldcoffeetour Seeds in pincher creak.", "ig": "https://www.instagram.com/p/DD-LhgdS1ku/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-24-extremely-charming-southern-alberta-stop-of-the-wo/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-24-extremely-charming-southern-alberta-stop-of-the-wo/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-24-extremely-charming-southern-alberta-stop-of-the-wo/2.jpg"]}, {"slug": "2024-12-28-eagle-summit", "title": "Kicking Horse Cafe", "city": "Invermere", "country": "Canada", "continent": "North America", "visited": "2024-12-28", "rating": "3", "lat": 50.5188714, "lng": -116.0164177, "caption": "Invermere stop on the #worldcoffeetour a koots classic, kicking horse cafe.", "ig": "https://www.instagram.com/p/DEI34qLzIvm/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-28-eagle-summit/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-28-eagle-summit/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-28-eagle-summit/2.jpg"]}, {"slug": "2024-12-30-cute-little-cafe-on-the-worldcpffeetour-in-inverme", "title": "Stolen Church", "city": "Invermere", "country": "Canada", "continent": "North America", "visited": "2024-12-30", "rating": "4", "lat": 50.5048349, "lng": -116.027624, "caption": "Cute little cafe on the #worldcpffeetour in Invermere, stolen church.", "ig": "https://www.instagram.com/p/DEMPCo-ROFj/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-30-cute-little-cafe-on-the-worldcpffeetour-in-inverme/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-30-cute-little-cafe-on-the-worldcpffeetour-in-inverme/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-30-cute-little-cafe-on-the-worldcpffeetour-in-inverme/2.jpg"]}, {"slug": "2025-01-07-just-cause-iâm-home-doesnât-mean-the-coffee-posts-", "title": "Fife Bakery", "city": "Vancouver", "country": "Canada", "continent": "North America", "visited": "2025-01-07", "rating": "5+", "lat": 49.2681492, "lng": -123.103239, "caption": "Just cause I’m home doesn’t mean the coffee posts will stop, incredible pour over and sweet treats at @fifebakery in mount pleasant. #worldcoffeetour", "ig": "https://www.instagram.com/p/DEik7W9zt3M/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-07-just-cause-i%C3%A2m-home-doesn%C3%A2t-mean-the-coffee-posts-/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-07-just-cause-i%C3%A2m-home-doesn%C3%A2t-mean-the-coffee-posts-/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-07-just-cause-i%C3%A2m-home-doesn%C3%A2t-mean-the-coffee-posts-/2.jpg"]}, {"slug": "2025-01-08-revolver", "title": "Revolver", "city": "Vancouver", "country": "Canada", "continent": "North America", "visited": "2025-01-08", "rating": "5", "lat": 49.2831716, "lng": -123.109459, "caption": "The OG and undisputed champion of the #worldcoffeetour @revolvercoffee", "ig": "https://www.instagram.com/p/DEk5KrFT__P/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-08-revolver/0.jpg"]}, {"slug": "2025-01-10-mercato-di-luigi", "title": "Mercato di Luigi", "city": "Vancouver", "country": "Canada", "continent": "North America", "visited": "2025-01-10", "rating": "5", "lat": 49.25955665, "lng": -123.09132601237658, "caption": "Was dropping off a Japanese mug I got to get repaired and stumbled across @mercatodiluigi for an afternoon americano, must return for the pasta which looked unreal.\n\n#worldcoffeetour", "ig": "https://www.instagram.com/p/DEqUm4tTUHC/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-10-mercato-di-luigi/0.jpg"]}, {"slug": "2025-01-16-beatty-street", "title": "Annabelle's Coffee and Pastries", "city": "Vancouver", "country": "Canada", "continent": "North America", "visited": "2025-01-16", "rating": "5", "lat": 49.278885, "lng": -123.1120399, "caption": "Fun lil coffee and lunch date with @rsupeene at Annabelle’s coffee and pastries, delicious coffee and treats. #worldcoffeetour", "ig": "https://www.instagram.com/p/DE52YXxypU5/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-16-beatty-street/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-16-beatty-street/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-16-beatty-street/2.jpg"]}, {"slug": "2025-01-25-cute-little-redwood-city-stop-on-the-worldcoffeeto", "title": "The Baker Next Door", "city": "Redwood City", "country": "United States", "continent": "North America", "visited": "2025-01-25", "rating": "5", "lat": 37.4856333, "lng": -122.226089, "caption": "Cute little Redwood City stop on the #worldcoffeetour completely with delightful sweet treats. @thebakernextdoor_rwc", "ig": "https://www.instagram.com/p/DFQlWpkydQ6/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-25-cute-little-redwood-city-stop-on-the-worldcoffeeto/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-25-cute-little-redwood-city-stop-on-the-worldcoffeeto/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-25-cute-little-redwood-city-stop-on-the-worldcoffeeto/2.jpg"]}, {"slug": "2025-02-27-metropolis-coffee", "title": "Metropolis Coffee", "city": "Denver", "country": "United States", "continent": "North America", "visited": "2025-02-27", "rating": "4", "lat": 39.7578998, "lng": -104.9841578, "caption": "Slick cafe and first stop on the Denver leg of the #worldcoffeetour - @metropolis.coffeebar  on RINO", "ig": "https://www.instagram.com/p/DGlxNJYTH5u/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-27-metropolis-coffee/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-27-metropolis-coffee/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-27-metropolis-coffee/2.jpg"]}, {"slug": "2025-02-28-off-to-copper-mountain-for-the-first-ski-day-of-th", "title": "Lula Rose General", "city": "Denver", "country": "United States", "continent": "North America", "visited": "2025-02-28", "rating": "5", "lat": 39.7400198, "lng": -104.9463467, "caption": "Off to Copper Mountain for the first ski day of the trip, but first a quick stop on the #worldcoffeetour - @lularosegeneral cute cafe in Denver with great breakfast sandos and delicious beans.", "ig": "https://www.instagram.com/p/DGnqtgIJbhE/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-28-off-to-copper-mountain-for-the-first-ski-day-of-th/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-28-off-to-copper-mountain-for-the-first-ski-day-of-th/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-28-off-to-copper-mountain-for-the-first-ski-day-of-th/2.jpg"]}, {"slug": "2025-03-02-the-perk", "title": "The Perk", "city": "Winter Park", "country": "United States", "continent": "North America", "visited": "2025-03-02", "rating": "4", "lat": 39.91738435, "lng": -105.78361945, "caption": "Great lil Cafe in Fraser, CO provided us with much needed driving fuel for the day.\n\n#worldcoffeetour", "ig": "https://www.instagram.com/p/DGuGh21xF1f/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-02-the-perk/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-02-the-perk/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-02-the-perk/2.jpg"]}, {"slug": "2025-03-05-w-cafe", "title": "Tributary Coffee Roasters", "city": "Gunnison", "country": "United States", "continent": "North America", "visited": "2025-03-05", "rating": "4", "lat": 38.5448245, "lng": -106.9266417, "caption": "Getting ready to roast some beans at @tributary_coffee_roasters in Gunnison, biscuit egg sando was on point too!\n#worldcoffeetour", "ig": "https://www.instagram.com/p/DG1BsLSxvrA/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-05-w-cafe/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-05-w-cafe/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-05-w-cafe/2.jpg"]}, {"slug": "2025-03-06-1323", "title": "Coffee Bear", "city": "Silverton", "country": "United States", "continent": "North America", "visited": "2025-03-06", "rating": "4", "lat": 37.8127728, "lng": -107.6633928, "caption": "Morning cup of joe before our _massive_ day at silverton, the adorable @coffeebearsilverton, everyone on our day recognized @sarahkaysmith’s breakfast burrito. \n\nThe dark star was fantastic.\n\n#worldcoffeetour", "ig": "https://www.instagram.com/p/DG4P0JkxOw8/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-06-1323/0.jpg"]}, {"slug": "2025-03-17-amplified", "title": "Amplified", "city": "Kamloops", "country": "Canada", "continent": "North America", "visited": "2025-03-17", "rating": "5", "lat": 50.6757153, "lng": -120.3298703, "caption": "“Going to Kamloops, high on skunk doobs, driving in my Volkswagen van oh yes I am” \n\nRoad refule in Kamloops before taking on the coke, great cafe attached to the public library.\n\n#worldcoffeetour", "ig": "https://www.instagram.com/p/DHT7x-USdZC/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-17-amplified/0.jpg"]}, {"slug": "2025-03-17-been-a-lil-silent-on-socials-this-week-as-iâve-bee", "title": "Dose Coffee", "city": "Revelstoke", "country": "Canada", "continent": "North America", "visited": "2025-03-17", "rating": "5+", "lat": 50.9979362, "lng": -118.1959107, "caption": "Been a lil silent on socials this week as I’ve been busy getting after it, great stop on the #worldcoffeetour in revelstoke, @dosecoffeerevelstoke fantastic sammmiches, and it turns into a stellar Italian spot at night.", "ig": "https://www.instagram.com/p/DHT40NaS1if/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-17-been-a-lil-silent-on-socials-this-week-as-i%C3%A2ve-bee/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-17-been-a-lil-silent-on-socials-this-week-as-i%C3%A2ve-bee/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-17-been-a-lil-silent-on-socials-this-week-as-i%C3%A2ve-bee/2.jpg"]}, {"slug": "2025-04-19-as-a-man-that-loves-a-good-saunter-this-cafe-caugh", "title": "Saunter", "city": "Vancouver", "country": "Canada", "continent": "North America", "visited": "2025-04-19", "rating": "5", "lat": 49.282515, "lng": -123.111296, "caption": "As a man that loves a good saunter this cafe caught my eye, checks all the Gastown hipster cafe boxes, and has a super cool back courtyard to boot. #worldcoffeetour @saunter.coffee", "ig": "https://www.instagram.com/p/DIo-NXIzoRN/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-04-19-as-a-man-that-loves-a-good-saunter-this-cafe-caugh/0.jpg"]}, {"slug": "2025-04-30-tv-dinner-market-café", "title": "TV Dinner Market & Café", "city": "Vancouver", "country": "Canada", "continent": "North America", "visited": "2025-04-30", "rating": "5", "lat": 49.268772, "lng": -123.145147, "caption": "Was over on the other side of the Burrard bridge today getting some new steel for my skate in advance of summer hockey and stumbled across @tvdinnershop - a dope little bodega with some local fare and great coffee in the heart of sports / car dealership country. #worldcoffeetour", "ig": "https://www.instagram.com/p/DJFfi4FzIuI/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-04-30-tv-dinner-market-caf%C3%A9/0.jpg"]}, {"slug": "2025-05-16-salt-lake-roasting-company", "title": "Salt Lake Roasting Company", "city": "Salt Lake City", "country": "United States", "continent": "North America", "visited": "2025-05-16", "rating": "5", "lat": 40.7604184, "lng": -111.867314, "caption": "And of course had to make a quick little stop on the #worldcoffeetour in SLC cool little shop that roasts their own beans and makes a might fine cold brew", "ig": "https://www.instagram.com/p/DJuhsg2xZpf/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-16-salt-lake-roasting-company/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-16-salt-lake-roasting-company/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-16-salt-lake-roasting-company/2.jpg"]}, {"slug": "2025-05-17-took-a-walk-through-slc-today-and-found-hallowedgr", "title": "Hallowed Grounds", "city": "Salt Lake City", "country": "United States", "continent": "North America", "visited": "2025-05-17", "rating": "5", "lat": 40.7609867, "lng": -111.8828778, "caption": "Took a walk through SLC today and found @hallowedgrounds801 a cool cafe in an old church turned market for weirdos and tattoos (sadly the tattoo parlour was closed) another great stop on the #worldcoffeetour", "ig": "https://www.instagram.com/p/DJxWoozRWHz/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-17-took-a-walk-through-slc-today-and-found-hallowedgr/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-17-took-a-walk-through-slc-today-and-found-hallowedgr/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-17-took-a-walk-through-slc-today-and-found-hallowedgr/2.jpg"]}, {"slug": "2025-07-06-whistler-classic-spot-on-the-worldcoffeetour-the-a", "title": "Alpine Cafe", "city": "Whistler", "country": "Canada", "continent": "North America", "visited": "2025-07-06", "rating": "3", "lat": 50.1487015, "lng": -122.9625653, "caption": "Whistler classic spot on the #worldcoffeetour the Alpine cafe, great break and friendly vibes, they’ve added heaps of capacity since I was last here.", "ig": "https://www.instagram.com/p/DLxr2Gtymz1/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-06-whistler-classic-spot-on-the-worldcoffeetour-the-a/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-06-whistler-classic-spot-on-the-worldcoffeetour-the-a/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-06-whistler-classic-spot-on-the-worldcoffeetour-the-a/2.jpg"]}, {"slug": "2025-07-18-great-lil-surprise-cafe-on-the-yyc-worldcoffeetour", "title": "I Love You Coffee Shop", "city": "Calgary", "country": "Canada", "continent": "North America", "visited": "2025-07-18", "rating": "5", "lat": 51.0399777, "lng": -114.0712532, "caption": "Great lil surprise cafe on the YYC #worldcoffeetour @iloveyoucoffeeshop friendly folks, great coffee, and vinyl.", "ig": "https://www.instagram.com/p/DMRPZYGSSGd/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-18-great-lil-surprise-cafe-on-the-yyc-worldcoffeetour/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-18-great-lil-surprise-cafe-on-the-yyc-worldcoffeetour/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-18-great-lil-surprise-cafe-on-the-yyc-worldcoffeetour/2.jpg"]}, {"slug": "2025-08-04-hide-seek-coffee", "title": "Hide & Seek Coffee", "city": "Oak Bay", "country": "Canada", "continent": "North America", "visited": "2025-08-04", "rating": "4", "lat": 48.426404, "lng": -123.3155807, "caption": "Because I am who I am, #worldcoffeetour Victoria edition, @hideandseekcoffee cute cafe in oak bay, spinning vinyl and bring millennials and boomers together.", "ig": "https://www.instagram.com/p/DM8lUcaTQ--/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-04-hide-seek-coffee/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-04-hide-seek-coffee/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-04-hide-seek-coffee/2.jpg"]}, {"slug": "2025-08-16-ran-into-this-cafe-wandering-around-probably-the-b", "title": "Best logo on the tour", "city": "Santiago", "country": "Chile", "continent": "South America", "visited": "2025-08-16", "rating": "5", "lat": -33.4361662, "lng": -70.64360429999999, "caption": "Ran into this cafe wandering around, probably the best logo I’ve seen on the #worldcoffeetour #canipetthatdog", "ig": "https://www.instagram.com/p/DNbozovM6Sv/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-16-ran-into-this-cafe-wandering-around-probably-the-b/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-16-ran-into-this-cafe-wandering-around-probably-the-b/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-16-ran-into-this-cafe-wandering-around-probably-the-b/2.jpg"]}, {"slug": "2025-08-16-we-are-four-coffee-roasters", "title": "We Are Four Coffee Roasters", "city": "Las Condes", "country": "Chile", "continent": "South America", "visited": "2025-08-16", "rating": "4", "lat": -33.41789475, "lng": -70.59931819797708, "caption": "Finally managed to wake up after the best sleep of my life, kicking things off right with the first of many on the LATAM leg of the #worldcoffeetour quick Americano - apparently a chain here but still quite tasty", "ig": "https://www.instagram.com/p/DNbYOCJsKnO/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-16-we-are-four-coffee-roasters/0.jpg"]}, {"slug": "2025-08-17-café-black-mamba", "title": "Café Black Mamba", "city": "Providencia", "country": "Chile", "continent": "South America", "visited": "2025-08-17", "rating": "5", "lat": -33.4314078, "lng": -70.6232354, "caption": "Day two stop on the #worldcoffeetour the excellently name @cafeblackmamba. I forgot the absolute delight of orange espresso tonics that seem to be prevalent in Latin America, and this hot banana bread is perhaps the best banana bread I’ve had not made by a mother.\n\nHumorous aside: I’ve managed to get good enough at the first few exchanges that it gives the impression I know Spanish, which is very much not the case.", "ig": "https://www.instagram.com/p/DNd-8bTMAsj/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-17-caf%C3%A9-black-mamba/0.jpg"]}, {"slug": "2025-08-19-tinaaluu-now-firmly-arrived-we-started-off-the-day", "title": "The cafe by the hotel", "city": "Santiago", "country": "Chile", "continent": "South America", "visited": "2025-08-19", "rating": "4", "lat": -33.43710799999999, "lng": -70.6412738, "caption": "@tinaaluu now firmly arrived we started off the day with a bit of light work (I supervised Claude through some tricky state machine work) now off to wander with a coffee in hand from this great spot near our hotel #worldcoffeetour", "ig": "https://www.instagram.com/p/DNipXpuR43k/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-19-tinaaluu-now-firmly-arrived-we-started-off-the-day/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-19-tinaaluu-now-firmly-arrived-we-started-off-the-day/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-19-tinaaluu-now-firmly-arrived-we-started-off-the-day/2.jpg"]}, {"slug": "2025-08-20-3841-coffee-roasters", "title": "3841 Coffee Roasters", "city": "Santiago", "country": "Chile", "continent": "South America", "visited": "2025-08-20", "rating": "4", "lat": -33.4382476, "lng": -70.6412349, "caption": "Channeling my father, kicking the day off with an affogato with editable flowers, cute little cafe Aqui near our hotel, delicious stop on the #worldcoffeetour", "ig": "https://www.instagram.com/p/DNllMUEshyo/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-20-3841-coffee-roasters/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-20-3841-coffee-roasters/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-20-3841-coffee-roasters/2.jpg"]}, {"slug": "2025-08-21-latergram-post-from-our-last-day-in-santiago-pacec", "title": "Pace Coffee", "city": "Providencia", "country": "Chile", "continent": "South America", "visited": "2025-08-21", "rating": "5+", "lat": -33.445794, "lng": -70.624246, "caption": "Latergram post from our last day in Santiago @pacecoffeecl was the top rated cafe in “little Italy” (in no way Italian). They are a testament to the care and love that coffee culture can have when filled with intention. The owners made us this delicious pour over and then sat and chatted for 30 minutes while we enjoyed it, and gave us an espresso blend made with robusto beans that was absolutely fantastic (and floored me for an hour).\n\nAll in all a magnificent stop on the #worldcoffeetour", "ig": "https://www.instagram.com/p/DNoxYSKI4XN/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-21-latergram-post-from-our-last-day-in-santiago-pacec/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-21-latergram-post-from-our-last-day-in-santiago-pacec/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-21-latergram-post-from-our-last-day-in-santiago-pacec/2.jpg"]}, {"slug": "2025-08-28-first-good-coffee-iâve-had-in-a-hot-minute-goodnic", "title": "Goodnick Bar", "city": "Viña del Mar", "country": "Chile", "continent": "South America", "visited": "2025-08-28", "rating": "4", "lat": -33.015099, "lng": -71.5527152, "caption": "First good coffee I’ve had in a hot minute, @goodnickbar in Viña del Mar, @tinaaluu is doing a spot of work so I decided to get back on my shit and hunt down a good cafe for a stop on the #worldcoffeetour (neither dog is named nick)", "ig": "https://www.instagram.com/p/DN54u7kDa1B/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-28-first-good-coffee-i%C3%A2ve-had-in-a-hot-minute-goodnic/0.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-28-first-good-coffee-i%C3%A2ve-had-in-a-hot-minute-goodnic/1.jpg", "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-28-first-good-coffee-i%C3%A2ve-had-in-a-hot-minute-goodnic/2.jpg"]}, {"slug": "2025-08-29-wip-coffee", "title": "WIP Coffee", "city": "Valparaíso", "country": "Chile", "continent": "South America", "visited": "2025-08-29", "rating": "5", "lat": -33.043843, "lng": -71.627126, "caption": "Fantastic stop on the #worldcoffeetour in Valparaiso (colloquially known as Valpoloco) this cafe was superb. The pour over was mellow and black tea ish, made with single origin Bolivian beans.", "ig": "https://www.instagram.com/p/DN8RJ5oDdrN/", "photos": ["https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-29-wip-coffee/0.jpg"]}]</script>
+<script>
+const STOPS = JSON.parse(document.getElementById('stops').textContent);
+const N = STOPS.length;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const stamp = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)} ${iso.slice(0, 4)}`;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile = () => matchMedia('(width <= 768px)').matches;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const crema = (r) => r ? `<span class="crema" data-r="${esc(r)}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>` : '';
+const NOTES = {
+  1: 'Morph: the photo and the name of the card grow into the photo and the title of the stop. The rest of the page comes in under them.',
+  2: 'Page turn: the card turns over on its way to the right, and its back opens as the stop page.',
+  3: 'Dock: the rolodex moves to the top of the stop page and keeps working there. Flip it to change the stop in place.',
+};
+let variant = +(location.hash.match(/v(\d)/)?.[1] ?? 1);
+let open = false;
+
+/* ---------- the globe ---------- */
+const STYLE = { dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json', light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json' };
+const theme = () => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+const map = new maplibregl.Map({ container: 'map', style: STYLE[theme()], center: [-60, 25], zoom: mobile() ? 0.6 : 1.4, minZoom: mobile() ? 0.4 : 1, attributionControl: { compact: true } });
+let lit = null;
+map.on('style.load', () => {
+  const light = theme() === 'light';
+  map.setProjection({ type: 'globe' });
+  map.setSky({ 'sky-color': light ? '#cfe3f2' : '#1b2430', 'horizon-color': light ? '#f3e6d4' : '#3a2c1f', 'fog-color': light ? '#f5efe6' : '#0a0a0a', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] });
+  map.addSource('stops', { type: 'geojson', data: { type: 'FeatureCollection', features: STOPS.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } })) } });
+  const on = ['boolean', ['feature-state', 'on'], false];
+  map.addLayer({ id: 'halo', type: 'circle', source: 'stops', paint: { 'circle-radius': ['case', on, 24, 0], 'circle-color': '#d4a574', 'circle-opacity': 0.28, 'circle-blur': 0.6 } });
+  map.addLayer({ id: 'pins', type: 'circle', source: 'stops', paint: { 'circle-radius': ['case', on, 10, 5.5], 'circle-color': ['case', on, '#d4a574', '#8a5a2b'], 'circle-stroke-color': light ? '#fffaf2' : '#f3dcc2', 'circle-stroke-width': ['case', on, 2.5, 1] } });
+  lit = null;
+  light_(deck.i);
+  if (!map._flown) { map._flown = true; fly(deck.i, null); }
+});
+map.on('click', 'pins', (e) => deck.go(e.features[0].properties.i, 1));
+map.on('mouseenter', 'pins', () => (map.getCanvas().style.cursor = 'pointer'));
+map.on('mouseleave', 'pins', () => (map.getCanvas().style.cursor = ''));
+
+function light_(i) {
+  if (!map.getSource('stops')) return;
+  if (lit !== null) map.setFeatureState({ source: 'stops', id: lit }, { on: false });
+  map.setFeatureState({ source: 'stops', id: i }, { on: true });
+  lit = i;
+}
+function padding() {
+  const el = document.getElementById('sheet');
+  const sheet = open ? { top: el.offsetTop, width: el.offsetWidth } : null;
+  if (mobile()) return { top: 60, bottom: Math.round(open ? Math.max(0, innerHeight - (sheet?.top || innerHeight * 0.4)) : innerHeight * 0.5), left: 0, right: 0 };
+  if (open) return { top: 60, bottom: 0, left: 0, right: sheet?.width ?? 0 };
+  return { top: 60, bottom: 0, left: 480, right: 0 };
+}
+/* The flight of the site (app/services/stage.ts): far jumps go out first. */
+function fly(i, prev, extra = {}) {
+  light_(i);
+  const s = STOPS[i], p = prev === null ? null : STOPS[prev];
+  const far = !p || Math.hypot(p.lng - s.lng, p.lat - s.lat) > 8;
+  const to = { center: [s.lng, s.lat], zoom: far ? 4.5 : 11, pitch: far ? 0 : 35, bearing: 0, padding: padding(), ...extra };
+  reduced ? map.jumpTo(to) : map.flyTo({ ...to, duration: extra.duration ?? (far ? 2600 : 1400), essential: false });
+}
+/* The deck follows the globe after a drag or a zoom by the user. */
+let userMove = false;
+map.on('movestart', (e) => { userMove = !!e.originalEvent; });
+map.on('moveend', () => {
+  if (!userMove) return;
+  userMove = false;
+  const c = map.project(map.getCenter());
+  const { width, height } = map.getCanvas().getBoundingClientRect();
+  let best = -1, dist = Infinity;
+  STOPS.forEach((s, i) => { const p = map.project([s.lng, s.lat]); if (p.x < 0 || p.y < 0 || p.x > width || p.y > height) return; const d = Math.hypot(p.x - c.x, p.y - c.y); if (d < dist) { dist = d; best = i; } });
+  // After this event, so the map does not start new work inside its own frame.
+  if (best >= 0) setTimeout(() => deck.go(best, Math.sign(best - deck.i), { fly: false }));
+});
+
+/* ---------- the rolodex ---------- */
+const rx = document.getElementById('rx');
+function card(i) {
+  const s = STOPS[i];
+  const a = document.createElement('a');
+  a.className = 'rx-card'; a.href = '#'; a.draggable = false; a.dataset.i = i;
+  a.setAttribute('aria-label', `Open ${s.title}, ${s.city}`);
+  a.innerHTML = `${s.photos[0] ? `<img src="${esc(s.photos[0])}" alt="">` : '<span class="ph"></span>'}
+    <span class="t"><span class="kicker">${i + 1} of ${N} · ${stamp(s.visited)}</span><b>${esc(s.title)}</b>
+    <span class="place">${esc(s.city)}, ${esc(s.country)} ${crema(s.rating)}</span></span>`;
+  a.onclick = (e) => { e.preventDefault(); if (+a.dataset.i === deck.i && !(open && variant === 3)) openStop(a); else if (+a.dataset.i !== deck.i) deck.go(+a.dataset.i, 1); };
+  return a;
+}
+const deck = {
+  i: Math.max(0, N - 15), cards: new Map(), dir: 0,
+  go(i, dir, { fly: flies = true } = {}) {
+    i = Math.max(0, Math.min(N - 1, i));
+    if (i === this.i) return;
+    const prev = this.i; this.dir = dir; this.i = i; this.render();
+    if (flies) fly(i, prev); else light_(i);
+    if (open && variant === 3) fillSheet(true);
+    else if (open) closeStop();
+  },
+  layout(el, d) {
+    el.style.zIndex = 40 - Math.round(Math.abs(d) * 10);
+    el.style.opacity = Math.abs(d) > 2.4 ? '0' : d === 0 ? '1' : '0.7';
+    el.style.filter = d === 0 ? '' : `brightness(${0.7 - Math.abs(d) * 0.1})`;
+    el.style.transform = `rotateX(${-d * 34}deg) translateY(${d * 30}px)`;
+    el.tabIndex = d === 0 ? 0 : -1;
+    el.inert = d !== 0;
+  },
+  render() {
+    const want = new Set();
+    for (let d = -3; d <= 3; d++) if (this.i + d >= 0 && this.i + d < N) want.add(this.i + d);
+    for (const [i, el] of this.cards) if (!want.has(i)) { this.cards.delete(i); el.style.opacity = '0'; setTimeout(() => el.remove(), reduced ? 0 : 450); }
+    for (const i of want) if (!this.cards.has(i)) { const el = card(i); this.cards.set(i, el); rx.prepend(el); if (dockedStyle) Object.assign(el.style, dockedStyle); this.layout(el, i - this.i + this.dir * 0.6); el.style.opacity = '0'; el.getBoundingClientRect(); }
+    for (const [i, el] of this.cards) this.layout(el, i - this.i);
+    count.textContent = `${this.i + 1} / ${N}`;
+    range.value = this.i; range.setAttribute('aria-valuetext', `${STOPS[this.i].title}, ${stamp(STOPS[this.i].visited)}`);
+    for (const t of document.querySelectorAll('.dock-tick')) t.toggleAttribute('aria-current', +t.dataset.i === this.i);
+    document.querySelector(`.dock-tick[data-i="${this.i}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced ? 'instant' : 'smooth' });
+  },
+  front() { return this.cards.get(this.i); },
+};
+const ctrls = document.createElement('div');
+ctrls.className = 'rx-ctrls';
+ctrls.innerHTML = `<button type="button" aria-label="Previous stop">↑</button><span class="count" aria-live="polite"></span><button type="button" aria-label="Next stop">↓</button>`;
+ctrls.children[0].onclick = () => deck.go(deck.i - 1, -1);
+ctrls.children[2].onclick = () => deck.go(deck.i + 1, 1);
+const count = ctrls.querySelector('.count');
+const scrub = document.createElement('label');
+scrub.className = 'rx-scrub';
+const years = [...new Set(STOPS.map((s) => s.visited.slice(0, 4)))];
+scrub.innerHTML = `<span class="rx-hint">Wheel over the card to flip · drag to jump in time</span><input type="range" min="0" max="${N - 1}" aria-label="Stop by date"><span class="yrs">${[years[0], years[Math.floor(years.length / 2)], years.at(-1)].map((y) => `<span>${y}</span>`).join('')}</span>`;
+const range = scrub.querySelector('input');
+let rt; range.oninput = () => { clearTimeout(rt); rt = setTimeout(() => deck.go(+range.value, Math.sign(+range.value - deck.i)), 120); };
+rx.append(ctrls, scrub);
+let wheel = 0;
+rx.addEventListener('wheel', (e) => {
+  if (!e.target.closest('.rx-card')) return;
+  e.preventDefault(); wheel += e.deltaY;
+  if (Math.abs(wheel) > 60) { deck.go(deck.i + Math.sign(wheel), Math.sign(wheel)); wheel = 0; }
+}, { passive: false });
+
+/* ---------- the dock: the real Regions and Timeline ---------- */
+const tl = document.getElementById('timeline');
+let lastYear = '';
+tl.innerHTML = STOPS.map((s, i) => { const y = s.visited.slice(0, 4); const label = y !== lastYear ? `<span class="dock-year" aria-hidden="true">${y}</span>` : ''; lastYear = y; return `${label}<button type="button" class="dock-tick" data-i="${i}" title="${esc(s.title)} · ${esc(s.city)} · ${stamp(s.visited)}"><span class="sr-only">${esc(s.title)}</span></button>`; }).join('');
+tl.onclick = (e) => { const t = e.target.closest('.dock-tick'); if (t) deck.go(+t.dataset.i, Math.sign(+t.dataset.i - deck.i)); };
+const regions = {};
+for (const s of STOPS) regions[s.continent] = (regions[s.continent] ?? 0) + 1;
+document.getElementById('regions').innerHTML = `<a href="#" class="dock-chip" aria-current="true">Everywhere <span>${N}</span></a>` + Object.entries(regions).sort((a, b) => b[1] - a[1]).map(([r, n]) => `<a href="#" class="dock-chip">${esc(r)} <span>${n}</span></a>`).join('');
+for (const b of document.querySelectorAll('.dock-modes button')) b.onclick = () => {
+  for (const x of document.querySelectorAll('.dock-modes button')) x.setAttribute('aria-pressed', String(x === b));
+  document.getElementById('regions').style.display = b.dataset.mode === 'regions' ? '' : 'none';
+  tl.style.display = b.dataset.mode === 'timeline' ? '' : 'none';
+};
+
+/* ---------- the stop sheet: the real markup ---------- */
+const sheet = document.getElementById('sheet');
+function sheetHTML(s) {
+  return `<div class="sheet-inner">
+    <span class="dock-space" aria-hidden="true"></span>
+    <button type="button" class="btn small sheet-top" data-close>← Back to the globe</button>
+    ${s.photos.length ? `<div class="sheet-photos" aria-label="Photos">${s.photos.map((p) => `<img src="${esc(p)}" alt="" decoding="async">`).join('')}</div>` : ''}
+    <span class="kicker">${esc(s.city)}, ${esc(s.country)} · ${stamp(s.visited)}</span>
+    <h1 class="display" id="stop-title">${esc(s.title)}</h1>
+    ${s.rating ? `<p class="sheet-rating">${crema(s.rating)} <span class="mono">${esc(s.rating)} cups</span></p>` : ''}
+    <p class="sheet-story">${esc(s.caption)}</p>
+    ${s.ig ? `<p><a class="small-link mono" href="${esc(s.ig)}" target="_blank" rel="noopener noreferrer">See the post on Instagram ↗</a></p>` : ''}
+    <dl class="facts tile"><dt>Where</dt><dd><a href="#">${esc(s.city)}</a>, ${esc(s.country)}</dd><dt>Region</dt><dd><a href="#">${esc(s.continent)}</a></dd></dl>
+    <section class="comments" aria-labelledby="comments-h"><header class="comments-head"><h2 class="display" id="comments-h">Comments <span class="comments-count">0</span></h2><p class="muted">Been to ${esc(s.title)}? Tell Joe what you had.</p></header>
+      <div class="comments-empty"><span class="comments-empty-cup" aria-hidden="true">☕</span><p><b>No comments yet.</b> Be the first to add a note on this stop.</p></div></section>
+  </div>`;
+}
+function fillSheet(swap) {
+  sheet.innerHTML = sheetHTML(STOPS[deck.i]);
+  sheet.querySelector('[data-close]')?.addEventListener('click', closeStop);
+  if (variant === 3) sheet.querySelector('.dock-space').insertAdjacentHTML('afterend', '<button type="button" class="btn small" data-close2>← Back to the globe</button>');
+  sheet.querySelector('[data-close2]')?.addEventListener('click', closeStop);
+  if (swap) { const inner = sheet.querySelector('.sheet-inner'); inner.classList.add('stagger'); }
+}
+const rect = (el) => el.getBoundingClientRect();
+/* The place of the sheet in the layout, without its slide-in transform. */
+const paneRect = () => ({ left: sheet.offsetLeft, top: sheet.offsetTop, width: sheet.offsetWidth, height: sheet.offsetHeight, right: sheet.offsetLeft + sheet.offsetWidth });
+const anim = (el, frames, ms, easing = 'cubic-bezier(0.2, 0.8, 0.2, 1)') => reduced ? Promise.resolve() : el.animate(frames, { duration: ms, easing, fill: 'both' }).finished;
+
+async function openStop(cardEl) {
+  if (open) return;
+  open = true;
+  const s = STOPS[deck.i];
+  history.replaceState(null, '', `#v${variant}/coffee/${s.slug}`);
+  sheet.className = `stop-sheet v${variant}`;
+  fillSheet(false);
+  sheet.hidden = false;
+  document.body.classList.add('has-sheet');
+  fly(deck.i, deck.i, { zoom: 13, pitch: 45, duration: 1400 });
+  ({ 1: morph, 2: pageTurn, 3: dockIn })[variant](cardEl);
+}
+
+/* V1: the card photo and name grow into the sheet photo and title. */
+async function morph(cardEl) {
+  sheet.classList.add('no-slide');
+  const photo = sheet.querySelector('.sheet-photos img'), h1 = sheet.querySelector('#stop-title');
+  const inner = sheet.querySelector('.sheet-inner');
+  for (const el of inner.children) el.classList.add('hide');
+  const from = { img: rect(cardEl.querySelector('img') ?? cardEl), b: rect(cardEl.querySelector('b')) };
+  const bg = document.createElement('div');
+  bg.className = 'ghost'; bg.style.cssText += `background: var(--sheet); border-radius: 18px; border: 1px solid var(--glass-line);`;
+  const card = rect(cardEl), pane = rect(sheet);
+  Object.assign(bg.style, { left: `${card.left}px`, top: `${card.top}px`, width: `${card.width}px`, height: `${card.height}px` });
+  document.body.append(bg);
+  rx.style.transition = 'opacity 0.25s'; rx.style.opacity = '0';
+  const to = { img: photo ? rect(photo) : null, b: rect(h1) };
+  const img = photo ? photo.cloneNode() : null;
+  if (img) { img.className = 'ghost'; Object.assign(img.style, { left: `${from.img.left}px`, top: `${from.img.top}px`, width: `${from.img.width}px`, height: `${from.img.height}px`, objectFit: 'cover', borderRadius: '12px' }); document.body.append(img); }
+  const title = document.createElement('div');
+  title.className = 'ghost'; title.textContent = STOPS[deck.i].title;
+  const h1s = getComputedStyle(h1), small = parseFloat(getComputedStyle(cardEl.querySelector('b')).fontSize);
+  Object.assign(title.style, { left: `${to.b.left}px`, top: `${to.b.top}px`, font: h1s.font, letterSpacing: h1s.letterSpacing, color: h1s.color, transformOrigin: '0 0', whiteSpace: 'nowrap' });
+  document.body.append(title);
+  const k = small / parseFloat(h1s.fontSize);
+  const ms = 650;
+  await Promise.all([
+    anim(bg, [{ left: `${card.left}px`, top: `${card.top}px`, width: `${card.width}px`, height: `${card.height}px`, borderRadius: '18px' }, { left: `${pane.left}px`, top: `${pane.top}px`, width: `${pane.width}px`, height: `${pane.height}px`, borderRadius: '0px' }], ms),
+    img && anim(img, [{ left: `${from.img.left}px`, top: `${from.img.top}px`, width: `${from.img.width}px`, height: `${from.img.height}px`, borderRadius: '12px' }, { left: `${to.img.left}px`, top: `${to.img.top}px`, width: `${to.img.width}px`, height: `${to.img.height}px`, borderRadius: getComputedStyle(photo).borderRadius }], ms),
+    anim(title, [{ transform: `translate(${from.b.left - to.b.left}px, ${from.b.top - to.b.top}px) scale(${k})` }, { transform: 'none' }], ms),
+  ]);
+  for (const el of inner.children) el.classList.remove('hide');
+  inner.classList.add('stagger');
+  for (const el of [photo?.parentElement, h1]) if (el) el.style.animation = 'none';
+  bg.remove(); img?.remove(); title.remove();
+}
+
+/* V2: the card turns over on its way right; its back opens as the sheet (a page turn). */
+async function pageTurn(cardEl) {
+  sheet.classList.add('no-slide');
+  sheet.style.visibility = 'hidden';
+  const card = rect(cardEl), pane = rect(sheet);
+  const ghost = cardEl.cloneNode(true);
+  ghost.className = 'rx-card ghost';
+  Object.assign(ghost.style, { left: `${card.left}px`, top: `${card.top}px`, width: `${card.width}px`, margin: 0, transform: 'none', opacity: 1, filter: 'none', transition: 'none' });
+  document.body.append(ghost);
+  rx.style.transition = 'opacity 0.2s'; rx.style.opacity = '0';
+  const midX = pane.left - card.width / 2, midY = (mobile() ? pane.top : innerHeight / 2 - card.height / 2);
+  await anim(ghost, [
+    { transform: 'perspective(1200px) translate(0, 0) rotateY(0deg)' },
+    { transform: `perspective(1200px) translate(${midX - card.left}px, ${midY - card.top}px) rotateY(-90deg) scale(1.1)` },
+  ], 420, 'cubic-bezier(0.5, 0, 0.75, 0)');
+  ghost.remove();
+  sheet.style.visibility = '';
+  sheet.style.transformOrigin = mobile() ? '50% 0' : '0 50%';
+  await anim(sheet, [
+    { transform: mobile() ? 'perspective(1600px) rotateX(90deg)' : 'perspective(1600px) rotateY(90deg)', opacity: 0.4 },
+    { transform: 'none', opacity: 1 },
+  ], 520, 'cubic-bezier(0.2, 0.8, 0.2, 1)');
+  sheet.querySelector('.sheet-inner').classList.add('stagger');
+}
+
+/* V3: the rolodex moves to the top of the pane and stays live; the page unfolds under it. */
+let dockedStyle = null;
+async function dockIn() {
+  const pane = paneRect();
+  const pad = mobile() ? 12 : 32;
+  const top = pane.top + (mobile() ? 16 : 72);
+  dockedStyle = { left: `${pane.left + pad}px`, top: `${top}px`, width: `${pane.width - pad * 2}px`, marginTop: '0px', bottom: 'auto' };
+  rx.classList.add('docked');
+  for (const el of deck.cards.values()) Object.assign(el.style, dockedStyle);
+  Object.assign(ctrls.style, { left: `${pane.right - pad - 130}px`, top: `${top + 152}px` });
+  sheet.style.setProperty('--dock-h', `${top - pane.top + 130}px`);
+  sheet.querySelector('.sheet-inner').classList.add('stagger');
+}
+
+function closeStop() {
+  if (!open) return;
+  open = false;
+  history.replaceState(null, '', `#v${variant}`);
+  rx.classList.remove('docked');
+  dockedStyle = null;
+  for (const el of deck.cards.values()) for (const k of ['left', 'top', 'width', 'marginTop', 'bottom']) el.style[k] = '';
+  ctrls.style.left = ''; ctrls.style.top = '';
+  rx.style.opacity = '1';
+  const done = () => { sheet.hidden = true; sheet.style.transform = ''; sheet.style.opacity = ''; document.body.classList.remove('has-sheet'); };
+  if (reduced) done(); else sheet.animate([{ transform: 'none' }, { transform: mobile() ? 'translateY(105%)' : 'translateX(105%)' }], { duration: 380, easing: 'cubic-bezier(0.5, 0, 0.75, 0)' }).finished.then(done);
+  sheet.getAnimations().filter((a) => a.effect?.getKeyframes?.().some((k) => k.transform?.includes('rotate'))).forEach((a) => a.cancel());
+  setTimeout(() => fly(deck.i, deck.i, { zoom: 11, pitch: 35, duration: 1200 }), 50);
+}
+
+/* ---------- the switches ---------- */
+function setVariant(v) {
+  if (open) closeStop();
+  variant = v;
+  for (const b of document.querySelectorAll('.variant button')) b.setAttribute('aria-pressed', String(+b.dataset.v === v));
+  document.getElementById('note').textContent = NOTES[v];
+  history.replaceState(null, '', `#v${v}`);
+}
+for (const b of document.querySelectorAll('.variant button')) b.onclick = () => setVariant(+b.dataset.v);
+document.getElementById('theme').onclick = () => {
+  const next = theme() === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next; localStorage.setItem('wct-theme', next);
+  map.setStyle(STYLE[next]);
+};
+document.getElementById('home').onclick = (e) => { e.preventDefault(); closeStop(); };
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea')) return;
+  if (e.key === 'Escape') closeStop();
+  if (open && variant !== 3) return;
+  if (['ArrowDown', 'ArrowRight', 'j'].includes(e.key)) { e.preventDefault(); deck.go(deck.i + 1, 1); }
+  if (['ArrowUp', 'ArrowLeft', 'k'].includes(e.key)) { e.preventDefault(); deck.go(deck.i - 1, -1); }
+});
+setVariant(variant);
+deck.render();
+</script>
+</body>
+</html>
