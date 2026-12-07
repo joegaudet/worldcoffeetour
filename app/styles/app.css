@@ -448,6 +448,11 @@ kbd {
   height: 100%;
 }
 
+/* MapLibre marks a pin behind the globe and only fades it; hide it, as the earth would. */
+.maplibregl-marker-covered {
+  visibility: hidden;
+}
+
 .cup-pin {
   display: grid;
   place-items: center;
@@ -1591,4 +1596,9 @@ body.has-sheet .dock {
     transition: none;
     animation: none;
   }
+}
+
+/* The palette field shows focus with its caret; the site's focus ring would clip in the dialog. */
+.scribe-palette-input:focus-visible {
+  outline: none;
 }
