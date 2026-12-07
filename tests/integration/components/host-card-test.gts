@@ -1,8 +1,10 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render } from '@ember/test-helpers';
+import { ember } from '@harnessed-ts/ember';
 import type ApplicationInstance from '@ember/application/instance';
 import HostCard from 'worldcoffeetour/components/host-card';
+import { HostCardHarness } from 'worldcoffeetour/tests/harnesses/brand.harness';
 
 module('Integration | Component | host-card', function (hooks) {
   setupRenderingTest(hooks);
@@ -10,16 +12,15 @@ module('Integration | Component | host-card', function (hooks) {
     (this.owner as ApplicationInstance).setupRouter();
   });
 
-  test('it introduces Joe with his photo, and links to About and Instagram', async function (assert) {
+  test('it introduces Joe with his photo, and links to About and Instagram', async function () {
     await render(<template><HostCard /></template>);
-    assert
-      .dom('.host-card img')
-      .hasAttribute('src', '/joe.jpg')
-      .hasAttribute('alt', 'Joe Gaudet');
-    assert.dom('.host-card b').hasText("Hi, I'm Joe.");
-    assert.dom('.host-card a[href="/about"]').exists();
-    assert
-      .dom('.host-card a[href="https://www.instagram.com/joegaudet/"]')
-      .hasAttribute('rel', 'noopener noreferrer');
+    const card = new HostCardHarness(ember());
+    await card.greeting.should.equal("Hi, I'm Joe.");
+    await card.photo.should.equal('/joe.jpg');
+    await card.aboutLink.should.equal('/about');
+    await card.instagramLink.should.deep.equal({
+      href: 'https://www.instagram.com/joegaudet/',
+      rel: 'noopener noreferrer',
+    });
   });
 });

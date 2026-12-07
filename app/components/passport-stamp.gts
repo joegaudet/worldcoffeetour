@@ -22,6 +22,7 @@ const PassportStamp: TOC<Signature> = <template>
       viewBox="0 0 200 200"
       role="img"
       aria-label="World Coffee Tour"
+      data-testid="passport-stamp"
       ...attributes
     >
       <defs>
@@ -51,12 +52,15 @@ const PassportStamp: TOC<Signature> = <template>
         stroke-width="1.5"
         stroke-dasharray="2 4"
       />
-      <text class="stamp-text"><textPath href="#stamp-ring">WORLD COFFEE TOUR ·
-          SINCE 2015 ·
+      <text class="stamp-text"><textPath
+          href="#stamp-ring"
+          data-testid="stamp-ring"
+        >WORLD COFFEE TOUR · SINCE 2015 ·
           {{@cups}}
           CUPS ·</textPath></text>
       <circle class="stamp-fill" cx="100" cy="100" r="58" />
       <image
+        data-testid="stamp-photo"
         href="/joe.jpg"
         x="44"
         y="44"
@@ -69,7 +73,13 @@ const PassportStamp: TOC<Signature> = <template>
       <circle class="stamp-line" cx="100" cy="100" r="56" stroke-width="3" />
     </svg>
   {{else}}
-    <svg class="stamp" viewBox="0 0 64 64" aria-hidden="true" ...attributes>
+    <svg
+      class="stamp"
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+      data-testid="passport-stamp"
+      ...attributes
+    >
       <defs>
         <filter id="stamp-duo-s" color-interpolation-filters="sRGB">
           <feColorMatrix
@@ -86,6 +96,7 @@ const PassportStamp: TOC<Signature> = <template>
       </defs>
       <circle class="stamp-fill" cx="32" cy="32" r="31" />
       <image
+        data-testid="stamp-photo"
         href="/joe.jpg"
         x="6"
         y="6"

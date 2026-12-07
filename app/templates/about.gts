@@ -3,6 +3,7 @@ import { service } from '@ember/service';
 import Component from '@glimmer/component';
 import type TourService from 'worldcoffeetour/services/tour';
 import PassportStamp from 'worldcoffeetour/components/passport-stamp';
+import WorkbenchCredits from 'worldcoffeetour/components/workbench-credits';
 
 class About extends Component {
   @service declare tour: TourService;
@@ -35,6 +36,9 @@ class About extends Component {
         or
         <kbd>/</kbd>
         on any page to search the tour or to suggest a cafe.</p>
+      {{! Joinery's style sheet loads with this page only: it has a CSS reset (Tailwind preflight). }}
+      <link rel="stylesheet" href="/joinery.css" />
+      <WorkbenchCredits />
     </article>
   </template>
 }

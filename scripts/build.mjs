@@ -41,6 +41,11 @@ cpSync(
   'node_modules/@scribe-ts/palette/dist/palette.css',
   join(out, 'static', 'scribe-palette.css'),
 );
+// Joinery's style sheet, for the About page only (app/templates/about.gts links it).
+cpSync(
+  'node_modules/@ember-joinery/ember/dist/joinery.css',
+  join(out, 'static', 'joinery.css'),
+);
 
 writeFileSync(
   join(out, 'config.json'),

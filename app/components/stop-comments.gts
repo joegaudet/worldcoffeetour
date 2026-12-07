@@ -160,11 +160,12 @@ export default class StopComments extends Component<Signature> {
         <h2 class="display" id="comments-h">Comments
           <span
             class="comments-count"
+            data-testid="comments-count"
             aria-label="{{this.all.length}} comments"
           >{{this.all.length}}</span></h2>
         <p class="muted">Been to {{@stop.title}}? Tell Joe what you had.</p>
       </header>
-      <ol class="comment-list" aria-live="polite">
+      <ol class="comment-list" aria-label="Comments" aria-live="polite">
         {{#each this.all as |c|}}
           <li class="comment {{if c.state 'is-pending'}}">
             <span class="avatar" aria-hidden="true">{{this.initial
@@ -177,7 +178,7 @@ export default class StopComments extends Component<Signature> {
                       class="pending-dot"
                       aria-hidden="true"
                     ></span>Waiting for Joe</span>{{/if}}</p>
-              <p class="comment-text">{{c.body}}</p>
+              <p class="comment-text" data-testid="comment-text">{{c.body}}</p>
             </div>
           </li>
         {{/each}}
@@ -215,6 +216,7 @@ export default class StopComments extends Component<Signature> {
             <span
               class="composer-error"
               id="err-name"
+              data-testid="err-name"
               hidden={{unless this.errors.name true}}
             >{{this.errors.name}}</span>
           </label>
@@ -235,12 +237,14 @@ export default class StopComments extends Component<Signature> {
           <span
             class="composer-error"
             id="err-body"
+            data-testid="err-body"
             hidden={{unless this.errors.body true}}
           >{{this.errors.body}}</span>
         </label>
         {{! A honeypot: people do not see it; a bot that fills it is ignored (server/api.ts). }}
         <label class="honeypot" aria-hidden="true">Website<input
             name="website"
+            data-testid="honeypot"
             tabindex="-1"
             autocomplete="off"
           /></label>

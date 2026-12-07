@@ -347,7 +347,7 @@ kbd {
   color: var(--muted-foreground);
 }
 
-.host-card b {
+.host-card strong {
   color: var(--foreground);
   font: 700 1.05rem var(--font-display);
 }
@@ -579,7 +579,11 @@ kbd {
   left: 50%;
   bottom: calc(0.9rem + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: min(60rem, calc(100vw - 2rem));
+
+  /* The dock fits the strip in view; the width animates when the mode changes. */
+  interpolate-size: allow-keywords;
+  width: fit-content;
+  max-width: min(60rem, calc(100vw - 2rem));
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -591,7 +595,12 @@ kbd {
   box-shadow: 0 18px 50px -18px rgb(0 0 0 / 55%);
   transition:
     opacity 0.3s,
-    transform 0.3s var(--ease-out);
+    transform 0.3s var(--ease-out),
+    width 0.45s var(--ease-out);
+}
+
+.dock[data-dock-mode="timeline"] {
+  width: min(60rem, calc(100vw - 2rem));
 }
 
 .dock-modes {
@@ -1349,5 +1358,94 @@ body.has-sheet .dock {
   *::after {
     transition-duration: 0s !important;
     animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock,
+  .dock-stage > .dock-strip {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* "Built with the Ember Workbench" on About (components/workbench-credits.gts): Joinery cards. */
+.workbench {
+  clear: both;
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.workbench h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.workbench-link {
+  color: var(--primary);
+}
+
+.workbench > p {
+  margin: 0;
+}
+
+.workbench-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.workbench .jn-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.workbench .jn-card-content p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.dock-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+/* The strip in view comes in; the other one fades out of the flow (it is inert). */
+.dock-stage > .dock-strip {
+  animation: strip-in 0.4s var(--ease-out);
+}
+
+.dock-stage > .dock-strip.is-off {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  translate: 0 0.4rem;
+  animation: none;
+  transition:
+    opacity 0.25s,
+    translate 0.25s,
+    visibility 0s 0.25s;
+}
+
+@keyframes strip-in {
+  from {
+    opacity: 0;
+    translate: 0 0.4rem;
+    filter: blur(3px);
   }
 }

@@ -1,6 +1,8 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render, click, fillIn, waitFor } from '@ember/test-helpers';
+import { render, waitFor } from '@ember/test-helpers';
+import { ember } from '@harnessed-ts/ember';
+import { StopCommentsHarness } from 'worldcoffeetour/tests/harnesses/stop-comments.harness';
 import StopComments from 'worldcoffeetour/components/stop-comments';
 
 const stop = { slug: 'wip-coffee', title: 'WIP Coffee' };
@@ -57,24 +59,29 @@ module('Integration | Component | stop-comments', function (hooks) {
   test('it loads the approved comments of the stop', async function (assert) {
     await render(<template><StopComments @stop={{stop}} /></template>);
     await waitFor('.comment');
+    const comments = new StopCommentsHarness(ember());
     assert.strictEqual(calls[0]!.url, '/api/comments/wip-coffee');
-    assert.dom('.comment').exists({ count: 1 });
-    assert.dom('.comments-count').hasText('1');
+    await comments.comments.should.deep.equal(['So good.']);
+    await comments.badge.should.equal('1');
   });
 
   test('it shows the errors next to the fields and focuses the first', async function (assert) {
     await render(<template><StopComments @stop={{stop}} /></template>);
-    await click('.composer-send');
-    assert.dom('#err-name').isVisible();
-    assert.dom('#err-body').isVisible();
-    assert.dom('input[name="name"]').isFocused().hasAttribute('aria-invalid');
+    const comments = new StopCommentsHarness(ember());
+    await comments.post();
+    await comments.errors.should.deep.equal({
+      name: 'Add your name, so Joe knows who wrote it.',
+      body: 'Write a comment first.',
+    });
+    await comments.invalidFields.should.deep.equal(['name', 'body']);
+    assert.strictEqual(document.activeElement?.getAttribute('name'), 'name');
   });
 
   test('it posts a comment and shows it as waiting for Joe', async function (assert) {
     await render(<template><StopComments @stop={{stop}} /></template>);
-    await fillIn('input[name="name"]', 'Sam');
-    await fillIn('textarea[name="body"]', 'Great view.');
-    await click('.composer-send');
+    const comments = new StopCommentsHarness(ember());
+    await comments.write('Sam', 'Great view.');
+    await comments.post();
     const post = calls.find((c) => c.init?.method === 'POST')!;
     assert.strictEqual(post.url, '/api/comments/wip-coffee');
     assert.deepEqual(JSON.parse(post.init!.body as string), {
@@ -82,16 +89,16 @@ module('Integration | Component | stop-comments', function (hooks) {
       body: 'Great view.',
       website: '',
     });
-    assert.dom('.comment.is-pending').containsText('Great view.');
-    assert.dom('.comment.is-pending .pending-pill').hasText('Waiting for Joe');
-    assert.dom('textarea[name="body"]').hasValue('');
+    await comments.waiting.should.deep.equal(['Great view.']);
+    await comments.draft.should.equal('');
   });
 
-  test('it keeps a honeypot field off screen and out of the tab order', async function (assert) {
+  test('it keeps a honeypot field off screen and out of the tab order', async function () {
     await render(<template><StopComments @stop={{stop}} /></template>);
-    assert
-      .dom('input[name="website"]')
-      .hasAttribute('tabindex', '-1')
-      .hasAttribute('autocomplete', 'off');
+    const comments = new StopCommentsHarness(ember());
+    await comments.honeypot.should.deep.equal({
+      tabindex: '-1',
+      autocomplete: 'off',
+    });
   });
 });

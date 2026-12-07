@@ -76,7 +76,12 @@ export default class TourDock extends Component {
   }
 
   <template>
-    <nav class="dock" aria-label="Browse the tour" {{this.restore}}>
+    <nav
+      class="dock"
+      aria-label="Browse the tour"
+      data-dock-mode={{this.mode}}
+      {{this.restore}}
+    >
       <div class="dock-modes" role="group" aria-label="Browse by">
         <button
           type="button"
@@ -91,8 +96,16 @@ export default class TourDock extends Component {
           {{on "click" (fn this.setMode "timeline")}}
         >Timeline</button>
       </div>
-      {{#if (eq this.mode "regions")}}
-        <div class="dock-strip dock-regions">
+      {{! Both strips stay in the page and crossfade; the hidden one is inert. }}
+      <div class="dock-stage">
+        <div
+          class="dock-strip dock-regions
+            {{unless (eq this.mode 'regions') 'is-off'}}"
+          role="group"
+          aria-label="Places"
+          data-testid="dock-regions"
+          inert={{unless (eq this.mode "regions") true}}
+        >
           {{#if this.region}}
             <LinkTo
               @route="index"
@@ -129,14 +142,20 @@ export default class TourDock extends Component {
             {{/each}}
           {{/if}}
         </div>
-      {{else}}
         <div
-          class="dock-strip dock-timeline {{if this.stage.focus 'has-set'}}"
+          class="dock-strip dock-timeline
+            {{if this.stage.focus 'has-set'}}
+            {{unless (eq this.mode 'timeline') 'is-off'}}"
+          role="group"
+          aria-label="Stops by date"
+          data-testid="dock-timeline"
+          inert={{unless (eq this.mode "timeline") true}}
           {{this.follow this.stage.current}}
         >
           {{#each this.ticks as |tick|}}
             {{#if tick.year}}<span
                 class="dock-year"
+                data-testid="dock-year"
                 aria-hidden="true"
               >{{tick.year}}</span>{{/if}}
             <button
@@ -153,7 +172,7 @@ export default class TourDock extends Component {
                 {{stampDate tick.stop.visited}}</span></button>
           {{/each}}
         </div>
-      {{/if}}
+      </div>
     </nav>
   </template>
 }

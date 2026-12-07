@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">
+  <title id="t">Meridian</title>
+  <style>
+    .a { stop-color: #f43f5e; }
+    .b { stop-color: #9f1239; }
+    .d { color: #4c0519; }
+    @media (prefers-color-scheme: dark) {
+      .a { stop-color: #fb7185; }
+      .b { stop-color: #be123c; }
+      .d { color: #5c0a20; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop class="a" offset="0"/>
+      <stop class="b" offset="1"/>
+    </linearGradient>
+    <radialGradient id="h" cx="16" cy="4" r="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="r" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.65"/>
+      <stop offset="0.4" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.34"/>
+    </linearGradient>
+    <linearGradient id="f" x1="0" y1="12" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#ffe4e6"/>
+    </linearGradient>
+    <linearGradient id="o" x1="0" y1="12" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <filter id="s" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.8" stdDeviation="1.5" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+    <clipPath id="c"><circle cx="31.5" cy="35" r="17"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#g)"/>
+  <rect width="64" height="64" rx="14" fill="url(#h)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="url(#r)" stroke-width="1.5"/>
+  <g transform="translate(-1.5 -1.75)">
+    <g filter="url(#s)">
+      <g class="d" opacity="0.88"><g id="e0" transform="translate(0.21 0.25)">
+      <circle cx="31.5" cy="35" r="17" fill="currentColor"/></g><use href="#e0" transform="translate(0.43 0.5)"/><use href="#e0" transform="translate(0.64 0.75)"/><use href="#e0" transform="translate(0.86 1)"/><use href="#e0" transform="translate(1.07 1.25)"/><use href="#e0" transform="translate(1.29 1.5)"/><use href="#e0" transform="translate(1.5 1.75)"/><use href="#e0" transform="translate(1.71 2)"/><use href="#e0" transform="translate(1.93 2.25)"/><use href="#e0" transform="translate(2.14 2.5)"/><use href="#e0" transform="translate(2.36 2.75)"/><use href="#e0" transform="translate(2.57 3)"/><use href="#e0" transform="translate(2.79 3.25)"/><use href="#e0" transform="translate(3 3.5)"/><g id="e1" transform="translate(0.21 0.25)">
+      <path d="M40.5 35.5c-1.6-4.4-7.6-8.2-7.6-15.6a7.6 7.6 0 0 1 15.2 0c0 7.4-6 11.2-7.6 15.6Z" fill="currentColor"/></g><use href="#e1" transform="translate(0.43 0.5)"/><use href="#e1" transform="translate(0.64 0.75)"/><use href="#e1" transform="translate(0.86 1)"/><use href="#e1" transform="translate(1.07 1.25)"/><use href="#e1" transform="translate(1.29 1.5)"/><use href="#e1" transform="translate(1.5 1.75)"/><use href="#e1" transform="translate(1.71 2)"/><use href="#e1" transform="translate(1.93 2.25)"/><use href="#e1" transform="translate(2.14 2.5)"/><use href="#e1" transform="translate(2.36 2.75)"/><use href="#e1" transform="translate(2.57 3)"/><use href="#e1" transform="translate(2.79 3.25)"/><use href="#e1" transform="translate(3 3.5)"/></g>
+      <circle cx="31.5" cy="35" r="17" fill="url(#f)"/><path class="d" d="M31.5 18a9 17 0 0 1 0 34" fill="none" stroke="currentColor" stroke-opacity="0.85" stroke-width="3.2" clip-path="url(#c)"/>
+      <path d="M40.5 35.5c-1.6-4.4-7.6-8.2-7.6-15.6a7.6 7.6 0 0 1 15.2 0c0 7.4-6 11.2-7.6 15.6Z" fill="url(#o)" stroke="#b45309" stroke-opacity="0.55" stroke-width="0.7"/><circle cx="40.5" cy="19.9" r="2.7" fill="#fff"/>
+    </g>
+    <path class="d" d="M16.6 29h13M15.5 35h31M16.6 41h29.8M31.5 19a9 17 0 0 0 0 32" fill="none" stroke="currentColor" stroke-opacity="0.26" stroke-width="0.8" stroke-linecap="round" clip-path="url(#c)"/><path d="M36.6 15.2a5 5 0 0 1 5-2.4" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="1" stroke-linecap="round"/>
+  </g>
+</svg>

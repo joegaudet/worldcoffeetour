@@ -5,8 +5,8 @@ import type { TOC } from '@ember/component/template-only';
 const HostCard: TOC<{ Element: HTMLElement }> = <template>
   <aside class="host-card" aria-label="About Joe" ...attributes>
     <img src="/joe.jpg" alt="Joe Gaudet" width="56" height="56" />
-    <p><b>Hi, I'm Joe.</b><br />I order a coffee in every city I visit, and I
-      post an honest review of each one.
+    <p><strong>Hi, I'm Joe.</strong><br />I order a coffee in every city I
+      visit, and I post an honest review of each one.
       <LinkTo @route="about">More about me</LinkTo>
       ·
       <a
