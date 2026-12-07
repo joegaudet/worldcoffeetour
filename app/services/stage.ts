@@ -37,6 +37,11 @@ export default class StageService extends Service {
   onPick: ((stop: Stop) => void) | null = null;
   openStop: ((stop: Stop) => void) | null = null;
 
+  /** After a drag or a zoom by the user (not a flight): the page in view follows the globe. */
+  onSettle: ((map: MapLibreMap) => void) | null = null;
+  /** True when a card opens the stop with the page turn (components/globe-steps.gts). */
+  turn = false;
+
   pick(stop: Stop) {
     (this.onPick ?? this.openStop)?.(stop);
   }
@@ -44,6 +49,16 @@ export default class StageService extends Service {
 
   attach(map: MapLibreMap) {
     this.map = map;
+    let byUser = false;
+    map.on('movestart', (event: { originalEvent?: Event }) => {
+      byUser = Boolean(event.originalEvent);
+    });
+    map.on('moveend', () => {
+      if (!byUser) return;
+      byUser = false;
+      // After this event: a new flight inside the map's own frame fails ("already running").
+      setTimeout(() => this.onSettle?.(map));
+    });
     if (this.pending) this.go(this.pending);
     this.pending = null;
   }

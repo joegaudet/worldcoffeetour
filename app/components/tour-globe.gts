@@ -87,7 +87,8 @@ export default class TourGlobe extends Component {
         @mapLib={{this.mapLib}}
         @initialViewState={{hash longitude=-60 latitude=25 zoom=1.4}}
         @options={{hash
-          interactive=false
+          keyboard=false
+          minZoom=0.4
           attributionControl=(hash compact=true)
         }}
         @onLoad={{this.loaded}}

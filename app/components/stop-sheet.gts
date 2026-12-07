@@ -42,6 +42,11 @@ export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
       duration: 2400,
     });
     document.body.classList.add('has-sheet');
+    // From a rolodex card: the sheet is the back of the card, and turns in (the page turn).
+    if (stage.turn) {
+      stage.turn = false;
+      sheet.classList.add('turn-in');
+    }
     sheet.scrollTop = 0;
     void this.search.related(stop).then((stops) => (this.related = stops));
     return () => document.body.classList.remove('has-sheet');
