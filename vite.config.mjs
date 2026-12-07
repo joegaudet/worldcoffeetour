@@ -1,0 +1,47 @@
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import { extensions, classicEmberSupport, ember } from '@embroider/vite';
+import { babel } from '@rollup/plugin-babel';
+
+// The ES build of @simple-dom/* is not complete (void-map has only a default export), so the
+// server bundle takes simple-dom from its CommonJS `main`, as Node and the Veneer demos do.
+const simpleDomFromMain = () => ({
+  name: 'wct:simple-dom-main',
+  enforce: 'pre',
+  resolveId(source, importer) {
+    if (!/^(simple-dom|@simple-dom\/[\w-]+)$/.test(source) || !importer)
+      return null;
+    return createRequire(importer).resolve(source);
+  },
+});
+
+// shortcut: Veneer is linked from a local checkout (link:../veneer), which has its own
+// ember-source. Its Ember imports must use the app's copy, or the server bundle has two Embers
+// and the Veneer service gets no owner. Remove this when Veneer comes from npm.
+const appRoot = fileURLToPath(new URL('./app/app.ts', import.meta.url));
+const oneEmber = () => ({
+  name: 'wct:one-ember',
+  enforce: 'pre',
+  resolveId(source, importer) {
+    if (!importer?.includes('/veneer/packages/')) return null;
+    if (!/^(@ember\/|@glimmer\/|ember-source|@embroider\/)/.test(source))
+      return null;
+    return this.resolve(source, appRoot, { skipSelf: true });
+  },
+});
+
+export default defineConfig({
+  plugins: [
+    oneEmber(),
+    simpleDomFromMain(),
+    classicEmberSupport(),
+    ember(),
+    babel({
+      babelHelpers: 'runtime',
+      extensions,
+    }),
+  ],
+  // One file for the Vercel function: every dependency goes into the server bundle.
+  ssr: { noExternal: true, target: 'node' },
+});

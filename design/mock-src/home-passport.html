@@ -1,0 +1,19 @@
+<div class="ui-banner"><strong>Design C: Passport</strong><p>Trips are the front door, like stamps in a passport. Open a trip to read it like a magazine issue.</p><span class="ui-states">State: <button class="btn small" data-reset>Start</button><button class="btn small" data-set="view:trip">Open a trip</button></span></div>
+<div data-when="view:home">
+<p class="eyebrow" style="margin-top:1.2rem">Since 2015 · 128 stops</p><h1 style="font-size:2.2rem;max-width:30rem">Exploring the world one cortado at a time.</h1>
+<div class="grid3" style="margin-top:1rem">
+ <button class="card stamp" data-set="view:trip"><span class="mono">CL</span><b>Chile 2025</b><small class="muted">Aug–Sep · 9 stops</small></button>
+ <div class="card stamp"><span class="mono">MX</span><b>CDMX 2024</b><small class="muted">Dec · 7 stops</small></div>
+ <div class="card stamp"><span class="mono">US</span><b>New York 2024</b><small class="muted">Nov · 11 stops</small></div>
+ <div class="card stamp"><span class="mono">JP</span><b>Japan 2024</b><small class="muted">Jan · 14 stops</small></div>
+ <div class="card stamp"><span class="mono">CA</span><b>Home: Vancouver</b><small class="muted">Ongoing · 31 stops</small></div>
+</div></div>
+<div data-when="view:trip">
+ <button class="btn small" data-set="view:home" style="margin-top:1rem">← All trips</button>
+ <p class="eyebrow" style="margin-top:1rem">Issue · Chile 2025</p><h1>Santiago to Valpo</h1>
+ <p class="muted">Nine stops in three cities. Orange espresso tonics, robusta that floored me for an hour, and a lot of pidgin Spanish.</p>
+ <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:1rem" class="issue">
+  <article class="card" style="padding:.8rem"><div class="photo p4" style="aspect-ratio:16/10"></div><h2>Pace Coffee</h2><p class="rating">☕☕☕☕☕</p><p>The owners made us this delicious pour over and then sat and chatted for 30 minutes while we enjoyed it.</p></article>
+  <div style="display:grid;gap:1rem"><article class="card" style="padding:.8rem"><h3>Café Black Mamba</h3><p class="rating">☕☕☕☕</p><small class="muted">Orange espresso tonic</small></article><article class="card" style="padding:.8rem"><h3>Good Nick Bar</h3><p class="rating">☕☕☕☕</p><small class="muted">Viña del Mar</small></article></div>
+ </div></div>
+<style>.stamp{display:grid;gap:.3rem;padding:1rem;text-align:left;font:inherit;color:inherit;border-style:dashed;cursor:pointer}.stamp span{font-size:1.6rem;color:var(--primary)}@media (max-width:600px){.issue{grid-template-columns:1fr!important}}</style>

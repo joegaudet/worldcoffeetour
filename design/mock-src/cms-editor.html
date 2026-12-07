@@ -1,0 +1,20 @@
+<div class="ui-banner"><strong>CMS: post editor</strong><p>Joe adds details to one stop. Fill the missing cafe facts, change the rating, then publish.</p><span class="ui-states">State: <button class="btn small" data-reset>Start</button></span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;flex-wrap:wrap;gap:.5rem"><div><p class="eyebrow">Studio · Posts</p><h1>Pace Coffee</h1></div><div style="display:flex;gap:.5rem;align-items:center"><span class="badge" data-when="st:draft">Draft · from Instagram</span><span class="badge" data-when="st:live">Published</span><button class="btn">Preview</button><button class="btn primary" data-set="st:live" data-toast="Published. The page is live.">Publish</button></div></div>
+<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:1rem" class="edgrid">
+<div class="card" style="padding:1rem">
+ <label class="lbl">Title<input class="input" value="Pace Coffee"></label>
+ <label class="lbl">Caption (Instagram)<textarea class="input" rows="3">Latergram post from our last day in Santiago @pacecoffeecl was the top rated cafe in “little Italy” (in no way Italian)… #worldcoffeetour</textarea></label>
+ <p class="lbl">Story</p>
+ <div class="rte"><div class="bar"><button class="btn small">B</button><button class="btn small">I</button><button class="btn small">H2</button><button class="btn small">“ ”</button><button class="btn small">Photo</button></div><div class="body" contenteditable="true">They are a testament to the care and love that coffee culture can have when filled with intention…</div></div>
+ <p class="muted" style="font-size:.8rem">Joinery Tiptap editor. The draft saves on each change and works offline (Dovetail).</p>
+ <p class="lbl">Gallery</p><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem"><div class="photo p4" style="aspect-ratio:1"></div><div class="photo" style="aspect-ratio:1"></div><div class="photo p3" style="aspect-ratio:1"></div><button class="btn" style="aspect-ratio:1">+ Add</button></div>
+</div>
+<div style="display:grid;gap:1rem;align-content:start">
+ <div class="card" style="padding:1rem"><h3>Rating</h3><div class="chips"><button class="btn small">☕</button><button class="btn small">☕☕</button><button class="btn small">☕☕☕</button><button class="btn small">☕☕☕☕</button><button class="btn small" aria-pressed="true">☕☕☕☕☕</button><button class="btn small">5+</button></div></div>
+ <div class="card" style="padding:1rem"><h3>Tasting</h3><label class="lbl">Drink<input class="input" value="Pour over"></label><label class="lbl">Beans<input class="input" value="House blend with robusta"></label><label class="lbl">Notes<input class="input" placeholder="Chocolate, molasses"></label></div>
+ <div class="card" style="padding:1rem"><h3>The cafe</h3>
+  <div data-when="f:empty"><p class="muted">Address, map pin and website are missing.</p><button class="btn primary small" data-set="f:found">Find the cafe facts</button></div>
+  <div data-when="f:found"><label class="lbl">Address<input class="input" value="Barrio Italia, Providencia, Santiago"></label><label class="lbl">Map pin<input class="input mono" value="-33.4447, -70.6266"></label><label class="lbl">Instagram<input class="input" value="@pacecoffeecl"></label><p class="muted" style="font-size:.75rem">From Meridian geocoding. Check before you publish.</p></div>
+  <label class="lbl">Trip<select class="input"><option>Chile 2025</option><option>None</option></select></label></div>
+</div></div>
+<style>.lbl{display:grid;gap:.3rem;margin:0 0 .8rem;font-size:.85rem;color:var(--muted-foreground)}.rte{border:1px solid var(--input);border-radius:var(--radius)}.rte .bar{display:flex;gap:.3rem;padding:.4rem;border-bottom:1px solid var(--border)}.rte .body{padding:.8rem;min-height:6rem}@media (max-width:600px){.edgrid{grid-template-columns:1fr!important}}</style>

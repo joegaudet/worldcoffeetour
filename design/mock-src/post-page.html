@@ -1,0 +1,63 @@
+<div class="ui-banner"><strong>Post page, modern</strong><p>One stop with a full-bleed hero, a sticky tasting card and a gallery. Change the photo, then post a comment and see that it waits for approval.</p><span class="ui-states">State: <button class="btn small" data-reset>Start</button></span></div>
+<section class="phero">
+  <div class="photo p4" data-when="img:1"></div><div class="photo" data-when="img:2"></div><div class="photo p3" data-when="img:3"></div>
+  <div class="pmeta">
+    <a href="#" class="back">← The Tour</a>
+    <span class="kicker" style="color:#f3dcc2">Chile 2025 · Stop 6 of 9 · No. 104</span>
+    <h1 class="display">Pace Coffee</h1>
+    <div class="row"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span><small class="mono">BARRIO ITALIA, SANTIAGO · 33.44°S 70.63°W · AUG 22 2025</small></div>
+  </div>
+  <div class="dots"><button class="btn small" data-set="img:1" aria-label="Photo 1">1</button><button class="btn small" data-set="img:2" aria-label="Photo 2">2</button><button class="btn small" data-set="img:3" aria-label="Photo 3">3</button></div>
+</section>
+<div class="pgrid">
+<article class="story">
+  <p class="drop">Latergram post from our last day in Santiago. @pacecoffeecl was the top rated cafe in “little Italy” (in no way Italian).</p>
+  <p>They are a testament to the care and love that coffee culture can have when filled with intention. The owners made us this delicious pour over and then sat and chatted for 30 minutes while we enjoyed it.</p>
+  <blockquote class="display">“The robusta blend was absolutely fantastic (and floored me for an hour).”</blockquote>
+  <section class="comments"><h2 class="display">Comments</h2>
+   <div class="cmt"><b>maria.r</b><p>Went on your reco, the pour over was unreal.</p></div>
+   <div data-when="c:sent" class="cmt pending"><b>You</b> <span class="badge">Waiting for approval</span><p>Is the robusta blend for sale?</p></div>
+   <div data-when="c:none"><textarea class="input" rows="2" aria-label="Your comment">Is the robusta blend for sale?</textarea><p style="margin:.6rem 0 0"><button class="btn primary" data-set="c:sent" data-toast="Thanks. Joe approves comments before they show.">Post comment</button></p></div>
+  </section>
+</article>
+<aside class="side">
+  <div class="tile"><span class="kicker">Tasting</span>
+   <div class="cup"><span>Pour over</span><span class="mono muted">V60</span></div>
+   <div class="notes"><span>chocolate</span><span>molasses</span><span>big body</span></div>
+   <dl class="facts"><dt>Beans</dt><dd>House blend with robusta</dd></dl></div>
+  <div class="tile"><span class="kicker">The cafe</span>
+   <dl class="facts"><dt>Where</dt><dd>Barrio Italia</dd><dt>Instagram</dt><dd>@pacecoffeecl</dd><dt>Web</dt><dd>pacecoffee.cl</dd></dl>
+   <div class="minimap"><span class="pin"></span><small class="mono">33.44°S 70.63°W</small></div></div>
+</aside></div>
+<style>
+.phero{position:relative;min-height:26rem;border-radius:calc(var(--radius)*3);overflow:hidden;margin:.5rem 0 2rem;border:1px solid var(--glass-line)}
+.phero .photo{position:absolute;inset:0;aspect-ratio:auto;border-radius:0}
+.phero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,8,6,.2),rgba(10,8,6,.9))}
+.pmeta{position:absolute;left:1.4rem;right:1.4rem;bottom:1.3rem;z-index:2;display:grid;gap:.5rem;color:#fff}
+.pmeta h1{font-size:clamp(2.6rem,8vw,5.5rem);margin:0;color:#fff}
+.pmeta .row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
+.pmeta small{color:rgba(255,255,255,.75);font-size:.72rem}
+.back{color:rgba(255,255,255,.8);text-decoration:none;font-size:.85rem}
+.dots{position:absolute;top:1rem;right:1rem;z-index:3;display:flex;gap:.3rem}
+.dots .btn{background:var(--glass);border-color:var(--glass-line);color:#fff;backdrop-filter:blur(8px)}
+.pgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:2.5rem}
+.story{font-size:1.1rem;line-height:1.7;max-width:40rem}
+.story .drop::first-letter{float:left;font:700 3.4rem/.85 var(--font-display);color:var(--primary);margin:.3rem .5rem 0 0}
+.story blockquote{font-size:1.6rem;line-height:1.2;margin:1.8rem 0;padding-left:1.2rem;border-left:3px solid var(--primary);color:var(--foreground)}
+.comments{margin-top:2.5rem}
+.comments h2{font-size:1.6rem}
+.cmt{border-top:1px solid var(--border);padding:.8rem 0;font-size:.95rem}
+.cmt p{margin:.25rem 0 0}
+.pending{opacity:.75}
+.side{display:grid;gap:1rem;align-content:start;position:sticky;top:4.5rem}
+.tile{background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius)*2.5);padding:1.1rem;display:grid;gap:.7rem}
+.cup{display:flex;justify-content:space-between;align-items:baseline;font:700 1.4rem var(--font-display)}
+.notes{display:flex;flex-wrap:wrap;gap:.35rem}
+.notes span{font:500 .75rem var(--font-mono);padding:.25rem .6rem;border-radius:999px;background:rgba(212,165,116,.14);color:#f3dcc2;border:1px solid rgba(212,165,116,.3)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:.35rem .9rem;margin:0;font-size:.9rem}
+.facts dt{color:var(--muted-foreground)}.facts dd{margin:0}
+.minimap{position:relative;height:8rem;border-radius:calc(var(--radius)*1.5);background:radial-gradient(circle at 55% 45%,#2a2420,#141210 70%);display:grid;place-items:center;border:1px solid var(--border)}
+.minimap .pin{width:14px;height:14px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 6px rgba(212,165,116,.25),0 0 0 14px rgba(212,165,116,.1)}
+.minimap small{position:absolute;bottom:.5rem;right:.6rem;color:var(--muted-foreground);font-size:.7rem}
+@media (max-width:760px){.pgrid{grid-template-columns:1fr}.side{position:static}.phero{min-height:22rem}}
+</style>

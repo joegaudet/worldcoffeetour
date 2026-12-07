@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- skillsaw:style --><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2Q0YTU3NCIvPjwvc3ZnPg=="><style>
+:root{--accent:#d4a574;--font-sans:-apple-system, "Segoe UI", system-ui, sans-serif;--font-serif:"Iowan Old Style", Georgia, serif;--font-mono:ui-monospace, "SF Mono", Menlo, monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:color-mix(in oklab, #d4a574 62%, #fff)}}
+:root[data-theme="dark"]{--accent:color-mix(in oklab, #d4a574 62%, #fff)}
+/* skillsaw base styles. `skillsaw <kind> build` inlines this file into each artifact, after the
+   livery variables (--accent and the three font stacks). Each tint comes from --accent, so one
+   colour themes the page. Layout: a paper canvas, one document sheet, a sticky contents rail. */
+:root{
+  --paper:#f4f3f0;--surface:#ffffff;--surface-2:#faf9f7;--line:#eceae6;--line-strong:#dcdad5;
+  --muted:#5b5b5b;--text:#2e2e2e;--ink:#181818;
+  --accent-soft:color-mix(in oklab,var(--accent) 12%,var(--surface));
+  --accent-line:color-mix(in oklab,var(--accent) 38%,var(--surface));
+  --accent-strong:color-mix(in oklab,var(--accent) 86%,var(--ink));
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--ink));
+  --ok-bg:#e6f4ec;--ok:#157347;--warn-bg:#fbf1dd;--warn:#a05a12;--bad-bg:#fbeae8;--bad:#b42318;--info-bg:#e6eefb;--info:#1f5bb8;
+  --shadow-subtle:0 1px 0 rgba(24,24,24,.04),0 1px 2px rgba(24,24,24,.06);
+  --shadow-pop:0 1px 0 rgba(24,24,24,.06),0 12px 32px rgba(24,24,24,.12);
+  --focus-ring:0 0 0 2px var(--surface),0 0 0 4px var(--accent);
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
+  --radius-sm:4px;--radius-md:8px;--radius-pill:9999px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+
+.shell{max-width:1240px;margin:0 auto;padding-block:var(--space-8);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.shell.single{grid-template-columns:minmax(0,1fr)}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 72px);display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - 96px);overflow-y:auto}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);padding-block:var(--space-4)}.toc{display:none}}
+.toc .overline{margin-bottom:var(--space-2)}
+.toc a{font-size:14px;color:var(--text);text-decoration:none;padding:6px var(--space-3);border-radius:var(--radius-sm)}
+.toc a:hover{background:var(--accent-soft);color:var(--accent-strong)}
+.toc a.sub{padding-left:var(--space-6);font-size:13px}
+.toc a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.toc a:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle);padding:var(--space-12) var(--space-12) var(--space-10);min-width:0}
+@media (max-width:640px){.sheet{padding:var(--space-6) var(--space-4)}}
+.sheet section>*{max-width:740px}
+.sheet section>.wide,.sheet section>figure,.sheet section>.table-wrap,.sheet section>.grid,.sheet section>.tabs,.sheet section>.tab-panel{max-width:none}
+
+/* top bar: the livery logo, the crumbs, the search and the light / dark toggle (base.js) */
+.sk-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--space-4);padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.sk-tools{display:flex;align-items:center;gap:var(--space-3);margin-left:auto}
+.sk-tools input{width:min(220px,40vw);height:32px;padding:0 var(--space-3);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--paper,var(--surface));color:var(--ink);font:inherit;font-size:14px}
+/* a phone: the buttons go on a second row, so the breadcrumb keeps the width of the bar */
+@media (max-width:640px){.sk-tools input{display:none}.sk-top{flex-wrap:wrap;row-gap:var(--space-2)}.sk-id{flex:1 1 0}.sk-tools{flex:1 0 100%;justify-content:flex-end}}
+.brand-logo{display:inline-flex;align-items:center;flex:0 0 auto;text-decoration:none}
+.brand-mark{display:inline-flex}
+.brand-mark svg,.brand-mark img{height:36px;width:auto;display:block}
+.sk-id{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:36px}
+.sk-wordmark{font-weight:700;font-size:20px;line-height:1.15;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sk-wordmark:hover{color:var(--accent-strong)}
+.sk-top .sk-crumbs{max-width:none;margin:0;padding:0;min-width:0;font-size:13px}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+/* the tree of pages in nav.toc (base.js) */
+.sk-tree,.sk-tree ul{list-style:none;margin:0;padding:0}
+.sk-group{margin:0 0 var(--space-4)}
+.sk-group-title{font:600 12px/1.6 var(--font-mono);color:var(--muted);padding:2px var(--space-3)}
+.toc .sk-tree a{display:block;padding:4px var(--space-3);font-size:14px;overflow-wrap:anywhere}
+.toc .sk-tree a.sk-project-link{font-weight:600}
+.sk-project>ul{margin:2px 0 var(--space-2) var(--space-3);padding-left:var(--space-2);border-left:1px solid var(--line)}
+.toc .sk-doc>a{font-size:13px;color:var(--muted)}
+.sk-doc b{font:500 11px/1.4 var(--font-mono);color:var(--accent-ink);margin-right:6px}
+.toc .sk-tree a[aria-current]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.sk-sections{margin:2px 0 var(--space-2) var(--space-3);border-left:1px solid var(--line)}
+.toc .sk-sections a{font-size:13px;padding:3px var(--space-3)}
+.theme-toggle,.md-toggle,.md-actions button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover,.md-toggle:hover,.md-actions button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.md-toggle[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+
+/* Markdown of the page: closed until the reader opens it with the button in the top bar */
+.md-panel{margin:0 0 var(--space-8);border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-2);overflow:hidden}
+.md-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+.md-bar p{margin:0;font-size:13px;color:var(--muted)}
+.md-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.md-said{font-size:13px;color:var(--muted)}
+.md-text{margin:0;border:0;border-radius:0;background:none;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.overline{font:500 12px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:32px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:var(--space-2) 0 var(--space-3);text-wrap:balance}
+h2{font-size:24px;line-height:1.3;font-weight:600;color:var(--ink);margin:var(--space-12) 0 var(--space-3);padding-top:var(--space-8);border-top:1px solid var(--line);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h3{font-size:19px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-8) 0 var(--space-2);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h4{font-size:15px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-6) 0 var(--space-2)}
+p,li{margin:0 0 var(--space-4)}
+li{margin-bottom:var(--space-2)}
+strong{color:var(--ink);font-weight:600}
+a{color:var(--accent-strong)}
+a:hover{color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--radius-sm)}
+code{font:400 .86em/1.4 var(--font-mono);background:var(--line);color:var(--ink);padding:1px 5px;border-radius:var(--radius-sm);overflow-wrap:anywhere}
+pre{font:400 13px/1.5 var(--font-mono);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.lead{font-size:18px;color:var(--text)}
+.foot{margin-top:var(--space-12);padding-top:var(--space-4);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+
+/* header metadata */
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;padding:var(--space-4) 0 0;border-top:1px solid var(--line)}
+.meta div{min-width:0}
+.meta dt{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.meta dd{margin:2px 0 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.meta dd a{display:inline-block;margin-right:var(--space-2)}
+
+/* status tags: put data-status on the tag's parent */
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:1px 10px;border-radius:24px;white-space:nowrap;font-weight:600;background:var(--line);color:var(--text)}
+[data-status="in-review"] .tag,[data-status="proposed"] .tag,[data-status="open"] .tag{background:var(--info-bg);color:var(--info)}
+[data-status="approved"] .tag{background:var(--accent-soft);color:var(--accent-ink)}
+[data-status="building"] .tag,[data-status="warn"] .tag,[data-status="closed"] .tag{background:var(--warn-bg);color:var(--warn)}
+[data-status="shipped"] .tag,[data-status="accepted"] .tag,[data-status="applied"] .tag,[data-status="pass"] .tag,[data-status="up"] .tag{background:var(--ok-bg);color:var(--ok)}
+[data-status="superseded"] .tag,[data-status="fail"] .tag,[data-status="down"] .tag{background:var(--bad-bg);color:var(--bad)}
+
+/* callouts and state markers */
+.state{display:inline-block;font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-sm);vertical-align:2px;margin-right:var(--space-2)}
+.state.current{background:var(--line);color:var(--muted)}
+.state.proposed{background:var(--accent-soft);color:var(--accent-strong)}
+.callout{border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin:var(--space-4) 0;background:var(--surface-2)}
+.callout.warn{border-left-color:var(--warn)}
+.callout.bad{border-left-color:var(--bad)}
+.callout.ok{border-left-color:var(--ok)}
+.callout>:last-child{margin-bottom:0}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line-strong);border-radius:var(--radius-md);margin:var(--space-4) 0 var(--space-6)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--surface-2);color:var(--muted);font-weight:600;text-align:left;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);vertical-align:top;color:var(--text)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The interview record on a phone: each row is a small card, with the question, then the answer,
+   then the source. Three columns do not fit in 390 px. */
+@media (max-width:640px){
+  table.interview,table.interview tbody,table.interview tr,table.interview td{display:block}
+  table.interview thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.interview tr{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+  table.interview tr:last-child{border-bottom:0}
+  table.interview td{padding:0;border:0;overflow-wrap:anywhere}
+  table.interview td:first-child{font-weight:600;color:var(--ink);margin-bottom:var(--space-1)}
+  table.interview td:nth-child(3){margin-top:var(--space-2);font-size:13px;color:var(--muted)}
+  table.interview td:nth-child(3)::before{content:"Source: ";font-weight:600}
+}
+
+/* cards and grids */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.card{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);background:var(--surface);min-width:0;scroll-margin-top:var(--space-6)}
+.card>:last-child{margin-bottom:0}
+.card h3,.card h4{margin-top:0}
+.card:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.id{font:600 12px/1.5 var(--font-mono);background:var(--accent-soft);color:var(--accent-ink);padding:2px 8px;border-radius:var(--radius-sm);margin-right:var(--space-2);vertical-align:1px;white-space:nowrap}
+
+/* tabs: .tabs > button[data-tab="x"], then .tab-panel[data-tab="x"] */
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line-strong);margin:var(--space-6) 0 var(--space-4)}
+.tabs button{font:500 14px/1 var(--font-sans);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;margin-bottom:-1px;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--accent-ink);border-bottom-color:var(--accent);font-weight:600}
+
+/* form controls for filters */
+.filter,select.filter{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+
+figure{margin:var(--space-6) 0}
+figcaption{font-size:13px;color:var(--muted);margin-top:var(--space-2)}
+img{max-width:100%;height:auto}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* The share control (share.js): the Share button of the header, its panel and the link buttons. */
+.sk-has-share{position:relative;padding-right:112px}
+.sk-share{position:absolute;top:0;right:0;z-index:15}
+.sk-share.in-bar{position:relative}
+.sk-share-btn{font:500 13px/1 var(--font-sans);color:#fff;background:var(--accent-strong);border:1px solid var(--accent-strong);border-radius:var(--radius-pill);padding:7px 14px;cursor:pointer;white-space:nowrap}
+.sk-share-btn::before{content:"\2197\00a0"}
+.sk-share-btn:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+.sk-share-btn:focus-visible,.sk-share-panel button:focus-visible,.sk-part-link:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.sk-share-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(420px,calc(100vw - 32px));padding:var(--space-4);background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);text-align:left;letter-spacing:normal;text-transform:none}
+.sk-share-title{margin:0 0 var(--space-2);font-weight:600;color:var(--ink)}
+.sk-share-label{display:block;margin-top:var(--space-3);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.sk-share-who{margin:2px 0 var(--space-1);font-size:12px;color:var(--muted)}
+.sk-share-row{display:flex;gap:var(--space-2)}
+.sk-share-panel input{flex:1;min-width:0;width:100%;font:12.5px/1.4 var(--font-mono);padding:6px 8px;color:var(--text);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+.sk-share-panel button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:6px 10px;cursor:pointer}
+.sk-share-panel button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.sk-share-md{display:block;width:100%;margin-top:var(--space-3)}
+.sk-share-mdtext{margin-top:var(--space-2)}
+.sk-share-none,.sk-share-claude{margin:var(--space-2) 0 0;color:var(--muted)}
+.sk-share-said{margin:var(--space-2) 0 0;min-height:1.2em;font-size:13px;color:var(--accent-ink)}
+.sk-part-link{display:inline-flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.35em;vertical-align:middle;font:500 .7em/1 var(--font-sans);color:var(--accent-strong);text-decoration:none;border-radius:var(--radius-sm);opacity:0;transition:opacity .15s}
+.sk-part-link::before{content:"#"}
+:is(h2,h3,summary):hover>.sk-part-link,.sk-part-link:focus-visible{opacity:1}
+.sk-part-link:hover{background:var(--accent-soft)}
+@media (hover:none){.sk-part-link{opacity:.6}}
+.sk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;max-width:min(560px,calc(100vw - 32px));padding:10px 14px;background:var(--ink);color:var(--surface);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);opacity:0;pointer-events:none;transition:opacity .15s}
+.sk-toast.on{opacity:1;pointer-events:auto}
+.sk-toast-field{display:block;width:100%;margin-top:var(--space-2);font:12.5px/1.4 var(--font-mono);padding:6px 8px;border:0;border-radius:var(--radius-sm)}
+@media (max-width:640px){.sk-has-share{padding-right:0}.sk-has-share .sk-share{position:relative;display:flex;justify-content:flex-end;margin-bottom:var(--space-2)}}
+/* embed mode: a page in a frame of the knowledge base viewer (base.js, embed-head.js) */
+[data-sk-embed] .sk-top,[data-sk-embed] nav.toc{display:none!important}
+[data-sk-embed] .shell{grid-template-columns:minmax(0,1fr);max-width:1080px}
+@media print{.toc,.sk-top,.md-panel,.tabs,.sk-share,.sk-part-link,.sk-toast{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
+
+/* Mock-up pages in ui/. A small kit on the base variables, so a mock-up takes the livery.
+   Put the real design tokens of the host repo in a <style> block of the mock-up, after this file. */
+body{background:var(--paper)}
+.ui-banner{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);align-items:baseline;padding:var(--space-3) var(--space-4);background:var(--accent-soft);border-bottom:1px solid var(--accent-line);color:var(--ink);font-size:14px}
+.ui-banner strong{font:600 11px/1.6 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);white-space:nowrap}
+.ui-banner p{margin:0;flex:1 1 280px}
+.ui-states{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center;font-size:13px;color:var(--muted)}
+
+.ui-app{max-width:1080px;margin:0 auto;padding:var(--space-4);min-height:460px}
+.ui-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
+.ui-bar h1{font-size:20px;margin:0}
+.ui-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:var(--space-4);align-items:start}
+@media (max-width:720px){.ui-cols{grid-template-columns:minmax(0,1fr)}}
+.ui-panel{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);box-shadow:var(--shadow-subtle);min-width:0}
+.ui-panel>:first-child{margin-top:0}
+.ui-panel>:last-child{margin-bottom:0}
+.ui-panel h2{font-size:16px;margin:0 0 var(--space-3);padding:0;border:0}
+.ui-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--line)}
+.ui-row:first-of-type{border-top:0}
+.ui-row>div{min-width:0;flex:1 1 180px}
+.ui-row small,.ui-hint{display:block;color:var(--muted);font-size:13px}
+.ui-empty{padding:var(--space-8) var(--space-4);text-align:center;color:var(--muted)}
+
+.btn{font:500 14px/1.2 var(--font-sans);min-height:36px;padding:8px 14px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent-line)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600}
+.btn.primary:hover{background:var(--accent-strong)}
+.btn.small{min-height:28px;padding:4px 10px;font-size:13px}
+.btn:not(.primary)[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.field{display:grid;gap:var(--space-1);margin-bottom:var(--space-3);font-size:14px;color:var(--ink)}
+.field input,.field select,.field textarea{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 10px;border-radius:var(--radius-pill);background:var(--line);color:var(--text);white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
+.chip.accent{background:var(--accent-soft);color:var(--accent-ink)}
+
+dialog{border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--text);padding:var(--space-6);width:min(440px,calc(100vw - 32px));box-shadow:var(--shadow-pop)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{font-size:18px;margin:0 0 var(--space-3);padding:0;border:0}
+.ui-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-4)}
+.ui-toast{position:fixed;left:50%;bottom:var(--space-6);transform:translateX(-50%);background:var(--ink);color:var(--surface);font-size:14px;padding:10px 16px;border-radius:var(--radius-md);box-shadow:var(--shadow-pop);max-width:calc(100vw - 32px);z-index:10}
+
+/* In a one-pager, the bar above the frame says what the page shows, so the banner keeps only its state buttons. */
+.embedded .ui-banner>strong,.embedded .ui-banner>p{display:none}
+.embedded .ui-banner:not(:has(.ui-states)){display:none}
+</style><!-- /skillsaw:style -->
+<style>
+/* The chrome of the new site, on Joinery tokens: sticky glass header, grain, display type. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .06; z-index: 50;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+a { color: inherit; }
+.wct-header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .75rem max(16px, 1.5rem); background: var(--glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--glass-line); }
+.wct-brand { display: flex; align-items: center; gap: .55rem; font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; letter-spacing: -.02em; text-decoration: none; }
+.wct-brand i { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--crema); box-shadow: inset 0 0 0 4px #1a1208, 0 0 18px rgba(212,165,116,.35); }
+.wct-nav { display: flex; gap: .25rem; font-size: .88rem; }
+.wct-nav a { text-decoration: none; color: var(--muted-foreground); padding: .35rem .7rem; border-radius: 999px; transition: background .2s, color .2s; }
+.wct-nav a:hover, .wct-nav a[aria-current] { color: var(--foreground); background: rgba(243,220,194,.08); }
+.wct-main { padding: 1.5rem max(16px, 1.5rem) 3rem; max-width: 76rem; margin: 0 auto; }
+.wct-footer { padding: 2.5rem 1.5rem; text-align: center; color: var(--muted-foreground); font: .78rem var(--font-mono); border-top: 1px solid var(--border); }
+.btn { font: 500 .9rem var(--font-sans); border: 1px solid var(--border); background: var(--secondary); color: var(--secondary-foreground); border-radius: 999px; padding: .5rem .95rem; cursor: pointer; transition: transform .15s var(--ease-out), background .2s; }
+.btn:hover { transform: translateY(-1px); }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.btn.small { padding: .25rem .65rem; font-size: .8rem; }
+.btn[aria-pressed="true"] { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+.btn:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: calc(var(--radius) * 2); }
+.badge { display: inline-block; font: 500 .72rem var(--font-mono); padding: .15rem .55rem; border-radius: 999px; background: rgba(212,165,116,.14); color: #f3dcc2; border: 1px solid rgba(212,165,116,.3); }
+.muted { color: var(--muted-foreground); }
+.mono { font-family: var(--font-mono); }
+.input { font: inherit; width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--input); border-radius: calc(var(--radius) * 1.5); padding: .55rem .75rem; }
+.wct-nav a { white-space: nowrap; }
+@media (max-width: 600px) { .wct-header { padding: .6rem 12px; gap: .5rem; } .wct-brand { font-size: .9rem; white-space: nowrap; } .wct-brand i { width: 1.2rem; height: 1.2rem; } .wct-nav { gap: 0; } .wct-nav a { padding: .3rem .4rem; font-size: .74rem; } .wct-main { padding-top: 1rem; } }
+</style>
+<!-- skillsaw:design -->
+<meta name="skillsaw:design" content="Joinery (World Coffee Tour theme)">
+<title>CMS: inbox</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400..600&amp;display=swap">
+<style>
+/* World Coffee Tour theme on the Joinery tokens (@ember-joinery/ember dist/tokens.css).
+   Colours come from the live site: #0a0a0a ground, #d4a574 crema accent. */
+:root {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --card: #1a1a1a;
+  --card-foreground: #ededed;
+  --popover: #1a1a1a;
+  --popover-foreground: #ededed;
+  --primary: #d4a574;
+  --primary-foreground: #1a1208;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #ededed;
+  --muted: #2a2a2a;
+  --muted-foreground: #a0a0a0;
+  --accent: #3a2c1f;
+  --accent-foreground: #f3dcc2;
+  --destructive: #e5484d;
+  --border: #2a2a2a;
+  --input: #2a2a2a;
+  --ring: #d4a574;
+  --radius: 0.5rem;
+  --font-display: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --crema: linear-gradient(90deg, #8a5a2b, #d4a574 60%, #f3dcc2);
+  --glass: rgba(20, 16, 12, .55);
+  --glass-line: rgba(243, 220, 194, .14);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+</style>
+<!-- /skillsaw:design -->
+</head>
+<body>
+<header class="wct-header">
+  <a class="wct-brand" href="#"><i aria-hidden="true"></i>World Coffee Tour</a>
+  <nav class="wct-nav"><a href="#" aria-current="page">The Tour</a><a href="#">Map</a><a href="#">Trips</a><a href="#">About</a></nav>
+</header>
+<main class="wct-main">
+<!-- skillsaw:content -->
+<script>document.body.dataset.start='tab:drafts m:open'</script>
+<style>
+.ui-banner{margin:0;border-radius:0}
+.photo{aspect-ratio:4/5;border-radius:var(--radius);background:linear-gradient(135deg,#3a2c1f,#d4a574 60%,#1a1208);position:relative;overflow:hidden}
+.photo.p2{background:linear-gradient(160deg,#1a1a1a,#6b4a2e 55%,#d4a574)}
+.photo.p3{background:linear-gradient(200deg,#2a2a2a,#8a5a2b 50%,#f3dcc2)}
+.photo.p4{background:linear-gradient(120deg,#0a0a0a,#5a3a22 45%,#c08a5a)}
+.photo span{position:absolute;bottom:.4rem;left:.5rem;font-size:.7rem;color:#fff8;font-family:var(--font-mono)}
+.rating{font-size:.85rem;letter-spacing:.05rem}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:1rem}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.75rem 0}
+h1,h2,h3{margin:.2rem 0 .6rem}
+.eyebrow{font-family:var(--font-mono);color:var(--primary);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
+/* Cards: one gap between all children, no default margins. */
+article.card{padding:.75rem!important;display:grid;gap:.35rem;align-content:start}
+article.card>*{margin:0}
+article.card h2,article.card h3,article.card h4{font-size:1rem;line-height:1.3}
+article.card .photo{margin-bottom:.25rem}
+article.card small{line-height:1.4}
+.rating{margin:0;line-height:1.2}
+section>h3{margin-top:.25rem}
+.wct-main h1,.wct-main h2,.wct-main h3,.wct-main h4,.wct-main p,.wct-main dd,.wct-main td{color:var(--foreground)} .wct-main .muted,.wct-main small.muted,.wct-main p.muted{color:var(--muted-foreground)} .wct-main .eyebrow{color:var(--primary)}
+/* Modern components: stop cards, crema meter, bento, reveal. */
+.display{font-family:var(--font-display);letter-spacing:-.03em;line-height:.95}
+.kicker{font:500 .72rem var(--font-mono);text-transform:uppercase;letter-spacing:.12em;color:var(--primary)}
+.crema{display:inline-grid;grid-template-columns:repeat(5,1fr);gap:3px;width:5.2rem;vertical-align:middle}
+.crema i{height:6px;border-radius:3px;background:rgba(243,220,194,.16)}
+.crema[data-r="1"] i:nth-child(-n+1),.crema[data-r="2"] i:nth-child(-n+2),.crema[data-r="3"] i:nth-child(-n+3),.crema[data-r="4"] i:nth-child(-n+4),.crema[data-r="5"] i,.crema[data-r="5+"] i{background:var(--crema);background-size:5.2rem 100%}
+.crema[data-r="5+"]{filter:drop-shadow(0 0 6px rgba(212,165,116,.7))}
+.crema-label{font:500 .72rem var(--font-mono);color:var(--muted-foreground);margin-left:.4rem}
+.stop{position:relative;display:block;aspect-ratio:4/5;border-radius:calc(var(--radius)*2.5);overflow:hidden;isolation:isolate;text-decoration:none;color:#fff;border:1px solid var(--glass-line);transition:transform .35s var(--ease-out),box-shadow .35s}
+.stop .photo{position:absolute;inset:0;aspect-ratio:auto;border-radius:0;transition:transform .6s var(--ease-out)}
+.stop::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(10,8,6,.85));z-index:1}
+.stop:hover{transform:translateY(-4px);box-shadow:0 18px 40px -18px rgba(212,165,116,.45)}
+.stop:hover .photo{transform:scale(1.06)}
+.stop .chip{position:absolute;top:.7rem;left:.7rem;z-index:2;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-line);border-radius:999px;padding:.3rem .55rem;display:flex;align-items:center}
+.stop .cap{position:absolute;left:.9rem;right:.9rem;bottom:.85rem;z-index:2;display:grid;gap:.2rem}
+.stop h4{margin:0;font:700 1.25rem/1.05 var(--font-display);letter-spacing:-.02em;color:#fff}
+.stop small{font:500 .72rem var(--font-mono);color:rgba(255,255,255,.72)}
+.rail{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:1rem}
+.reveal{animation:rise .7s var(--ease-out) both}
+@supports (animation-timeline: view()){.reveal{animation-timeline:view();animation-range:entry 0% cover 25%}}
+@keyframes rise{from{transform:translateY(22px)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){.reveal,.stop,.stop .photo{animation:none;transition:none}}
+
+.stop .cap{display:flex;flex-direction:column;gap:.25rem;border:0;padding:0;margin:0}
+.city-head{display:grid;gap:.2rem;margin-bottom:1rem;border:0}
+.city{margin:2.5rem 0 0!important;padding:0!important;border:0!important}
+.city h2,.city-head h2{border:0!important;padding:0!important;margin:0!important}
+.rail{grid-template-columns:repeat(auto-fill,minmax(min(13rem,42vw),1fr))}
+@media (max-width:600px){.stop h4{font-size:1rem}.stop small{font-size:.62rem}.rail{gap:.6rem}}
+</style>
+<div class="ui-banner"><strong>CMS: inbox</strong><p>New #worldcoffeetour posts arrive from Instagram as drafts. Comments wait for approval. Approve a comment or open a draft.</p><span class="ui-states">State: <button class="btn small" data-reset>Start</button><button class="btn small" data-set="tab:comments">Comments</button></span></div>
+<p class="eyebrow" style="margin-top:1rem">Studio</p><h1>Inbox</h1>
+<div class="chips"><button class="btn small" data-set="tab:drafts">Instagram drafts <span class="badge">2</span></button><button class="btn small" data-set="tab:comments">Comments <span class="badge" data-when="m:open">1</span></button><button class="btn small">Published · 71</button></div>
+<div data-when="tab:drafts" class="card tbl"><table><thead><tr><th>Posted</th><th>Caption</th><th>Missing</th><th></th></tr></thead><tbody>
+<tr><td class="mono">2026-09-06</td><td>Long time since I posted one of these, was in my dog walk this morning and found a new weekend pop up cafe beside batch…</td><td><span class="badge">pin</span> <span class="badge">rating</span></td><td><button class="btn small primary">Open</button></td></tr>
+<tr><td class="mono">2026-07-27</td><td>Been a minute since I’ve posted about coffee, but couldn’t help but shout out Le K…</td><td><span class="badge">rating</span></td><td><button class="btn small primary">Open</button></td></tr>
+</tbody></table><p class="muted" style="padding:.6rem;font-size:.8rem;margin:0">Last sync 06:00 · Composio INSTAGRAM_GET_IG_USER_MEDIA · Lattice grid</p></div>
+<div data-when="tab:comments" class="card" style="padding:1rem">
+ <div data-when="m:open"><p><b>dave_w</b> on <i>Pace Coffee</i></p><p>Is the robusta blend for sale?</p><div style="display:flex;gap:.5rem"><button class="btn primary small" data-set="m:done" data-toast="Comment approved">Approve</button><button class="btn small" data-set="m:done" data-toast="Comment removed">Remove</button></div></div>
+ <p class="muted" data-when="m:done">No comments wait for approval.</p>
+</div>
+<style>.tbl{overflow:auto}.tbl table{width:100%;border-collapse:collapse;font-size:.9rem}.tbl th,.tbl td{text-align:left;padding:.6rem;border-bottom:1px solid var(--border)}</style>
+
+<!-- /skillsaw:content -->
+</main>
+<footer class="wct-footer">© Joe Gaudet · 128 stops since 2015 · Made with ☕</footer>
+<!-- skillsaw:script --><script>
+window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">World Coffee Tour\u003c/span>","name":"World Coffee Tour"}</script>
+<script>
+// skillsaw base runtime. `skillsaw <kind> build` inlines this file into each artifact.
+// It adds the top bar (logo, crumbs, search, the Markdown button, light / dark toggle), the
+// Markdown of the page, the tree or contents rail and the tabs. In a frame of the knowledge base
+// viewer (?kb=1), embed mode hides the top bar and the contents, and talks to the viewer.
+// Data comes from window.SKILLSAW = { brand: "<html of the logo>", name: "<project name>" }.
+(() => {
+  const root = document.documentElement;
+  const data = window.SKILLSAW || {};
+
+  // ---------- theme ----------
+  const KEY = 'skillsaw-theme';
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const setTheme = (t) => {
+    if (t === 'dark' || t === 'light') root.dataset.theme = t;
+    else delete root.dataset.theme;
+  };
+  // Embed mode: the page is in a frame of the knowledge base viewer. embed-head.js marks it in the
+  // head. The viewer owns the theme, so a stored theme does not apply.
+  const query = new URLSearchParams(location.search);
+  const embed = query.get('kb') === '1' && window.parent !== window;
+  if (embed) {
+    root.setAttribute('data-sk-embed', '');
+    setTheme(query.get('theme'));
+  } else {
+    try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+  }
+  // A message to the viewer. An opaque origin (a sandbox, a file) cannot name itself as the target.
+  const opaque = location.origin === 'null' || location.protocol === 'file:';
+  const tell = (msg) => parent.postMessage(Object.assign({ skillsawKb: 1 }, msg), opaque ? '*' : location.origin);
+
+  function themeButton() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-toggle';
+    const label = () => {
+      btn.textContent = isDark() ? '☀ Light' : '☾ Dark';
+      btn.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      root.dataset.theme = next;
+      label();
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: next }));
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+    label();
+    return btn;
+  }
+
+  // ---------- Markdown ----------
+  // The page as Markdown, for an LLM. markdown.js (window.SkillsawMarkdown) turns a plain tree into
+  // the text; this part makes the tree from the live page, so the text has what a script drew.
+  // A kind script gives its own Markdown for an element, for example a view that shows one step:
+  //   SKILLSAW.markdownFor('#app', (el) => '## Steps\n\n…')
+  const own = [];
+  data.markdownFor = (selector, fn) => own.push({ selector, fn });
+
+  // The text of a ::before or ::after: only quoted strings, not counter() or attr().
+  function pseudoText(el, which) {
+    const v = getComputedStyle(el, which).content;
+    if (!v || v === 'none' || v === 'normal') return '';
+    return [...v.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1')).join('');
+  }
+
+  function mdTree(el, inPre) {
+    const node = { tag: el.localName, attrs: {}, children: [] };
+    for (const a of el.attributes) node.attrs[a.name] = a.value;
+    if (node.attrs['data-md'] === 'skip') return node;
+    for (const o of own) {
+      if (!el.matches(o.selector)) continue;
+      try {
+        return { tag: '#md', attrs: {}, children: [String(o.fn(el) || '')] };
+      } catch (e) {
+        console.error('skillsaw: the Markdown of ' + o.selector + ' failed', e);
+      }
+    }
+    // A chart or a rendered diagram: only its label. A diagram keeps its Mermaid source elsewhere.
+    if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+      const title = el.querySelector(':scope > title');
+      if (!node.attrs['aria-label'] && title) node.attrs['aria-label'] = title.textContent;
+      return node;
+    }
+    const style = getComputedStyle(el);
+    if (style.display !== 'none') node.attrs['#display'] = style.display;
+    // An inline badge with a side margin, such as the id of a requirement, has no space in the HTML.
+    if (/^inline/.test(style.display)) {
+      const left = parseFloat(style.marginLeft) > 0;
+      const right = parseFloat(style.marginRight) > 0;
+      if (left || right) node.attrs['#space'] = left && right ? 'both' : left ? 'before' : 'after';
+    }
+    const pre = inPre || node.tag === 'pre';
+    const before = pre ? '' : pseudoText(el, '::before');
+    const after = pre ? '' : pseudoText(el, '::after');
+    if (before) node.children.push({ tag: '#before', attrs: {}, children: [before] });
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) node.children.push(c.data);
+      else if (c.nodeType === 1) node.children.push(mdTree(c, pre));
+    }
+    if (after) node.children.push({ tag: '#after', attrs: {}, children: [after] });
+    return node;
+  }
+
+  function pageMarkdown(sheet) {
+    return window.SkillsawMarkdown ? window.SkillsawMarkdown.toMarkdown(mdTree(sheet, false)) : '';
+  }
+
+  // The file name: the folder of an index.html, else the name of the file, else the title.
+  function mdName() {
+    const clean = (text) => text.replace(/\.html?$/i, '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+    let parts = [];
+    try { parts = decodeURIComponent(location.pathname).split('/').filter(Boolean); } catch (e) {}
+    let name = parts.pop() || '';
+    // A path with no HTML file, such as a published page, has no useful name: the title is used.
+    if (/^index(\.inline)?\.html?$/i.test(name)) name = parts.pop() || '';
+    else if (!/\.html?$/i.test(name)) name = '';
+    return (clean(name) || clean(document.title).toLowerCase() || 'page') + '.md';
+  }
+
+  function markdownView(sheet) {
+    if (!window.SkillsawMarkdown) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'md-toggle';
+    btn.textContent = 'Markdown';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'skillsaw-markdown');
+    const panel = document.createElement('div');
+    panel.className = 'md-panel';
+    panel.id = 'skillsaw-markdown';
+    panel.dataset.md = 'skip';
+    panel.hidden = true;
+    panel.innerHTML =
+      '<div class="md-bar"><p>The text of this page as Markdown, for an LLM. Each diagram is its Mermaid source.</p>' +
+      '<span class="md-actions"><button type="button" data-act="copy">Copy</button>' +
+      '<button type="button" data-act="save">Download .md</button>' +
+      '<span class="md-said" role="status"></span></span></div>' +
+      '<pre class="md-text" tabindex="0" aria-label="Markdown of this page"><code></code></pre>';
+    const code = panel.querySelector('code');
+    const said = panel.querySelector('.md-said');
+    // The page can change after it loads (a diagram state, a filter), so each use makes the text again.
+    const fresh = () => (code.textContent = pageMarkdown(sheet));
+    let quiet = 0;
+    const say = (text) => {
+      said.textContent = text;
+      clearTimeout(quiet);
+      quiet = setTimeout(() => (said.textContent = ''), 4000);
+    };
+    btn.addEventListener('click', () => {
+      const open = panel.hidden;
+      if (open) fresh();
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    panel.querySelector('[data-act="copy"]').addEventListener('click', async () => {
+      const text = fresh();
+      try {
+        await navigator.clipboard.writeText(text);
+        say('Copied.');
+      } catch (e) {
+        // No clipboard access (an old browser, or a frame with no permission): select the text.
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        say('Press Ctrl+C or ⌘C to copy the selected text.');
+      }
+    });
+    // On claude.ai a page cannot start a download: the viewer saves the file for the page with the
+    // `downloads` capability, which the page has when it is published with it. In a viewer with no
+    // capability, the button is hidden: Copy still works.
+    const save = panel.querySelector('[data-act="save"]');
+    const viewer = () => !!(window.claude && typeof window.claude.use === 'function');
+    let downloads; // undefined: not asked; null: the viewer cannot save; else the capability
+    const ask = () => {
+      if (!viewer() || downloads !== undefined) return;
+      downloads = null;
+      save.hidden = true;
+      Promise.resolve(window.claude.use('downloads')).then((d) => {
+        downloads = d || null;
+        save.hidden = !downloads;
+      }, () => {});
+    };
+    // In the viewer, the viewer saves the file and says the result: the page asks for nothing.
+    if (!embed) {
+      ask();
+      btn.addEventListener('click', ask);
+    }
+    save.addEventListener('click', () => {
+      if (embed) return tell({ type: 'save', filename: mdName(), data: fresh() });
+      if (downloads) {
+        downloads.save({ filename: mdName(), data: fresh() }).then(
+          () => say('Saved.'),
+          (e) => say(e && e.code === 'declined' ? 'Not saved.' : 'This view cannot save the file. Use Copy.'),
+        );
+        return;
+      }
+      if (viewer()) return say('This view cannot save the file. Use Copy.');
+      const url = URL.createObjectURL(new Blob([fresh()], { type: 'text/markdown' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = mdName();
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    return { btn, panel, say };
+  }
+
+  let mdView = null; // { btn, panel, say } of the Markdown view, for embed mode
+
+  // ---------- the frame: one top bar and the tree of pages ----------
+  // `tree build` writes the crumbs and the tree (script.sk-nav) into each page. With them, the
+  // top bar has the logo, the crumbs, a search of the tree and the theme button, and nav.toc has
+  // the tree with the sections of this page under it. With no tree, nav.toc lists the sections.
+  const navData = (() => {
+    const el = document.querySelector('script.sk-nav');
+    try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; }
+  })();
+  const make = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  };
+
+  function topBar() {
+    if (document.querySelector('.sk-top')) return null;
+    const bar = make('header', 'sk-top');
+    // data.brand is built by the CLI from the livery; the logo SVG is sanitised there.
+    const brand = document.createElement('template');
+    brand.innerHTML = data.brand || '';
+    const mark = brand.content.querySelector('.brand-mark');
+    const home = (cls) => {
+      const el = make(navData ? 'a' : 'span', cls);
+      if (navData) el.href = navData.kb;
+      return el;
+    };
+    if (mark) {
+      const logo = home('brand-logo');
+      logo.append(mark);
+      if (navData) logo.setAttribute('aria-label', (data.name || 'Knowledge base') + ': knowledge base');
+      bar.append(logo);
+    }
+    // The wordmark, with the crumbs on a line under it. With no crumbs, it is centred on the mark.
+    const id = make('div', 'sk-id');
+    if (data.name) id.append(Object.assign(home('sk-wordmark'), { textContent: data.name }));
+    const crumbs = document.querySelector('nav.sk-crumbs');
+    if (crumbs && crumbs.querySelector('li')) id.append(crumbs);
+    else if (crumbs) crumbs.remove();
+    if (id.children.length) bar.append(id);
+    const tools = make('div', 'sk-tools');
+    let search = null;
+    if (navData) {
+      search = make('input');
+      search.type = 'search';
+      search.placeholder = 'Search pages';
+      search.setAttribute('aria-label', 'Search pages');
+      tools.append(search);
+    }
+    // The Markdown view of main.sheet: its button is in the top bar, its panel at the top of the sheet.
+    const sheet = document.querySelector('main.sheet');
+    const md = sheet ? markdownView(sheet) : null;
+    mdView = md;
+    if (md) tools.append(md.btn);
+    tools.append(themeButton());
+    bar.append(tools);
+    document.body.prepend(bar);
+    if (md) sheet.prepend(md.panel);
+    return search;
+  }
+
+  function sectionLinks() {
+    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
+    return heads.map((h) => { const a = make('a', '', h.textContent); a.href = '#' + h.parentElement.id; return { a, h }; });
+  }
+
+  function railSpy(pairs) {
+    if (!pairs.length || !('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = pairs.findIndex((p) => seen.has(p.h.parentElement));
+      pairs.forEach((p, i) => p.a.classList.toggle('on', i === first));
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    pairs.forEach((p) => io.observe(p.h.parentElement));
+  }
+
+  function tree(nav, search) {
+    const onKb = navData.here === 'tree';
+    const pairs = onKb ? [] : sectionLinks();
+    const list = make('ul', 'sk-tree');
+    for (const g of navData.groups) {
+      const gi = make('li', 'sk-group');
+      const head = make('div', 'sk-group-title', g.title);
+      const projects = make('ul');
+      for (const p of g.projects) {
+        const pi = make('li', 'sk-project');
+        const pa = make('a', 'sk-project-link', p.title);
+        pa.href = p.href;
+        pi.dataset.text = p.title.toLowerCase();
+        const docs = make('ul');
+        for (const d of p.docs) {
+          const di = make('li', 'sk-doc');
+          di.dataset.text = (d.label + ' ' + d.title).toLowerCase();
+          const da = make('a');
+          da.href = d.href;
+          da.append(make('b', '', d.label), document.createTextNode(d.title));
+          di.append(da);
+          if (d.key === navData.here) {
+            da.setAttribute('aria-current', 'page');
+            if (pairs.length) {
+              const secs = make('div', 'sk-sections');
+              pairs.forEach((x) => secs.append(x.a));
+              di.append(secs);
+            }
+          }
+          docs.append(di);
+        }
+        pi.append(pa, docs);
+        projects.append(pi);
+      }
+      gi.append(head, projects);
+      list.append(gi);
+    }
+    const more = make('li', 'sk-group');
+    const feed = make('a', 'sk-project-link', "What's new");
+    feed.href = (onKb ? '' : navData.kb) + '#whats-new';
+    more.append(feed);
+    list.append(more);
+    nav.append(list);
+    railSpy(pairs);
+    if (!search) return;
+    search.addEventListener('input', () => {
+      const t = search.value.trim().toLowerCase();
+      for (const p of nav.querySelectorAll('li.sk-project')) {
+        let any = false;
+        for (const d of p.querySelectorAll('li.sk-doc')) {
+          d.hidden = Boolean(t) && !d.dataset.text.includes(t) && !p.dataset.text.includes(t);
+          if (!d.hidden) any = true;
+        }
+        p.hidden = Boolean(t) && !any && !p.dataset.text.includes(t);
+      }
+      for (const g of nav.querySelectorAll('li.sk-group')) {
+        const ps = g.querySelectorAll('li.sk-project');
+        if (ps.length) g.hidden = ![...ps].some((p) => !p.hidden);
+      }
+    });
+  }
+
+  function contents(search) {
+    const nav = document.querySelector('nav.toc');
+    if (!nav || nav.children.length) return;
+    if (navData) return tree(nav, search);
+    const pairs = sectionLinks();
+    if (!pairs.length) return;
+    nav.append(make('div', 'overline', 'Contents'));
+    pairs.forEach((p) => nav.append(p.a));
+    railSpy(pairs);
+  }
+
+  // ---------- tabs ----------
+  // <div class="tabs" data-group="g"><button data-tab="a">A</button>…</div>
+  // <div class="tab-panel" data-group="g" data-tab="a">…</div>
+  function tabs() {
+    document.querySelectorAll('.tabs').forEach((bar) => {
+      const group = bar.dataset.group || '';
+      const buttons = [...bar.querySelectorAll('button[data-tab]')];
+      const panels = [...document.querySelectorAll('.tab-panel')].filter((p) => (p.dataset.group || '') === group);
+      bar.setAttribute('role', 'tablist');
+      const show = (name) => {
+        buttons.forEach((b) => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+        panels.forEach((p) => { p.hidden = p.dataset.tab !== name; });
+      };
+      buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+      const start = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+      if (start) show(start.dataset.tab);
+    });
+  }
+
+  // ---------- embed mode: the page side of the knowledge base viewer ----------
+  // Each message has skillsawKb: 1. To the viewer: ready, nav, at, open, md and save. From the
+  // viewer: theme, go, share, markdown and said. A message counts only when it comes from the
+  // parent window, and from the origin of the page when that origin is not opaque.
+  const decode = (text) => { try { return decodeURIComponent(text); } catch (e) { return text; } };
+  const heads = () => [...document.querySelectorAll('main.sheet section[id] > h2')];
+  let quiet = false; // true while the page changes its hash for the viewer
+
+  // The section in view, for the tree of the viewer.
+  function spy() {
+    const list = heads().map((h) => h.parentElement);
+    if (!list.length || !('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    let last = '';
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = list.find((s) => seen.has(s));
+      const id = first ? first.id : last;
+      if (id !== last) tell({ type: 'at', id: (last = id) });
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    list.forEach((s) => io.observe(s));
+  }
+
+  function onMessage(e) {
+    if (e.source !== parent || (!opaque && e.origin !== location.origin)) return;
+    const d = e.data;
+    if (!d || typeof d !== 'object' || d.skillsawKb !== 1) return;
+    if (d.theme === '' || d.theme === 'dark' || d.theme === 'light') {
+      setTheme(d.theme);
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: isDark() ? 'dark' : 'light' }));
+    }
+    if (typeof d.go === 'string') {
+      // The hash of the page follows the viewer, so a script that reads the hash (the panes of the
+      // knowledge base page) shows the part. The viewer knows of the change: no nav goes back.
+      if (decode(location.hash.slice(1)) !== d.go) {
+        history.replaceState(history.state, '', d.go ? '#' + encodeURIComponent(d.go) : location.pathname + location.search);
+        quiet = true;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+        quiet = false;
+      }
+      const el = d.go && document.getElementById(d.go);
+      const fold = el && el.closest('details');
+      if (fold) fold.open = true;
+      if (el) el.scrollIntoView({ block: 'start' });
+      else if (!d.go) scrollTo(0, 0);
+    }
+    if (d.share && typeof d.share === 'object' && window.SkillsawShare) window.SkillsawShare.render(d.share);
+    if (d.markdown === true && mdView) {
+      mdView.btn.click();
+      const open = mdView.btn.getAttribute('aria-expanded') === 'true';
+      tell({ type: 'md', open });
+      if (open) scrollTo(0, 0);
+    }
+    if (typeof d.said === 'string' && mdView) mdView.say(d.said);
+  }
+
+  // A link to another page goes to the viewer, which swaps the page. A link to another site opens
+  // in a new tab from the viewer: a page cannot leave the frame. A link to a part of this page also
+  // goes to the viewer: the viewer adds the history entry and sends go, so Back takes one press.
+  function onClick(e) {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.hasAttribute('download')) return;
+    let url;
+    try { url = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+    if (/^https?:$/.test(url.protocol) && url.origin !== location.origin) {
+      e.preventDefault();
+      tell({ type: 'open', href: url.href });
+      return;
+    }
+    if (url.protocol !== location.protocol) return;
+    if (url.pathname === location.pathname && a.classList.contains('sk-part-link')) return; // share.js
+    if (url.pathname !== location.pathname && !/(\.html?|\/)$/i.test(url.pathname)) return; // a file, such as an image
+    e.preventDefault();
+    tell({ type: 'nav', path: decode(url.pathname), part: decode(url.hash.slice(1)) });
+  }
+
+  function embedMode() {
+    addEventListener('message', onMessage);
+    document.addEventListener('click', onClick, true);
+    addEventListener('hashchange', () => {
+      if (!quiet) tell({ type: 'nav', path: decode(location.pathname), part: decode(location.hash.slice(1)) });
+    });
+    // Ready when the fonts are in, so the viewer can show the page at once with no reflow.
+    const send = () => {
+      tell({ type: 'ready', path: decode(location.pathname), part: decode(location.hash.slice(1)),
+        title: document.title, sections: heads().map((h) => ({ id: h.parentElement.id, text: h.textContent.trim() })) });
+      spy();
+    };
+    const fonts = document.fonts && document.fonts.ready;
+    Promise.race([fonts || Promise.resolve(), new Promise((r) => setTimeout(r, 800))]).then(() => setTimeout(send, 0));
+  }
+
+  // In embed mode the top bar is there but hidden: the viewer uses its Markdown view.
+  const start = () => {
+    const search = topBar();
+    if (embed) embedMode();
+    else contents(search);
+    tabs();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script>
+// Mock-up runtime for the pages in ui/. It gives these primitives, all from attributes:
+//   data-set="key:value"    a click sets one state value; the element gets aria-pressed
+//   data-start="k:v k:v"    on <body>: the state when the page opens
+//   data-when="key:a|b"     the element (HTML or SVG) shows only when the state value is a or b
+//   data-reset              a click puts each key back to its start value
+//   data-toggle="#id"       a click shows or hides the element
+//   data-open="#id"         a click opens the <dialog>; data-close closes the dialog around it
+//   data-toast="text"       a click shows a short message
+// One element can have more than one of these. A mock-up can also call window.skillsawUi.set(key, value).
+// A link or an iframe can open the page in a chosen state: page.html#key=value&key=value.
+(() => {
+  const root = document.documentElement;
+  const state = {};
+  const pair = (text) => { const at = text.indexOf(':'); return [text.slice(0, at), text.slice(at + 1)]; };
+
+  function apply() {
+    document.querySelectorAll('[data-when]').forEach((el) => {
+      const [key, values] = pair(el.dataset.when);
+      // The attribute, not the `hidden` property: an SVG element does not have the property.
+      el.toggleAttribute('hidden', !values.split('|').includes(state[key]));
+    });
+    document.querySelectorAll('[data-set]').forEach((el) => {
+      const [key, value] = pair(el.dataset.set);
+      el.setAttribute('aria-pressed', String(state[key] === value));
+    });
+  }
+  function set(key, value) { state[key] = value; apply(); }
+
+  // The start state: <body data-start="key:value key:value">, then the keys of the URL hash
+  // (#key=value&key=value). A key that is in neither starts with the value of its first data-set element.
+  function start() {
+    Object.keys(state).forEach((key) => { delete state[key]; });
+    (document.body.dataset.start || '').split(/\s+/).filter(Boolean).forEach((text) => { const [key, value] = pair(text); state[key] = value; });
+    new URLSearchParams(location.hash.slice(1)).forEach((value, key) => { state[key] = value; });
+    document.querySelectorAll('[data-set]').forEach((el) => {
+      const [key, value] = pair(el.dataset.set);
+      if (!(key in state)) state[key] = value;
+    });
+    apply();
+  }
+  start();
+  window.addEventListener('hashchange', start);
+
+  let toast, timer;
+  function say(text) {
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.className = 'ui-toast';
+      toast.setAttribute('role', 'status');
+      document.body.append(toast);
+    }
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => { toast.hidden = true; }, 2600);
+  }
+
+  document.addEventListener('click', (e) => {
+    const hit = (name) => e.target.closest('[data-' + name + ']');
+    const closer = hit('close'), resetter = hit('reset'), setter = hit('set'), toggler = hit('toggle'), opener = hit('open'), toaster = hit('toast');
+    if (closer) { const d = closer.closest('dialog'); if (d) d.close(); }
+    if (resetter) start();
+    if (setter) set(...pair(setter.dataset.set));
+    if (toggler) {
+      const target = document.querySelector(toggler.dataset.toggle);
+      if (target) { target.hidden = !target.hidden; toggler.setAttribute('aria-expanded', String(!target.hidden)); }
+    }
+    if (opener) { const d = document.querySelector(opener.dataset.open); if (d && d.showModal) d.showModal(); }
+    if (toaster) say(toaster.dataset.toast);
+  });
+
+  window.skillsawUi = { set, get: (key) => state[key], reset: start, toast: say };
+
+  // In a one-pager: tell the height, and take the theme of the one-pager.
+  if (window.parent !== window) {
+    root.classList.add('embedded');
+    let last = 0;
+    const post = () => {
+      const height = Math.ceil(document.body.getBoundingClientRect().height);
+      if (height && height !== last) { last = height; window.parent.postMessage({ skillsawHeight: height }, '*'); }
+    };
+    if ('ResizeObserver' in window) new ResizeObserver(post).observe(document.body);
+    window.addEventListener('load', post);
+    window.addEventListener('message', (e) => {
+      const theme = e.source === window.parent && e.data && e.data.skillsawTheme;
+      if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+    });
+  }
+})();
+</script><!-- /skillsaw:script -->
+</body>
+</html>

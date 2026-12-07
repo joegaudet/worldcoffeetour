@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beatty Street | World Coffee Tour</title>
+    <meta name="description" content="Exploring the world through local cafés, roasters, and coffee culture.">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/assets/css/main.css">
+    
+    <!-- Comprehensive Favicon Support -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>☕</text></svg>">
+    <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAaVBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u7BwcHk5OTX19c+Pj5CQkIAAAC1t7eUAAAAG3RSTlMAEiIzRFVmd4iZqqszzO7v8PHx8vLz8/P09PVWPlvvAAAA7ElEQVQ4y42T2w6CMAyFW8clOIYOBFFB8P1f0bY4QSH+f2mS5iTnS9YSAHgDgM8A8B8AL/8B4OUfAK7/APjHBzAGgNH/AK3/ALT+A7D9B2D7D8DqPwCr/wCs/gOw+g/A6j8Aq/8ArP4DsPoPwOo/AKv/AKz+A7D6D8DqPwCr/wCs/gOw+g/A6j8Aq/8ArP4DsPoPwOo/AKv/AKz+A7D6D8DqPwCr/wCs/gOw+g/A6j8Aq/8ArP4DsPoPwOo/AKv/AKz+A7D6D8DqPwCr/wCs/gOw+g/A6j8Aq/8ArP4DsPoPwOo/AKv/AKz+A7D6DwAA/xMIbgKZ7CQAAAAASUVORK5CYII=">
+    <link rel="icon" type="image/png" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAXVBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u6UAAAAGnRSTlMAESIzRFVmd4iZqjMz7u/w8fHy8vPz9PT1dkSJ+AAAAG5JREFUGNNjYGBkYmZhZWPn4OTi5uHlY2BgEBQSFhEVE5eQlJKWkZVjYGBQUFRSVlFVU9fQ1NLWYWA=">
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAABZdJREFUeNrs3T1v01AUgOHrJKHQSgykSAwsLCxMTKyMDCwsjIwsLCxMLIyMLCwsjIwsLCxMLCwsLCxMLCwsLCxMLCwsLCxMLCwsLEws7A/gHut+2E5s137vSK8Uk9o5z3Pu/bBtAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA">
+    <link rel="apple-touch-icon" sizes="152x152" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJgAAACYCAMAAAFcfksLAAAAYFBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u7BwcHk5OTX19ewpFjlAAAAG3RSTlMAEiIzRFVmd4iZqqszzO7v8PHx8vLz8/P09PVWPlvvAAAAwklEQVR42u3TsQ0AIAwDQfwH/EfG">
+    <link rel="apple-touch-icon" sizes="120x120" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAMAAAAOusbgAAAAaVBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u7BwcHk5OTX19ewpFjlAAAAG3RSTlMAEiIzRFVmd4iZqqszzO7v8PHx8vLz8/P09PVWPlvvAAAAnklEQVRo3u3UsQ0AIAwEQfwH/EfG">
+    <link rel="apple-touch-icon" sizes="76x76" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAMAAAAoJq3TAAAAaVBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u7BwcHk5OTX19ewpFjlAAAAG3RSTlMAEiIzRFVmd4iZqqszzO7v8PHx8vLz8/P09PVWPlvvAAAAhklEQVRYw+3UsQ0AIAwEQfwH/EfG">
+    <link rel="apple-touch-icon" sizes="60x60" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAAdgAAAHYBTnsmCAAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAARTSURBVHic7ZrLaxRBEMaftzcmJkZBjOKr">
+    
+    <!-- Android Chrome -->
+    <link rel="icon" type="image/png" sizes="192x192" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAAaVBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u7BwcHk5OTX19ewpFjlAAAAG3RSTlMAEiIzRFVmd4iZqqszzO7v8PHx8vLz8/P09PVWPlvvAAABPklEQVR42u3UsQ0AIAwEQfwH/EfG">
+    <link rel="icon" type="image/png" sizes="96x96" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAaVBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u7BwcHk5OTX19ewpFjlAAAAG3RSTlMAEiIzRFVmd4iZqqszzO7v8PHx8vLz8/P09PVWPlvvAAAAsklEQVRo3u3UsQ0AIAwEQfwH/EfG">
+    
+    <!-- Microsoft Tiles -->
+    <meta name="msapplication-TileColor" content="#1a1a1a">
+    <meta name="msapplication-TileImage" content="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAAaVBMVEUAAAA/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8AAAA/Pz////9GRkZdXV1KSkru7u7BwcHk5OTX19ewpFjlAAAAG3RSTlMAEiIzRFVmd4iZqqszzO7v8PHx8vLz8/P09PVWPlvvAAABHklEQVR42u3UsQ0AIAwEQfwH/EfG">
+    <meta name="theme-color" content="#1a1a1a">
+    
+    <!-- Social Media Meta Tags -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="World Coffee Tour">
+    <meta property="og:title" content="Beatty Street | World Coffee Tour">
+    <meta property="og:description" content="Fun lil coffee and lunch date with @rsupeene at Annabelle's coffee and pastries, delicious coffee and treats. #worldcoffeetour">
+    <meta property="og:url" content="https://worldcoffeetour.joegaudet.com/coffee/2025-01-16-beatty-street/">
+    <meta property="og:image" content="https://worldcoffeetour.joegaudet.com/assets/images/posts/202501/473983700_18490173592001623_242090858721471095_n_18057771388797790.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:locale" content="en_US">
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@joegaudet">
+    <meta name="twitter:creator" content="@joegaudet">
+    <meta name="twitter:title" content="Beatty Street | World Coffee Tour">
+    <meta name="twitter:description" content="Fun lil coffee and lunch date with @rsupeene at Annabelle's coffee and pastries, delicious coffee and treats. #worldcoffeetour">
+    <meta name="twitter:image" content="https://worldcoffeetour.joegaudet.com/assets/images/posts/202501/473983700_18490173592001623_242090858721471095_n_18057771388797790.jpg">
+    
+    <!-- Additional Meta Tags -->
+    <meta name="author" content="Joe Gaudet">
+    <meta name="robots" content="index, follow">
+    <meta name="googlebot" content="index, follow">
+    <link rel="canonical" href="https://worldcoffeetour.joegaudet.com/coffee/2025-01-16-beatty-street/">
+    
+    <!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Beatty Street | World Coffee Tour</title>
+<meta name="generator" content="Jekyll v3.10.0" />
+<meta property="og:title" content="Beatty Street" />
+<meta name="author" content="Joe Gaudet" />
+<meta property="og:locale" content="en_US" />
+<meta name="description" content="Exploring the world through local cafés, roasters, and coffee culture." />
+<meta property="og:description" content="Exploring the world through local cafés, roasters, and coffee culture." />
+<link rel="canonical" href="https://worldcoffeetour.joegaudet.com/coffee/2025-01-16-beatty-street/" />
+<meta property="og:url" content="https://worldcoffeetour.joegaudet.com/coffee/2025-01-16-beatty-street/" />
+<meta property="og:site_name" content="World Coffee Tour" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2025-01-16T00:00:00+00:00" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Beatty Street" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"Joe Gaudet"},"dateModified":"2025-01-16T00:00:00+00:00","datePublished":"2025-01-16T00:00:00+00:00","description":"Exploring the world through local cafés, roasters, and coffee culture.","headline":"Beatty Street","mainEntityOfPage":{"@type":"WebPage","@id":"https://worldcoffeetour.joegaudet.com/coffee/2025-01-16-beatty-street/"},"url":"https://worldcoffeetour.joegaudet.com/coffee/2025-01-16-beatty-street/"}</script>
+<!-- End Jekyll SEO tag -->
+
+    <!-- Google Analytics -->
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-92R6GHM89Z"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-92R6GHM89Z');
+</script>
+
+</head>
+<body>
+    <header class="site-header">
+        <nav class="nav-container">
+            <a href="/" class="site-title">
+                <span class="coffee-icon">☕</span>
+                <div class="title-content no-breadcrumb">
+                    <h1 class="main-title">World Coffee Tour</h1>
+                </div>
+            </a>
+            <div class="nav-links">
+                <a href="/">The Tour</a>
+                
+                <a href="/about">About</a>
+                <a href="https://instagram.com/joegaudet" target="_blank" rel="noopener">
+                    <svg class="instagram-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                    </svg>
+                </a>
+            </div>
+            <button class="burger-menu" id="burger-menu">☰</button>
+        </nav>
+        
+        <!-- Mobile Navigation -->
+        <nav class="mobile-nav" id="mobile-nav">
+            <button class="close-btn" id="close-mobile-nav">×</button>
+            <a href="/">The Tour</a>
+            
+            <a href="/about">About</a>
+            <a href="https://instagram.com/joegaudet" target="_blank" rel="noopener">Instagram</a>
+        </nav>
+    </header>
+
+    <main class="main-content">
+        <article class="coffee-post">
+    <!-- Map at the top -->
+    <div class="post-map" id="post-map" data-lat="49.278885" data-lng="-123.1120399"
+         data-title="Beatty Street"></div>
+
+    <div class="post-header">
+        <a href="/" class="back-link">← Back to The Tour</a>
+        
+        <h1 class="post-title cafe-title">Rsupeene - ☕☕☕☕☕</h1>
+        
+        <div class="post-meta">
+            <span class="location">📍 Vancouver, Canada</span>
+            <span class="date">January 16, 2025</span>
+        </div>
+    </div>
+
+    <div class="post-content">
+        <!-- Hero Image -->
+        
+        <div class="post-hero-image">
+            <img src="/assets/images/posts/202501/473983700_18490173592001623_242090858721471095_n_18057771388797790.jpg" alt="Beatty Street" loading="lazy">
+        </div>
+        
+
+        <!-- Description -->
+        
+        <div class="post-description">
+            <p>Fun lil coffee and lunch date with @rsupeene at Annabelle's coffee and pastries, delicious coffee and treats. #worldcoffeetour</p>
+        </div>
+        
+
+        <!-- Additional Images Gallery -->
+        
+        <div class="post-images-gallery">
+            <h3>More Photos</h3>
+            <div class="gallery-grid">
+                
+                <div class="gallery-image">
+                    <img src="/assets/images/posts/202501/473684335_18490173604001623_6927798226586432576_n_18067723630650528.jpg" alt="Beatty Street" loading="lazy" onclick="openLightbox('/assets/images/posts/202501/473684335_18490173604001623_6927798226586432576_n_18067723630650528.jpg')">
+                </div>
+                
+                <div class="gallery-image">
+                    <img src="/assets/images/posts/202501/473922767_18490173613001623_8253829395968258661_n_17893566447114563.jpg" alt="Beatty Street" loading="lazy" onclick="openLightbox('/assets/images/posts/202501/473922767_18490173613001623_8253829395968258661_n_17893566447114563.jpg')">
+                </div>
+                
+                <div class="gallery-image">
+                    <img src="/assets/images/posts/202501/474075010_18490173622001623_3437354415321559104_n_18019126676434577.jpg" alt="Beatty Street" loading="lazy" onclick="openLightbox('/assets/images/posts/202501/474075010_18490173622001623_3437354415321559104_n_18019126676434577.jpg')">
+                </div>
+                
+                <div class="gallery-image">
+                    <img src="/assets/images/posts/202501/474059745_18490173631001623_1592097262523914667_n_18133369879378807.jpg" alt="Beatty Street" loading="lazy" onclick="openLightbox('/assets/images/posts/202501/474059745_18490173631001623_1592097262523914667_n_18133369879378807.jpg')">
+                </div>
+                
+                <div class="gallery-image">
+                    <img src="/assets/images/posts/202501/472297259_18490173643001623_5225198698084317005_n_18004011899713401.jpg" alt="Beatty Street" loading="lazy" onclick="openLightbox('/assets/images/posts/202501/472297259_18490173643001623_5225198698084317005_n_18004011899713401.jpg')">
+                </div>
+                
+            </div>
+        </div>
+        
+
+
+    </div>
+</article>
+
+
+    </main>
+
+    <footer class="site-footer"><p>&copy; 2025 <a href="https://instagram.com/joegaudet" target="_blank" rel="noopener" style="color: var(--text-light); text-decoration: none; transition: color 0.3s ease;" onmouseover="this.style.color='var(--accent-color)'" onmouseout="this.style.color='var(--text-light)'">Joe Gaudet</a> · Made with ☕ ❤️🤖</p>
+    </footer>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/assets/js/main.js"></script>
+    
+    <!-- Service Worker for image caching in development -->
+    
+    
+    <script>
+    // Mobile menu functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const burgerMenu = document.getElementById('burger-menu');
+        const mobileNav = document.getElementById('mobile-nav');
+        const closeMobileNav = document.getElementById('close-mobile-nav');
+        const body = document.body;
+        
+        let scrollPosition = 0;
+        
+        if (burgerMenu && mobileNav) {
+            burgerMenu.addEventListener('click', function() {
+                scrollPosition = window.pageYOffset;
+                mobileNav.classList.add('open');
+                body.classList.add('mobile-scroll-disabled');
+                body.style.top = `-${scrollPosition}px`;
+            });
+            
+            if (closeMobileNav) {
+                closeMobileNav.addEventListener('click', function() {
+                    mobileNav.classList.remove('open');
+                    body.classList.remove('mobile-scroll-disabled');
+                    body.style.top = '';
+                    window.scrollTo(0, scrollPosition);
+                });
+            }
+            
+            // Close menu when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!mobileNav.contains(e.target) && !burgerMenu.contains(e.target) && mobileNav.classList.contains('open')) {
+                    mobileNav.classList.remove('open');
+                    body.classList.remove('mobile-scroll-disabled');
+                    body.style.top = '';
+                    window.scrollTo(0, scrollPosition);
+                }
+            });
+            
+            // Close menu when clicking a nav link
+            mobileNav.querySelectorAll('a').forEach(link => {
+                link.addEventListener('click', function() {
+                    mobileNav.classList.remove('open');
+                    body.classList.remove('mobile-scroll-disabled');
+                });
+            });
+        }
+    });
+    </script>
+</body>
+</html>

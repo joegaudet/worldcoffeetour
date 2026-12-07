@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Option A · Dock · World Coffee Tour map</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="./maplibre-gl.css">
+<link rel="stylesheet" href="./lab.css">
+<style>
+/* A · Dock. Desktop: a wide map at the top docks into a sticky panel on the right when you
+   scroll past it. Mobile: a bottom sheet that peeks over the list and opens to 75%. */
+.a-hero { height: min(60vh, 34rem); border-radius: calc(var(--radius) * 2.5); border: 1px solid var(--glass-line); margin: 0.5rem 0 1rem; }
+.a-sentinel { height: 1px; }
+.a-dock { position: fixed; z-index: 15; overflow: hidden; border: 1px solid var(--glass-line); border-radius: calc(var(--radius) * 2.5);
+  box-shadow: 0 24px 60px -24px rgb(0 0 0 / 80%); opacity: 0; pointer-events: none; transform: translateY(12px) scale(0.98);
+  transition: opacity 0.35s var(--ease-out), transform 0.35s var(--ease-out); }
+body.is-docked .a-dock { opacity: 1; pointer-events: auto; transform: none; }
+.a-list { transition: padding 0.35s var(--ease-out); }
+@media (width > 768px) {
+  .a-dock { top: 4.75rem; right: max(16px, 1.5rem); width: min(36vw, 36rem); height: min(60vh, 30rem); }
+  body.is-docked .a-list { padding-right: calc(min(36vw, 36rem) + 1.5rem); }
+}
+/* Mobile: the hero stays; the dock is a bottom sheet with a handle. */
+@media (width <= 768px) {
+  .a-hero { height: 46vh; }
+  .a-dock { left: 0; right: 0; bottom: 0; height: calc(34vh + env(safe-area-inset-bottom)); border-radius: 1.25rem 1.25rem 0 0;
+    border-bottom: 0; transition: height 0.35s var(--ease-out), opacity 0.35s, transform 0.35s; overscroll-behavior: contain; }
+  .a-dock[data-open="true"] { height: calc(75vh + env(safe-area-inset-bottom)); }
+  body.is-docked .a-list { padding-bottom: 36vh; }
+  .a-dock .map { position: absolute; inset: 2.25rem 0 env(safe-area-inset-bottom); }
+  .a-handle { position: absolute; inset: 0 0 auto; height: 2.25rem; display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+    border: 0; background: var(--card); color: var(--muted-foreground); font: 500 0.72rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; }
+  .a-handle::before { content: ""; width: 2.25rem; height: 4px; border-radius: 2px; background: var(--border); }
+  .a-dock .crumb { top: 2.75rem; }
+}
+@media (width > 768px) { .a-handle { display: none; } .a-dock .map { position: absolute; inset: 0; } }
+</style>
+</head>
+<body>
+<div id="top"></div>
+<main class="wct-main">
+  <p class="lab-note">Option A · Dock — scroll past the map; on a laptop, hover a card.</p>
+  <div class="map a-hero" id="hero" aria-label="Map of every stop"></div>
+  <div class="a-sentinel" id="sentinel"></div>
+  <div class="a-list" id="list"></div>
+</main>
+<aside class="a-dock" id="dock" aria-label="Map of the stops in view" data-open="false">
+  <button class="a-handle" id="handle" type="button" aria-expanded="false" aria-controls="dock-map">Map</button>
+  <div class="map" id="dock-map"><span class="crumb" id="crumb" aria-live="polite">The whole tour</span></div>
+</aside>
+<script type="module">
+import { header, loadStops, groupByCity, cityHTML, createMap, addPins, popup, go, cityTarget, watchSections, hoverToFly, boundsOf, mobile } from './lab.js';
+document.getElementById('top').outerHTML = header('a');
+const stops = await loadStops();
+const groups = groupByCity(stops);
+const bySlug = new Map(stops.map((s) => [s.slug, s]));
+const list = document.getElementById('list');
+list.innerHTML = groups.map((g) => cityHTML(g)).join('');
+
+const hero = createMap(document.getElementById('hero'), { world: stops, cooperative: true });
+const dock = createMap(document.getElementById('dock-map'), { world: stops, cooperative: mobile.matches });
+let open;
+const select = (map) => (s) => { open?.remove(); open = popup(map, s); };
+hero.on('load', () => addPins(hero, stops, select(hero)));
+let pins;
+dock.on('load', () => { pins = addPins(dock, stops, select(dock)); });
+
+// Dock when the hero leaves the viewport (sentinel above the list).
+new IntersectionObserver(([e]) => {
+  const docked = !e.isIntersecting && e.boundingClientRect.top < 0;
+  document.body.classList.toggle('is-docked', docked);
+  if (docked) requestAnimationFrame(() => dock.resize());
+}).observe(document.getElementById('sentinel'));
+
+// Follow the city in view.
+const crumb = document.getElementById('crumb');
+let active = null;
+watchSections(list.querySelectorAll('.city'), (id) => {
+  active = groups.find((g) => g.id === id);
+  crumb.textContent = `${active.continent} › ${active.country} › ${active.city}`;
+  go(dock, cityTarget(active));
+});
+
+// Hover a card: fly to the cafe and lift its pin. Leave: back to the city.
+hoverToFly(list, bySlug, {
+  onEnter: (s, card) => {
+    if (!document.body.classList.contains('is-docked')) return;
+    pins?.highlight(s.slug);
+    go(dock, { center: [s.lng, s.lat], zoom: 15, duration: 900 });
+  },
+  onLeave: () => { pins?.highlight(null); if (active) go(dock, cityTarget(active, { duration: 900 })); },
+});
+
+// Mobile sheet handle.
+const sheet = document.getElementById('dock');
+const handle = document.getElementById('handle');
+handle.addEventListener('click', () => {
+  const next = sheet.dataset.open !== 'true';
+  sheet.dataset.open = String(next);
+  handle.setAttribute('aria-expanded', String(next));
+  handle.textContent = next ? 'Close map' : 'Map';
+  sheet.addEventListener('transitionend', () => dock.resize(), { once: true });
+});
+</script>
+</body>
+</html>

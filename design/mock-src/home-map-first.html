@@ -1,0 +1,23 @@
+<div class="ui-banner"><strong>Design B: Map first</strong><p>The map is the home page. Click a pin to open the stop. Show a trip to draw its route.</p><span class="ui-states">State: <button class="btn small" data-reset>Start</button><button class="btn small" data-set="trip:chile">Trip: Chile 2025</button></span></div>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-top:1rem" class="mapgrid">
+<div class="card" style="position:relative;min-height:22rem;overflow:hidden">
+ <svg viewBox="0 0 400 260" style="width:100%;height:100%;display:block;background:#111" role="img" aria-label="World map with cafe pins">
+  <path d="M30 60 Q90 30 150 55 T210 80 L200 130 Q150 150 110 120 L60 110Z M120 150 Q150 160 160 200 L140 250 L120 220Z M230 60 Q300 40 370 70 L360 120 Q300 130 250 110Z" fill="#1f1f1f" stroke="#2a2a2a"/>
+  <g data-when="trip:chile"><polyline points="132,205 128,214 140,190" fill="none" stroke="#d4a574" stroke-width="2" stroke-dasharray="4 3"/></g>
+  <g data-set="pin:mameya" style="cursor:pointer"><circle cx="352" cy="88" r="9" fill="#d4a574"/><text x="352" y="92" font-size="9" text-anchor="middle" fill="#1a1208">12</text></g>
+  <g data-set="pin:sey" style="cursor:pointer"><circle cx="128" cy="78" r="9" fill="#d4a574"/><text x="128" y="82" font-size="9" text-anchor="middle" fill="#1a1208">18</text></g>
+  <g data-set="pin:pace" style="cursor:pointer"><circle cx="132" cy="205" r="7" fill="#d4a574"/><text x="132" y="208" font-size="8" text-anchor="middle" fill="#1a1208">9</text></g>
+  <circle cx="70" cy="70" r="6" fill="#d4a574"/>
+ </svg>
+ <p class="muted mono" style="position:absolute;left:.75rem;bottom:.5rem;margin:0;font-size:.75rem">Meridian · MapLibre · clusters</p>
+</div>
+<aside>
+ <input class="input" placeholder="Search the map" aria-label="Search the map">
+ <div class="chips"><button class="btn small" data-set="trip:none">All stops</button><button class="btn small" data-set="trip:japan">Japan 2024</button><button class="btn small" data-set="trip:chile">Chile 2025</button></div>
+ <div class="card" style="padding:.8rem" data-when="pin:none"><p class="muted">Click a pin. A number is a cluster of stops.</p></div>
+ <div class="card" style="padding:.8rem" data-when="pin:mameya"><div class="photo" style="aspect-ratio:16/9"></div><h3>koffee mameya</h3><p class="rating">☕☕☕☕☕+</p><p class="muted">Tokyo · Jan 16, 2024</p><button class="btn primary small">Read the stop</button></div>
+ <div class="card" style="padding:.8rem" data-when="pin:sey"><div class="photo p2" style="aspect-ratio:16/9"></div><h3>SEY Coffee</h3><p class="rating">☕☕☕☕☕</p><p class="muted">Bushwick · Nov 29, 2024</p><button class="btn primary small">Read the stop</button></div>
+ <div class="card" style="padding:.8rem" data-when="pin:pace"><div class="photo p4" style="aspect-ratio:16/9"></div><h3>Pace Coffee</h3><p class="rating">☕☕☕☕☕</p><p class="muted">Santiago · Aug 22, 2025</p><button class="btn primary small">Read the stop</button></div>
+ <p class="muted mono" data-when="trip:chile" style="font-size:.8rem">Chile 2025 · 9 stops · Santiago → Viña del Mar → Valparaíso</p>
+</aside></div>
+<style>@media (max-width:600px){.mapgrid{grid-template-columns:1fr!important}}</style>

@@ -1,0 +1,28 @@
+/* Shared styles of the prototypes, on top of the site stylesheet (/app.css). */
+html { color-scheme: dark; }
+body { touch-action: manipulation; }
+.wct-nav a[aria-current] { color: var(--foreground); background: rgb(243 220 194 / 8%); }
+.city { scroll-margin-top: 5rem; }
+.map { position: relative; overflow: hidden; background: #0e0d0c; }
+.map .maplibregl-map { position: absolute; inset: 0; }
+.cup-pin.is-active { transform: scale(1.35); z-index: 2; box-shadow: 0 0 0 4px rgb(212 165 116 / 35%), 0 2px 14px rgb(212 165 116 / 60%); }
+.cup-pin.is-dim { opacity: 0.35; }
+.stop.is-active { outline: 2px solid var(--primary); outline-offset: 3px; }
+.lab-note { font: 500 0.72rem var(--font-mono); color: var(--muted-foreground); }
+.pill {
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.1rem; border-radius: 999px;
+  border: 1px solid var(--glass-line); background: var(--glass); backdrop-filter: blur(14px);
+  color: var(--foreground); font: 500 0.9rem var(--font-sans); cursor: pointer;
+}
+.pill:hover { background: rgb(40 32 24 / 80%); }
+.pill:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.crumb {
+  position: absolute; left: 0.75rem; top: 0.75rem; z-index: 3; padding: 0.35rem 0.75rem; border-radius: 999px;
+  background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--glass-line);
+  font: 500 0.72rem var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: #f3dcc2;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
+}
+@media (width <= 768px) { .lab-long { display: none; } .wct-brand { font-size: 0.95rem; } }
+html, body { overflow-x: clip; }

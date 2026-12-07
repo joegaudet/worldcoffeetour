@@ -1,0 +1,10 @@
+# unconventional files
+/blueprints/*/files/
+
+# compiled output
+/dist/
+docs/
+design/
+data/
+.vercel/
+dist-ssr/

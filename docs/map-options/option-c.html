@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Option C · Story · World Coffee Tour map</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="./maplibre-gl.css">
+<link rel="stylesheet" href="./lab.css">
+<style>
+/* C · Story. The map fills the screen behind the page. Each city is a chapter that scrolls over
+   it; the chapter in view flies the map there, tilted, and dims the other pins.
+   "Explore the map" hides the chapters and gives the map the gestures. */
+.c-map { position: fixed; inset: 0; z-index: 0; }
+.c-map::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 8 6 / 75%), transparent 55%); }
+.c-chapters { position: relative; z-index: 1; padding: 0 max(16px, 1.5rem); pointer-events: none; }
+.c-step { min-height: 100vh; padding-top: 18vh; }
+.c-step:first-child { padding-top: 30vh; }
+.c-chapter { max-width: 34rem; margin: 0; padding: 1.25rem; border-radius: calc(var(--radius) * 2.5); pointer-events: auto;
+  background: var(--glass); backdrop-filter: blur(16px) saturate(1.3); border: 1px solid var(--glass-line); opacity: 0.55; transition: opacity 0.4s; }
+.c-chapter.is-active { opacity: 1; }
+.c-chapter .rail { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.c-intro h1 { font-size: clamp(2.6rem, 7vw, 5rem); margin: 0.3rem 0; }
+.c-explore { position: fixed; z-index: 5; right: max(16px, 1.5rem); bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+body.exploring .c-chapters { visibility: hidden; }
+body.exploring .c-map::after { opacity: 0; }
+.c-map .crumb { top: 4.25rem; left: auto; right: 0.75rem; }
+@media (width <= 768px) {
+  .c-map::after { background: linear-gradient(0deg, rgb(10 8 6 / 85%), transparent 60%); }
+  .c-step { padding-top: 52vh; }
+  .c-chapter { padding: 1rem; }
+  .c-chapter .rail { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+  .c-chapter .stop { flex: 0 0 62%; aspect-ratio: 4 / 3; scroll-snap-align: start; }
+  .c-explore { left: 50%; right: auto; transform: translateX(-50%); }
+}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div class="map c-map" id="map" aria-label="Map of the tour"><span class="crumb" id="crumb" aria-live="polite">The whole tour</span></div>
+<main class="c-chapters" id="chapters">
+  <div class="c-step" data-city="intro"><section class="c-chapter c-intro is-active">
+    <p class="lab-note">Option C · Story — scroll; each city flies the map.</p>
+    <span class="kicker">Since 2015</span>
+    <h1 class="display" id="count"></h1>
+    <p class="muted">One cafe at a time, across four continents. Scroll to travel.</p>
+  </section></div>
+</main>
+<button class="pill c-explore" id="explore" type="button" aria-pressed="false">⤢ Explore the map</button>
+<script type="module">
+import { header, loadStops, groupByCity, cityHTML, createMap, addPins, popup, go, cityTarget, watchSections, boundsOf, mobile } from './lab.js';
+document.getElementById('top').outerHTML = header('c');
+const stops = await loadStops();
+const groups = groupByCity(stops);
+document.getElementById('count').textContent = `${stops.length} stops`;
+const chapters = document.getElementById('chapters');
+chapters.insertAdjacentHTML('beforeend', groups.map((g) => `<div class="c-step" data-city="${g.id}">${cityHTML(g, { cls: 'c-chapter' }).replace(` data-city="${g.id}"`, '')}</div>`).join(''));
+
+const map = createMap(document.getElementById('map'), { world: stops, interactive: false });
+let pins, open;
+map.on('load', () => { pins = addPins(map, stops, (s) => { open?.remove(); open = popup(map, s); }); });
+
+// Pad the camera so the city sits beside (desktop) or above (mobile) the chapter card.
+const pad = () => (mobile.matches ? { top: 80, bottom: innerHeight * 0.5, left: 40, right: 40 } : { top: 80, bottom: 60, left: Math.min(innerWidth * 0.45, 600), right: 60 });
+const crumb = document.getElementById('crumb');
+watchSections(chapters.querySelectorAll('.c-step'), (id, el) => {
+  for (const c of chapters.querySelectorAll('.c-chapter')) c.classList.toggle('is-active', el.contains(c));
+  if (id === 'intro') {
+    crumb.textContent = 'The whole tour';
+    pins?.dim(null);
+    go(map, { bounds: boundsOf(stops), padding: pad(), maxZoom: 3 });
+    return;
+  }
+  const g = groups.find((x) => x.id === id);
+  crumb.textContent = `${g.continent} › ${g.country} › ${g.city}`;
+  pins?.dim(new Set(g.stops.map((s) => s.slug)));
+  go(map, cityTarget(g, { padding: pad(), pitch: 45, bearing: -12, duration: 2000 }));
+}, 0.5);
+
+// Explore: hand the gestures to the map; again: back to the story.
+const explore = document.getElementById('explore');
+const handlers = ['dragPan', 'scrollZoom', 'touchZoomRotate', 'doubleClickZoom', 'keyboard', 'boxZoom'];
+explore.addEventListener('click', () => {
+  const on = !document.body.classList.contains('exploring');
+  document.body.classList.toggle('exploring', on);
+  explore.setAttribute('aria-pressed', String(on));
+  explore.textContent = on ? '← Back to the story' : '⤢ Explore the map';
+  for (const h of handlers) map[h][on ? 'enable' : 'disable']();
+  pins?.dim(null);
+  if (on) document.getElementById('map').focus?.();
+});
+</script>
+</body>
+</html>

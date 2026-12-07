@@ -1,0 +1,30 @@
+/* World Coffee Tour theme on the Joinery tokens (@ember-joinery/ember dist/tokens.css).
+   Colours come from the live site: #0a0a0a ground, #d4a574 crema accent. */
+:root {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --card: #1a1a1a;
+  --card-foreground: #ededed;
+  --popover: #1a1a1a;
+  --popover-foreground: #ededed;
+  --primary: #d4a574;
+  --primary-foreground: #1a1208;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #ededed;
+  --muted: #2a2a2a;
+  --muted-foreground: #a0a0a0;
+  --accent: #3a2c1f;
+  --accent-foreground: #f3dcc2;
+  --destructive: #e5484d;
+  --border: #2a2a2a;
+  --input: #2a2a2a;
+  --ring: #d4a574;
+  --radius: 0.5rem;
+  --font-display: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --crema: linear-gradient(90deg, #8a5a2b, #d4a574 60%, #f3dcc2);
+  --glass: rgba(20, 16, 12, .55);
+  --glass-line: rgba(243, 220, 194, .14);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}

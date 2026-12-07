@@ -1,0 +1,50 @@
+<div class="ui-banner"><strong>Design A: Field notes, modern</strong><p>The chosen home page with a new look. Search with ⌘K, filter by continent, hover a stop. Ratings and trips are sample data.</p><span class="ui-states">State: <button class="btn small" data-reset>Start</button><button class="btn small" data-set="q:sey">Search "sey"</button><button class="btn small" data-set="q:none">No results</button></span></div>
+<section class="bento">
+  <a class="hero stop" href="#" aria-label="Latest stop: Le K, Montréal">
+    <div class="photo p3"></div>
+    <span class="chip"><span class="crema" data-r="4"><i></i><i></i><i></i><i></i><i></i></span></span>
+    <div class="cap"><span class="kicker" style="color:#f3dcc2">Latest stop · No. 128</span><h4 class="display" style="font-size:clamp(2.4rem,6vw,4.5rem)">Le K</h4><small>LE PLATEAU, MONTRÉAL · 45.52°N 73.58°W · JUL 27 2026</small><p class="lede">Been a minute since I’ve posted about coffee, but couldn’t help but shout out Le K, beautiful cafe in an old building in one of the parks of the Le Plateau.</p></div>
+  </a>
+  <div class="tile trip"><span class="kicker">Current trip</span><b class="display">Chile 2025</b><svg class="route" viewBox="0 0 220 24" aria-hidden="true"><path d="M8 12H212" stroke="#d4a574" stroke-width="2" stroke-dasharray="5 5"/><g fill="#d4a574"><circle cx="8" cy="12" r="5"/><circle cx="80" cy="12" r="5"/><circle cx="150" cy="12" r="5"/></g><circle cx="212" cy="12" r="6" fill="none" stroke="#d4a574" stroke-width="2"/></svg><small class="mono muted">Santiago → Viña → Valpo · 9 stops</small></div>
+  <div class="tile mapmini"><span class="kicker">On the map</span><svg viewBox="0 0 200 90" aria-hidden="true"><path d="M10 30Q50 10 80 28T120 40L110 62Q85 70 60 58L25 52Z M70 66Q82 70 84 84L76 88Z M130 25Q165 15 192 32L186 55Q160 60 140 50Z" fill="#2a2420"/><g fill="#d4a574"><circle cx="176" cy="34" r="4"/><circle cx="62" cy="34" r="4"/><circle cx="78" cy="80" r="3"/><circle cx="40" cy="36" r="5"/></g></svg><small class="mono muted">Open the map →</small></div>
+</section>
+<div class="toolbar">
+  <label class="search"><span aria-hidden="true">⌕</span><input class="input" placeholder="Search cafes, cities, beans" aria-label="Search"><kbd>⌘K</kbd></label>
+  <div class="seg" role="group" aria-label="Continent"><button class="btn small" data-set="c:all">All</button><button class="btn small" data-set="c:asia">Asia</button><button class="btn small" data-set="c:na">North America</button><button class="btn small" data-set="c:sa">South America</button></div>
+</div>
+<div data-when="q:all">
+<section class="city" data-when="c:all|asia"><div class="city-head"><span class="kicker">Asia · Japan</span><h2 class="display">Tokyo <sup class="mono muted">14</sup></h2></div><div class="rail">
+ <a class="stop reveal" href="#"><div class="photo"></div><span class="chip"><span class="crema" data-r="5+"><i></i><i></i><i></i><i></i><i></i></span><span class="crema-label">5+</span></span><div class="cap"><h4>koffee mameya</h4><small>OMOTESANDO · JAN 16 2024</small></div></a>
+ <a class="stop reveal" href="#"><div class="photo p2"></div><span class="chip"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Glitch Coffee Roasters</h4><small>JIMBOCHO · JAN 18 2024</small></div></a>
+ <a class="stop reveal" href="#"><div class="photo p3"></div><span class="chip"><span class="crema" data-r="3"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Café Kitsuné</h4><small>AOYAMA · JAN 20 2024</small></div></a>
+</div></section>
+<section class="city" data-when="c:all|sa"><div class="city-head"><span class="kicker">South America · Chile</span><h2 class="display">Santiago <sup class="mono muted">5</sup></h2></div><div class="rail">
+ <a class="stop reveal" href="#"><div class="photo p4"></div><span class="chip"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Pace Coffee</h4><small>BARRIO ITALIA · AUG 22 2025</small></div></a>
+ <a class="stop reveal" href="#"><div class="photo"></div><span class="chip"><span class="crema" data-r="4"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Ocio Café</h4><small>SANTIAGO · SEP 3 2025</small></div></a>
+</div></section>
+<section class="city" data-when="c:na"><div class="city-head"><span class="kicker">North America · USA</span><h2 class="display">New York <sup class="mono muted">11</sup></h2></div><div class="rail">
+ <a class="stop reveal" href="#"><div class="photo p2"></div><span class="chip"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>SEY Coffee</h4><small>BUSHWICK · NOV 29 2024</small></div></a>
+</div></section>
+</div>
+<div data-when="q:sey"><p class="mono muted" style="font-size:.8rem">1 result for “sey”</p><div class="rail"><a class="stop" href="#"><div class="photo p2"></div><span class="chip"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>SEY Coffee</h4><small>BUSHWICK, NEW YORK · “highly recommend by all the coffee dorks…”</small></div></a></div></div>
+<div data-when="q:none" class="card empty"><b class="display" style="font-size:1.6rem">No stops match “matcha”.</b><p class="muted">Try a city, a roaster or a brew method.</p><button class="btn small" data-reset>Clear the search</button></div>
+<style>
+.bento{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:1rem;margin:.5rem 0 2rem}
+.bento .hero{grid-row:span 2;aspect-ratio:auto;min-height:26rem}
+.bento .hero .lede{margin:.4rem 0 0;max-width:34rem;color:rgba(255,255,255,.85);font-size:.95rem;line-height:1.5}
+.tile{background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius)*2.5);padding:1.1rem;display:grid;gap:.5rem;align-content:space-between}
+.tile b{font-size:1.9rem}
+.tile svg{width:100%;height:auto}
+.route{width:100%;height:auto}
+.toolbar{position:sticky;top:3.6rem;z-index:10;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;padding:.6rem 0;margin-bottom:1rem;background:linear-gradient(var(--background) 70%,transparent)}
+.search{position:relative;flex:1 1 16rem;max-width:24rem;display:flex;align-items:center}
+.search span{position:absolute;left:.8rem;color:var(--muted-foreground)}
+.search .input{padding-left:2rem;padding-right:3rem;border-radius:999px}
+.search kbd{position:absolute;right:.6rem;font:500 .7rem var(--font-mono);color:var(--muted-foreground);border:1px solid var(--border);border-radius:6px;padding:.1rem .35rem}
+.seg{display:flex;flex-wrap:wrap;gap:.35rem}
+.city{margin:2rem 0}
+.city h2{font-size:clamp(1.8rem,4vw,2.6rem);margin:0}
+.city sup{font-size:.8rem;vertical-align:super}
+.empty{padding:2.5rem;text-align:center;display:grid;gap:.5rem;justify-items:center}
+@media (max-width:700px){.bento{grid-template-columns:1fr;grid-template-rows:auto}.bento .hero{grid-row:auto;min-height:22rem}.toolbar{top:3.2rem}}
+</style>

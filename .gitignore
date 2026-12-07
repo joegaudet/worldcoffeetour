@@ -1,0 +1,27 @@
+
+.env
+.env*.local
+.vercel/
+*.local
+/.eslintcache
+/.pnp*
+/coverage/
+/DEBUG/
+/dist/
+/node_modules/
+/npm-debug.log*
+/testem.log
+/tmp/
+/yarn-error.log
+# broccoli-debug
+# compiled output
+# dependencies
+# misc
+index.inline.html
+node_modules/
+.vercel
+dist-ssr/
+
+# Vendored and built files of the prototypes
+docs/**/maplibre-gl*
+docs/story-options/dist/

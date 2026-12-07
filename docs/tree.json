@@ -1,0 +1,16 @@
+{
+  "title": "Knowledge base",
+  "owner": "skillsaw",
+  "groups": [],
+  "place": {},
+  "published": {
+    "one-pager/2026-12-06-worldcoffeetour-vercel": {
+      "url": "https://claude.ai/artifact/UdxmV6sXcuJPLsdnmWC6ag",
+      "hash": "c34c826e5da8c0cd58b17866429a1802c7a556855bc2173cedf618573eb01576"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio": {
+      "url": "https://claude.ai/artifact/9PbaTWr4QxwKKW3fokCn2e",
+      "hash": "c71ffa1beb2f5f730d3c5c55e11631c8d3aaac12e617e78ac53863bb9216bc8d"
+    }
+  }
+}

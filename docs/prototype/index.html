@@ -1,0 +1,479 @@
+<title>World Coffee Tour Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+/* Layout: one app frame with a sticky glass header, screens swapped by hash, a guided tour bar fixed at the bottom. Dark-only, like the site. */
+:root {
+  --bg: #0a0a0a; --card: #161412; --line: #2a2622; --fg: #efe9e2; --muted: #a39a90;
+  --primary: #d4a574; --primary-ink: #1a1208; --cream: #f3dcc2;
+  --glass: rgba(20,16,12,.6); --glass-line: rgba(243,220,194,.14);
+  --crema: linear-gradient(90deg,#8a5a2b,#d4a574 60%,#f3dcc2);
+  --ok: #4fb286; --display: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  --sans: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(.2,.8,.2,1); --r: 18px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--fg); }
+body { margin: 0; font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; padding-bottom: 9rem; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .05; z-index: 60;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 31; background: #14100c; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; display: flex; align-items: center; gap: .75rem; justify-content: space-between;
+  padding: .7rem max(16px, env(safe-area-inset-right, 0px)) .7rem max(16px, env(safe-area-inset-left, 0px));
+  background: var(--glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--glass-line); }
+.brand { display: flex; align-items: center; gap: .55rem; font: 700 1.02rem var(--display); letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
+.brand i { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--crema); box-shadow: inset 0 0 0 4px var(--primary-ink), 0 0 18px rgba(212,165,116,.35); }
+nav.links { display: flex; gap: .15rem; font-size: .86rem; overflow-x: auto; }
+nav.links a { text-decoration: none; color: var(--muted); padding: .35rem .7rem; border-radius: 999px; white-space: nowrap; }
+nav.links a[aria-current="page"], nav.links a:hover { color: var(--fg); background: rgba(243,220,194,.08); }
+.mode { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; font-size: .78rem; flex: none; }
+.mode button { border: 0; background: none; padding: .3rem .65rem; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.mode button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+
+main { max-width: 74rem; margin: 0 auto; padding: 1.4rem max(16px, env(safe-area-inset-right, 0px)) 2rem max(16px, env(safe-area-inset-left, 0px)); }
+.screen { display: none; }
+.screen.on { display: block; animation: fade .35s var(--ease); }
+@keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.display { font-family: var(--display); letter-spacing: -.03em; line-height: .98; }
+.kicker { font: 500 .7rem var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--primary); }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.btn { border: 1px solid var(--line); background: #1f1b18; border-radius: 999px; padding: .5rem 1rem; cursor: pointer; font-weight: 500; transition: transform .15s var(--ease), background .2s; }
+.btn:hover { transform: translateY(-1px); }
+.btn.primary { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+.btn.sm { padding: .28rem .7rem; font-size: .8rem; }
+.btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 1.1rem; display: grid; gap: .6rem; min-width: 0; }
+.input { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: .55rem .75rem; }
+.chip-note { font: 500 .72rem var(--mono); padding: .22rem .6rem; border-radius: 999px; background: rgba(212,165,116,.14); color: var(--cream); border: 1px solid rgba(212,165,116,.3); }
+.ok { color: var(--ok); }
+
+.photo { background: linear-gradient(135deg,#3a2c1f,#d4a574 60%,#1a1208); }
+.p2 { background: linear-gradient(160deg,#1a1a1a,#6b4a2e 55%,#d4a574); }
+.p3 { background: linear-gradient(200deg,#2a2a2a,#8a5a2b 50%,#f3dcc2); }
+.p4 { background: linear-gradient(120deg,#0a0a0a,#5a3a22 45%,#c08a5a); }
+.p5 { background: linear-gradient(150deg,#14201c,#3f5a4a 50%,#d4a574); }
+
+.crema { display: inline-grid; grid-template-columns: repeat(5,1fr); gap: 3px; width: 5rem; vertical-align: middle; }
+.crema i { height: 6px; border-radius: 3px; background: rgba(243,220,194,.18); }
+.crema[data-r="1"] i:nth-child(-n+1), .crema[data-r="2"] i:nth-child(-n+2), .crema[data-r="3"] i:nth-child(-n+3), .crema[data-r="4"] i:nth-child(-n+4), .crema[data-r="5"] i, .crema[data-r="5+"] i { background: var(--crema); background-size: 5rem 100%; }
+.crema[data-r="5+"] { filter: drop-shadow(0 0 6px rgba(212,165,116,.7)); }
+
+.stop { position: relative; display: block; aspect-ratio: 4/5; border-radius: var(--r); overflow: hidden; isolation: isolate; text-decoration: none; color: #fff; border: 1px solid var(--glass-line); cursor: pointer; transition: transform .35s var(--ease), box-shadow .35s; text-align: left; padding: 0; background: none; width: 100%; }
+.stop .ph { position: absolute; inset: 0; transition: transform .6s var(--ease); }
+.stop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 40%,rgba(10,8,6,.88)); z-index: 1; }
+.stop:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -18px rgba(212,165,116,.45); }
+.stop:hover .ph { transform: scale(1.06); }
+.stop .badge { position: absolute; top: .7rem; left: .7rem; z-index: 2; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--glass-line); border-radius: 999px; padding: .3rem .55rem; display: flex; gap: .4rem; align-items: center; font: 500 .68rem var(--mono); }
+.stop .cap { position: absolute; left: .9rem; right: .9rem; bottom: .85rem; z-index: 2; display: flex; flex-direction: column; gap: .2rem; }
+.stop h4 { margin: 0; font: 700 1.2rem/1.05 var(--display); letter-spacing: -.02em; }
+.stop small { font: 500 .68rem var(--mono); color: rgba(255,255,255,.75); text-transform: uppercase; }
+.rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 42vw), 1fr)); gap: 1rem; }
+
+/* Home */
+.bento { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 2rem; }
+.bento .hero { aspect-ratio: auto; min-height: 25rem; grid-row: span 2; }
+.bento .hero h4 { font-size: clamp(2.4rem, 6vw, 4.4rem); }
+.bento .hero p { margin: .3rem 0 0; max-width: 34rem; color: rgba(255,255,255,.86); font-size: .95rem; }
+.tile b.big { font: 700 1.8rem var(--display); letter-spacing: -.02em; }
+.toolbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 3.3rem); z-index: 10; display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; padding: .6rem 0; margin-bottom: .5rem; background: linear-gradient(var(--bg) 75%, transparent); }
+.search { position: relative; flex: 1 1 15rem; max-width: 24rem; }
+.search .input { border-radius: 999px; padding-left: 2rem; }
+.search span { position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.search kbd { position: absolute; right: .6rem; top: 50%; transform: translateY(-50%); font: 500 .68rem var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: .1rem .35rem; }
+.seg { display: flex; flex-wrap: wrap; gap: .35rem; }
+.city { margin-top: 2.2rem; }
+.city h2 { font-size: clamp(1.8rem, 4vw, 2.5rem); margin: .2rem 0 1rem; }
+.city sup { font: 500 .75rem var(--mono); color: var(--muted); }
+
+/* Stop */
+.phero { position: relative; min-height: 24rem; border-radius: 22px; overflow: hidden; border: 1px solid var(--glass-line); margin-bottom: 2rem; }
+.phero .ph { position: absolute; inset: 0; }
+.phero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,rgba(10,8,6,.15),rgba(10,8,6,.9)); }
+.pmeta { position: absolute; left: 1.4rem; right: 1.4rem; bottom: 1.3rem; z-index: 2; display: grid; gap: .45rem; }
+.pmeta h1 { font-size: clamp(2.6rem, 8vw, 5.2rem); margin: 0; }
+.pmeta small { font: 500 .7rem var(--mono); color: rgba(255,255,255,.76); }
+.pgrid { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); gap: 2.4rem; }
+.story { font-size: 1.08rem; line-height: 1.72; max-width: 40rem; }
+.story .drop::first-letter { float: left; font: 700 3.3rem/.85 var(--display); color: var(--primary); margin: .3rem .5rem 0 0; }
+.story blockquote { font: 500 1.5rem/1.2 var(--display); letter-spacing: -.02em; margin: 1.6rem 0; padding-left: 1.1rem; border-left: 3px solid var(--primary); }
+.side { display: grid; gap: 1rem; align-content: start; position: sticky; top: 5rem; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: .35rem .9rem; margin: 0; font-size: .9rem; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cmt { border-top: 1px solid var(--line); padding: .8rem 0; font-size: .95rem; }
+.cmt p { margin: .2rem 0 0; }
+
+/* Map */
+.mapwrap { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 1rem; }
+.map { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(circle at 50% 40%, #1b1714, #0d0c0b 75%); min-height: 24rem; }
+.map svg { width: 100%; height: 100%; display: block; }
+.pin { cursor: pointer; }
+.pin circle.c { fill: var(--primary); transition: r .2s; }
+.pin text { font: 600 9px var(--mono); fill: var(--primary-ink); }
+.pin:hover circle.c, .pin:focus circle.c { r: 12; }
+.route { stroke-dasharray: 6 5; animation: dash 1.2s linear infinite; }
+@keyframes dash { to { stroke-dashoffset: -22; } }
+
+/* Studio */
+.studio-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.tbl table { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 34rem; }
+.tbl th, .tbl td { text-align: left; padding: .7rem .8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl td:nth-child(3) { white-space: nowrap; }
+.tbl th { font: 500 .7rem var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.edgrid { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: 1rem; }
+.lbl { display: grid; gap: .3rem; font-size: .8rem; color: var(--muted); }
+.rate { display: flex; gap: .3rem; flex-wrap: wrap; }
+.found { border: 1px dashed rgba(212,165,116,.5); border-radius: 12px; padding: .7rem; display: grid; gap: .5rem; }
+
+/* Tour */
+.tour { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: min(46rem, calc(100% - 24px)); background: rgba(22,18,15,.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--glass-line); border-radius: 20px; padding: .85rem 1rem; display: grid; grid-template-columns: auto 1fr auto; gap: .9rem; align-items: center; box-shadow: 0 20px 50px -20px #000; }
+.tour .n { font: 600 .75rem var(--mono); color: var(--primary); white-space: nowrap; }
+.tour p { margin: 0; font-size: .92rem; }
+.tour .who { font: 500 .68rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; display: block; }
+.tour .ctl { display: flex; gap: .35rem; }
+.progress { position: absolute; left: 14px; right: 14px; top: -1px; height: 2px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--crema); transition: width .4s var(--ease); }
+.tour.min { grid-template-columns: 1fr auto; }
+.tour.min p, .tour.min .n { display: none; }
+.hot { position: relative; z-index: 5; animation: hot 1.6s ease-out infinite; border-radius: inherit; }
+@keyframes hot { 0% { box-shadow: 0 0 0 0 rgba(212,165,116,.75); } 100% { box-shadow: 0 0 0 14px rgba(212,165,116,0); } }
+svg .hot { animation: none; }
+svg .hot circle.c { stroke: #fff; stroke-width: 2; }
+.toast { position: fixed; z-index: 50; left: 50%; top: calc(4.5rem + env(safe-area-inset-top, 0px)); transform: translateX(-50%) translateY(-10px); opacity: 0; background: var(--fg); color: var(--bg); padding: .55rem 1rem; border-radius: 999px; font-weight: 500; font-size: .88rem; transition: all .3s var(--ease); pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%); }
+@media (max-width: 760px) {
+  .bento, .pgrid, .mapwrap, .edgrid { grid-template-columns: 1fr; }
+  .bento .hero { grid-row: auto; min-height: 21rem; }
+  .side { position: static; }
+  nav.links a { padding: .3rem .45rem; font-size: .78rem; }
+  .brand span { display: none; }
+  .tour { grid-template-columns: 1fr auto; }
+  .tour .n { display: none; }
+  .stop h4 { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<header class="top">
+  <a class="brand" href="#home"><i aria-hidden="true"></i><span>World Coffee Tour</span></a>
+  <nav class="links" id="nav-reader" aria-label="Site">
+    <a href="#home" data-nav="home">The Tour</a><a href="#map" data-nav="map" id="nav-map">Map</a><a href="#trip" data-nav="trip">Trips</a>
+  </nav>
+  <nav class="links" id="nav-studio" aria-label="Studio" hidden>
+    <a href="#inbox" data-nav="inbox">Inbox</a><a href="#editor" data-nav="editor">Editor</a>
+  </nav>
+  <div class="mode" role="group" aria-label="View as">
+    <button id="as-reader" aria-pressed="true">Reader</button><button id="as-joe" aria-pressed="false">Studio</button>
+  </div>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section class="screen" id="s-home" aria-label="The Tour">
+    <div class="bento">
+      <button class="stop hero" id="hero" data-go="stop" data-stop="latest">
+        <div class="ph p3" id="hero-ph"></div>
+        <span class="badge"><span class="crema" id="hero-rate" data-r="4"><i></i><i></i><i></i><i></i><i></i></span></span>
+        <div class="cap"><span class="kicker" style="color:var(--cream)" id="hero-kick">Latest stop · No. 128</span><h4 id="hero-title">Le K</h4><small id="hero-meta">Le Plateau, Montréal · 45.52°N 73.58°W · Jul 27 2026</small><p id="hero-lede">Been a minute since I’ve posted about coffee, but couldn’t help but shout out Le K, beautiful cafe in an old building in one of the parks of the Le Plateau.</p></div>
+      </button>
+      <div class="tile"><span class="kicker">Current trip</span><b class="big">Chile 2025</b>
+        <svg viewBox="0 0 220 24" aria-hidden="true" style="width:100%"><path d="M8 12H212" stroke="#d4a574" stroke-width="2" class="route"/><g fill="#d4a574"><circle cx="8" cy="12" r="5"/><circle cx="80" cy="12" r="5"/><circle cx="150" cy="12" r="5"/></g><circle cx="212" cy="12" r="6" fill="none" stroke="#d4a574" stroke-width="2"/></svg>
+        <a class="mono muted" href="#trip" style="font-size:.78rem">Santiago → Viña → Valpo · open the trip →</a></div>
+      <div class="tile"><span class="kicker">On the map</span>
+        <svg viewBox="0 0 200 80" aria-hidden="true" style="width:100%"><path d="M10 28Q50 8 80 26T120 38L110 58Q85 66 60 54L25 48Z M70 60Q82 64 84 78L76 80Z M130 22Q165 12 192 30L186 50Q160 56 140 46Z" fill="#2a2420"/><g fill="#d4a574"><circle cx="176" cy="32" r="4"/><circle cx="62" cy="30" r="4"/><circle cx="78" cy="74" r="3"/><circle cx="40" cy="32" r="5"/></g></svg>
+        <a class="mono muted" href="#map" style="font-size:.78rem">Open the map →</a></div>
+    </div>
+    <div class="toolbar">
+      <label class="search"><span aria-hidden="true">⌕</span><input class="input" id="q" placeholder="Search cafes, cities, beans" aria-label="Search"><kbd>⌘K</kbd></label>
+      <div class="seg" role="group" aria-label="Continent">
+        <button class="btn sm" data-filter="all" aria-pressed="true">All</button><button class="btn sm" data-filter="asia">Asia</button><button class="btn sm" data-filter="na">North America</button><button class="btn sm" data-filter="sa" id="f-sa">South America</button>
+      </div>
+    </div>
+    <div class="city" data-cont="na" id="city-van" hidden><span class="kicker">North America · Canada</span><h2 class="display">Vancouver <sup>32</sup></h2><div class="rail">
+      <button class="stop" data-go="stop" data-stop="popup"><div class="ph p5"></div><span class="badge"><span class="crema" data-r="4"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Pop-up beside Batch</h4><small>Vancouver · Sep 6 2026</small></div></button>
+    </div></div>
+    <div class="city" data-cont="asia"><span class="kicker">Asia · Japan</span><h2 class="display">Tokyo <sup>14</sup></h2><div class="rail">
+      <button class="stop" data-go="stop" data-stop="mameya"><div class="ph photo"></div><span class="badge"><span class="crema" data-r="5+"><i></i><i></i><i></i><i></i><i></i></span>5+</span><div class="cap"><h4>koffee mameya</h4><small>Omotesando · Jan 16 2024</small></div></button>
+      <button class="stop" data-go="stop" data-stop="mameya"><div class="ph p2"></div><span class="badge"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Glitch Coffee Roasters</h4><small>Jimbocho · Jan 18 2024</small></div></button>
+    </div></div>
+    <div class="city" data-cont="sa"><span class="kicker">South America · Chile</span><h2 class="display">Santiago <sup>5</sup></h2><div class="rail">
+      <button class="stop" data-go="stop" data-stop="pace" id="card-pace"><div class="ph p4"></div><span class="badge"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Pace Coffee</h4><small>Barrio Italia · Aug 22 2025</small></div></button>
+      <button class="stop" data-go="stop" data-stop="pace"><div class="ph photo"></div><span class="badge"><span class="crema" data-r="4"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>Ocio Café</h4><small>Santiago · Sep 3 2025</small></div></button>
+    </div></div>
+    <div class="city" data-cont="na"><span class="kicker">North America · USA</span><h2 class="display">New York <sup>11</sup></h2><div class="rail">
+      <button class="stop" data-go="stop" data-stop="mameya"><div class="ph p2"></div><span class="badge"><span class="crema" data-r="5"><i></i><i></i><i></i><i></i><i></i></span></span><div class="cap"><h4>SEY Coffee</h4><small>Bushwick · Nov 29 2024</small></div></button>
+    </div></div>
+  </section>
+
+  <!-- STOP -->
+  <section class="screen" id="s-stop" aria-label="Stop">
+    <div class="phero"><div class="ph p4" id="st-ph"></div>
+      <div class="pmeta"><a href="#home" class="muted" style="color:rgba(255,255,255,.8);text-decoration:none;font-size:.85rem">← The Tour</a>
+        <span class="kicker" style="color:var(--cream)" id="st-kick">Chile 2025 · Stop 6 of 9</span>
+        <h1 class="display" id="st-title">Pace Coffee</h1>
+        <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:center"><span class="crema" id="st-rate" data-r="5"><i></i><i></i><i></i><i></i><i></i></span><small id="st-meta">Barrio Italia, Santiago · 33.44°S 70.63°W · Aug 22 2025</small></div></div></div>
+    <div class="pgrid">
+      <article class="story" id="st-story">
+        <p class="drop">Latergram post from our last day in Santiago. @pacecoffeecl was the top rated cafe in “little Italy” (in no way Italian).</p>
+        <p>They are a testament to the care and love that coffee culture can have when filled with intention. The owners made us this delicious pour over and then sat and chatted for 30 minutes while we enjoyed it.</p>
+        <blockquote>“The robusta blend was absolutely fantastic (and floored me for an hour).”</blockquote>
+      </article>
+      <aside class="side">
+        <div class="tile"><span class="kicker">Tasting</span><div style="display:flex;justify-content:space-between;font:700 1.35rem var(--display)"><span id="st-drink">Pour over</span><span class="mono muted" style="font-size:1rem">V60</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:.35rem"><span class="chip-note">chocolate</span><span class="chip-note">molasses</span><span class="chip-note">big body</span></div></div>
+        <div class="tile"><span class="kicker">The cafe</span><dl class="facts"><dt>Where</dt><dd id="st-where">Barrio Italia, Santiago</dd><dt>Instagram</dt><dd id="st-ig">@pacecoffeecl</dd></dl></div>
+      </aside>
+    </div>
+    <section class="comments" id="comments" style="max-width:40rem;margin-top:2rem">
+      <h2 class="display" style="font-size:1.6rem">Comments</h2>
+      <div class="cmt"><b>maria.r</b><p>Went on your reco, the pour over was unreal.</p></div>
+      <div class="cmt" id="cmt-mine" hidden><b>dave_w</b> <span class="chip-note" id="cmt-state">Waiting for approval</span><p>Is the robusta blend for sale?</p></div>
+      <form id="cmt-form" style="display:grid;gap:.6rem">
+        <label class="lbl" for="cmt-name">Your name<input class="input" id="cmt-name" value="dave_w"></label>
+        <label class="lbl" for="cmt-body">Comment<textarea class="input" id="cmt-body" rows="2">Is the robusta blend for sale?</textarea></label>
+        <div><button class="btn primary" id="cmt-post" type="submit">Post comment</button></div>
+      </form>
+    </section>
+  </section>
+
+  <!-- MAP -->
+  <section class="screen" id="s-map" aria-label="Map">
+    <div class="studio-bar"><div><span class="kicker">Map</span><h1 class="display" style="margin:.2rem 0 0;font-size:2.2rem">128 stops</h1></div>
+      <div class="seg"><button class="btn sm" data-trip="none" aria-pressed="true">All stops</button><button class="btn sm" data-trip="chile" id="trip-chile">Chile 2025</button></div></div>
+    <div class="mapwrap">
+      <div class="map"><svg viewBox="0 0 400 260" role="img" aria-label="World map with cafe pins">
+        <path d="M30 60Q90 30 150 55T210 80L200 130Q150 150 110 120L60 110Z M120 150Q150 160 160 200L140 250L120 220Z M230 60Q300 40 370 70L360 120Q300 130 250 110Z" fill="#1f1c19" stroke="#2a2622"/>
+        <polyline id="route" points="132,205 127,214 129,219" fill="none" stroke="#d4a574" stroke-width="2.5" class="route" hidden/>
+        <g class="pin" tabindex="0" role="button" aria-label="Tokyo, 14 stops" data-pin="tokyo"><circle class="c" cx="352" cy="88" r="10"/><text x="352" y="91" text-anchor="middle">14</text></g>
+        <g class="pin" tabindex="0" role="button" aria-label="New York, 11 stops" data-pin="ny"><circle class="c" cx="128" cy="78" r="10"/><text x="128" y="81" text-anchor="middle">11</text></g>
+        <g class="pin" tabindex="0" role="button" aria-label="Vancouver, 32 stops" data-pin="van"><circle class="c" cx="62" cy="70" r="10"/><text x="62" y="73" text-anchor="middle">32</text></g>
+        <g class="pin" tabindex="0" role="button" aria-label="Santiago, 5 stops" data-pin="scl" id="pin-scl"><circle class="c" cx="132" cy="205" r="9"/><text x="132" y="208" text-anchor="middle">5</text></g>
+      </svg></div>
+      <aside style="display:grid;gap:1rem;align-content:start">
+        <div class="tile" id="pin-card"><span class="kicker">Stops in view</span><p class="muted" style="margin:0">Choose a pin. A number is a cluster of stops.</p></div>
+        <div class="tile" id="trip-card" hidden><span class="kicker">Trip</span><b class="big">Chile 2025</b><p class="muted mono" style="margin:0;font-size:.8rem">Santiago → Viña del Mar → Valparaíso · 9 stops</p><a class="btn primary sm" href="#trip" id="open-trip" style="justify-self:start;text-decoration:none">Open the trip</a></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- TRIP -->
+  <section class="screen" id="s-trip" aria-label="Trip">
+    <span class="kicker">Trip · Aug–Sep 2025</span>
+    <h1 class="display" style="font-size:clamp(2.4rem,7vw,4.4rem);margin:.3rem 0">Santiago to Valpo</h1>
+    <p class="muted" style="max-width:40rem">Nine stops in three cities. Orange espresso tonics, robusta that floored me for an hour, and a lot of pidgin Spanish.</p>
+    <div class="rail" style="margin-top:1.4rem">
+      <button class="stop" data-go="stop" data-stop="pace"><div class="ph p4"></div><span class="badge">01</span><div class="cap"><h4>Café Black Mamba</h4><small>Santiago · Aug 17</small></div></button>
+      <button class="stop" data-go="stop" data-stop="pace" id="trip-pace"><div class="ph photo"></div><span class="badge">06</span><div class="cap"><h4>Pace Coffee</h4><small>Santiago · Aug 22</small></div></button>
+      <button class="stop" data-go="stop" data-stop="pace"><div class="ph p2"></div><span class="badge">07</span><div class="cap"><h4>Good Nick Bar</h4><small>Viña del Mar · Aug 28</small></div></button>
+      <button class="stop" data-go="stop" data-stop="pace"><div class="ph p3"></div><span class="badge">08</span><div class="cap"><h4>Valpo stop</h4><small>Valparaíso · Aug 29</small></div></button>
+    </div>
+  </section>
+
+  <!-- INBOX -->
+  <section class="screen" id="s-inbox" aria-label="Studio inbox">
+    <div class="studio-bar"><div><span class="kicker">Studio</span><h1 class="display" style="margin:.2rem 0 0;font-size:2.2rem">Inbox</h1></div><span class="mono muted" style="font-size:.78rem">Last Instagram sync 06:00 · 2 new</span></div>
+    <h2 class="display" style="font-size:1.3rem">Comments to approve</h2>
+    <div class="tile" id="mod-card" style="margin-bottom:1.6rem">
+      <div id="mod-item"><p style="margin:0"><b>dave_w</b> <span class="muted">on Pace Coffee</span></p><p style="margin:.3rem 0 .7rem">Is the robusta blend for sale?</p>
+        <div style="display:flex;gap:.5rem"><button class="btn primary sm" id="approve">Approve</button><button class="btn sm" id="remove">Remove</button></div></div>
+      <p class="muted" id="mod-empty" style="margin:0" hidden>No comment waits for approval.</p>
+    </div>
+    <h2 class="display" style="font-size:1.3rem">Drafts from Instagram</h2>
+    <div class="tbl"><table><thead><tr><th>Posted</th><th>Caption</th><th>Missing</th><th></th></tr></thead><tbody>
+      <tr id="row-popup"><td class="mono">2026-09-06</td><td>Long time since I posted one of these, was in my dog walk this morning and found a new weekend pop up cafe beside batch…</td><td><span class="chip-note">pin</span> <span class="chip-note">rating</span></td><td><button class="btn primary sm" id="open-draft">Open</button></td></tr>
+      <tr><td class="mono">2026-07-27</td><td>Been a minute since I’ve posted about coffee, but couldn’t help but shout out Le K…</td><td><span class="chip-note">rating</span></td><td><button class="btn sm" disabled>Open</button></td></tr>
+    </tbody></table></div>
+  </section>
+
+  <!-- EDITOR -->
+  <section class="screen" id="s-editor" aria-label="Studio editor">
+    <div class="studio-bar"><div><span class="kicker">Studio · Draft from Instagram</span><h1 class="display" style="margin:.2rem 0 0;font-size:2.2rem">Pop-up beside Batch</h1></div>
+      <div style="display:flex;gap:.5rem;align-items:center"><span class="chip-note" id="ed-status">Draft</span><button class="btn primary" id="publish">Publish</button></div></div>
+    <p class="muted" id="ed-error" role="alert" hidden style="margin-top:0">Add a rating and a map pin, then publish.</p>
+    <div class="edgrid">
+      <div class="tile">
+        <label class="lbl" for="ed-title">Title<input class="input" id="ed-title" value="Pop-up beside Batch"></label>
+        <label class="lbl" for="ed-cap">Caption (Instagram)<textarea class="input" id="ed-cap" rows="3">Long time since I posted one of these, was in my dog walk this morning and found a new weekend pop up cafe beside batch. Coffee is free today, stop on by. #worldcoffeetour</textarea></label>
+        <label class="lbl" for="ed-story">Story<textarea class="input" id="ed-story" rows="5">Long time since I posted one of these. I was on the morning dog walk and found a brand new weekend pop-up beside Batch. Coffee was free today (it would be rude not to).</textarea></label>
+        <p class="muted mono" style="margin:0;font-size:.72rem">Saved · works offline</p>
+      </div>
+      <div style="display:grid;gap:1rem;align-content:start">
+        <div class="tile"><span class="kicker">Rating</span><div class="rate" role="group" aria-label="Rating">
+          <button class="btn sm" data-rate="1">1</button><button class="btn sm" data-rate="2">2</button><button class="btn sm" data-rate="3">3</button><button class="btn sm" data-rate="4" id="rate-4">4</button><button class="btn sm" data-rate="5">5</button><button class="btn sm" data-rate="5+">5+</button></div></div>
+        <div class="tile"><span class="kicker">The cafe</span>
+          <div id="facts-empty"><p class="muted" style="margin:0 0 .6rem">The address and the map pin are missing.</p><button class="btn primary sm" id="find-facts">Find the cafe facts</button></div>
+          <div class="found" id="facts-found" hidden><dl class="facts"><dt>Where</dt><dd>Beside Batch, Vancouver</dd><dt>Pin</dt><dd class="mono">49.28°N 123.12°W</dd></dl><span class="mono muted" style="font-size:.7rem">From Meridian geocoding. Check before you publish.</span></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="tour" id="tour" role="region" aria-label="Guided walkthrough">
+  <div class="progress"><i id="prog"></i></div>
+  <span class="n" id="t-n">1 / 10</span>
+  <p><span class="who" id="t-who">Reader</span><span id="t-text"></span></p>
+  <div class="ctl"><button class="btn sm" id="t-back">Back</button><button class="btn sm primary" id="t-next">Next</button><button class="btn sm" id="t-hide" aria-label="Hide the guide">✕</button></div>
+</div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  const S = { filter: 'all', comment: 'none', rating: null, facts: false, published: false, trip: 'none' };
+  const STOPS = {
+    pace: { ph: 'p4', kick: 'Chile 2025 · Stop 6 of 9', title: 'Pace Coffee', r: '5', meta: 'Barrio Italia, Santiago · 33.44°S 70.63°W · Aug 22 2025', where: 'Barrio Italia, Santiago', ig: '@pacecoffeecl', drink: 'Pour over', comments: true },
+    mameya: { ph: 'photo', kick: 'Japan 2024 · Stop 1 of 14', title: 'koffee mameya', r: '5+', meta: 'Omotesando, Tokyo · 35.67°N 139.71°E · Jan 16 2024', where: 'Omotesando, Tokyo', ig: '@koffee_mameya', drink: 'Omakase flight', comments: false },
+    popup: { ph: 'p5', kick: 'Home · No. 129', title: 'Pop-up beside Batch', r: '4', meta: 'Vancouver · 49.28°N 123.12°W · Sep 6 2026', where: 'Beside Batch, Vancouver', ig: '—', drink: 'Drip (free today)', comments: false },
+  };
+  let current = 'pace';
+
+  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200); };
+  const setRate = (el, r) => el.setAttribute('data-r', r);
+
+  function openStop(id) {
+    if (id === 'latest') id = S.published ? 'popup' : 'mameya';
+    current = id; const s = STOPS[id];
+    $('#st-ph').className = 'ph ' + s.ph; $('#st-kick').textContent = s.kick; $('#st-title').textContent = s.title;
+    setRate($('#st-rate'), s.r); $('#st-meta').textContent = s.meta; $('#st-where').textContent = s.where; $('#st-ig').textContent = s.ig; $('#st-drink').textContent = s.drink;
+    $('#comments').hidden = !s.comments;
+    go('stop');
+  }
+
+  function renderHome() {
+    $$('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === S.filter)));
+    $$('.city').forEach((c) => { const ok = S.filter === 'all' || c.dataset.cont === S.filter; c.hidden = !ok || (c.id === 'city-van' && !S.published); });
+    if (S.published) {
+      $('#hero-ph').className = 'ph p5'; setRate($('#hero-rate'), S.rating || '4');
+      $('#hero-kick').textContent = 'Latest stop · No. 129'; $('#hero-title').textContent = 'Pop-up beside Batch';
+      $('#hero-meta').textContent = 'Vancouver · 49.28°N 123.12°W · Sep 6 2026';
+      $('#hero-lede').textContent = 'Long time since I posted one of these. Found a brand new weekend pop-up beside Batch on the morning dog walk.';
+    }
+  }
+  function renderComment() {
+    $('#cmt-mine').hidden = S.comment === 'none' || S.comment === 'removed';
+    $('#cmt-form').hidden = S.comment !== 'none';
+    $('#cmt-state').textContent = S.comment === 'approved' ? 'Approved' : 'Waiting for approval';
+    $('#cmt-state').hidden = S.comment === 'approved';
+    $('#mod-item').hidden = S.comment !== 'pending'; $('#mod-empty').hidden = S.comment === 'pending';
+  }
+  function renderEditor() {
+    $$('[data-rate]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rate === S.rating)));
+    $('#facts-empty').hidden = S.facts; $('#facts-found').hidden = !S.facts;
+    $('#ed-status').textContent = S.published ? 'Published' : 'Draft';
+  }
+  function renderMap() {
+    $$('[data-trip]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trip === S.trip)));
+    $('#route').hidden = S.trip !== 'chile'; $('#trip-card').hidden = S.trip !== 'chile';
+  }
+
+  const STUDIO = ['inbox', 'editor'];
+  function go(name) {
+    if (!document.getElementById('s-' + name)) name = 'home';
+    $$('.screen').forEach((s) => s.classList.toggle('on', s.id === 's-' + name));
+    const studio = STUDIO.includes(name);
+    $('#nav-reader').hidden = studio; $('#nav-studio').hidden = !studio;
+    $('#as-reader').setAttribute('aria-pressed', String(!studio)); $('#as-joe').setAttribute('aria-pressed', String(studio));
+    $$('[data-nav]').forEach((a) => a.dataset.nav === name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+    renderHome(); renderComment(); renderEditor(); renderMap();
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    paintTour();
+  }
+
+  // Guided tour: each step names its screen, the element to click, and what the click does.
+  const STEPS = [
+    { who: 'Reader', screen: 'home', target: '#f-sa', text: 'This is The Tour. Filter the stops to South America.', act: () => { S.filter = 'sa'; renderHome(); } },
+    { who: 'Reader', screen: 'home', target: '#card-pace', text: 'Open Pace Coffee in Santiago.', act: () => openStop('pace') },
+    { who: 'Reader', screen: 'stop', target: '#cmt-post', text: 'Read the stop: story, tasting card and cafe facts. Then post a comment.', act: () => { S.comment = 'pending'; renderComment(); toast('Thanks. Joe approves comments before they show.'); } },
+    { who: 'Reader', screen: 'stop', target: '#nav-map', text: 'Your comment waits for approval. Now open the map.', act: () => go('map') },
+    { who: 'Reader', screen: 'map', target: '#trip-chile', text: 'Pins cluster by city. Show the Chile 2025 trip to draw its route.', act: () => { S.trip = 'chile'; renderMap(); } },
+    { who: 'Reader', screen: 'map', target: '#open-trip', text: 'Open the trip page.', act: () => go('trip') },
+    { who: 'Joe', screen: 'trip', target: '#as-joe', text: 'A trip reads like an issue. Now switch to the studio, as Joe.', act: () => go('inbox') },
+    { who: 'Joe', screen: 'inbox', target: '#approve', text: 'The reader’s comment waits here. Approve it.', act: () => { S.comment = 'approved'; renderComment(); toast('Comment approved'); } },
+    { who: 'Joe', screen: 'inbox', target: '#open-draft', text: 'The daily Instagram sync made a draft. Open it.', act: () => go('editor') },
+    { who: 'Joe', screen: 'editor', target: '#find-facts', text: 'The address and pin are missing. Find the cafe facts.', act: () => { S.facts = true; renderEditor(); } },
+    { who: 'Joe', screen: 'editor', target: '#rate-4', text: 'Check the facts, then give it ☕☕☕☕.', act: () => { S.rating = '4'; renderEditor(); } },
+    { who: 'Joe', screen: 'editor', target: '#publish', text: 'Publish the stop.', act: () => publish() },
+    { who: 'Reader', screen: 'home', target: '#hero', text: 'Back on The Tour, the new stop is the latest stop. That is the full loop.', act: () => openStop('popup') },
+  ];
+  let step = 0, tourOn = true;
+
+  function publish() {
+    const err = $('#ed-error');
+    if (!S.rating || !S.facts) { err.hidden = false; return false; }
+    err.hidden = true; S.published = true; renderEditor(); toast('Published. The stop is live.');
+    setTimeout(() => { S.filter = 'all'; go('home'); }, 900);
+    return true;
+  }
+
+  function paintTour() {
+    $$('.hot').forEach((e) => e.classList.remove('hot'));
+    const st = STEPS[step];
+    $('#t-n').textContent = (step + 1) + ' / ' + STEPS.length;
+    $('#t-who').textContent = st.who; $('#t-text').textContent = st.text;
+    $('#prog').style.width = ((step + 1) / STEPS.length * 100) + '%';
+    $('#t-back').disabled = step === 0;
+    $('#t-next').textContent = step === STEPS.length - 1 ? 'Restart' : 'Next';
+    if (!tourOn) return;
+    const onScreen = document.querySelector('.screen.on').id === 's-' + st.screen;
+    const t = onScreen && document.querySelector(st.target);
+    if (t && !t.closest('[hidden]')) { t.classList.add('hot'); }
+  }
+  function advance() {
+    const st = STEPS[step];
+    if (document.querySelector('.screen.on').id !== 's-' + st.screen) go(st.screen);
+    st.act();
+    if (step < STEPS.length - 1) step++;
+    paintTour();
+  }
+  function reset() {
+    Object.assign(S, { filter: 'all', comment: 'none', rating: null, facts: false, published: false, trip: 'none' });
+    $('#hero-ph').className = 'ph p3'; setRate($('#hero-rate'), '4'); $('#hero-kick').textContent = 'Latest stop · No. 128'; $('#hero-title').textContent = 'Le K';
+    $('#hero-meta').textContent = 'Le Plateau, Montréal · 45.52°N 73.58°W · Jul 27 2026';
+    $('#hero-lede').textContent = 'Been a minute since I’ve posted about coffee, but couldn’t help but shout out Le K, beautiful cafe in an old building in one of the parks of the Le Plateau.';
+    step = 0; go('home');
+  }
+
+  // A click on the highlighted element is the same as Next.
+  document.addEventListener('click', (e) => {
+    const st = STEPS[step];
+    const t = e.target.closest(st.target);
+    if (tourOn && t && document.querySelector('.screen.on').id === 's-' + st.screen) { e.preventDefault(); e.stopImmediatePropagation(); advance(); }
+  }, true);
+
+  // Free exploration: every control also works outside the tour.
+  $$('[data-filter]').forEach((b) => b.addEventListener('click', () => { S.filter = b.dataset.filter; renderHome(); }));
+  $$('[data-go="stop"]').forEach((b) => b.addEventListener('click', () => openStop(b.dataset.stop)));
+  $$('[data-trip]').forEach((b) => b.addEventListener('click', () => { S.trip = b.dataset.trip; renderMap(); }));
+  $$('[data-rate]').forEach((b) => b.addEventListener('click', () => { S.rating = b.dataset.rate; renderEditor(); }));
+  $$('.pin').forEach((p) => { const f = () => { const city = p.getAttribute('aria-label'); $('#pin-card').innerHTML = '<span class="kicker">Stops in view</span><b class="big" style="font:700 1.4rem var(--display)">' + city + '</b><a class="btn sm" href="#home" style="justify-self:start;text-decoration:none">See the stops</a>'; };
+    p.addEventListener('click', f); p.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }); });
+  $('#cmt-form').addEventListener('submit', (e) => { e.preventDefault(); S.comment = 'pending'; renderComment(); toast('Thanks. Joe approves comments before they show.'); });
+  $('#approve').addEventListener('click', () => { S.comment = 'approved'; renderComment(); toast('Comment approved'); });
+  $('#remove').addEventListener('click', () => { S.comment = 'removed'; renderComment(); toast('Comment removed'); });
+  $('#open-draft').addEventListener('click', () => go('editor'));
+  $('#find-facts').addEventListener('click', () => { S.facts = true; renderEditor(); });
+  $('#publish').addEventListener('click', publish);
+  $('#as-joe').addEventListener('click', () => go('inbox'));
+  $('#as-reader').addEventListener('click', () => go('home'));
+  $('#t-next').addEventListener('click', () => { if (step === STEPS.length - 1) reset(); else advance(); });
+  $('#t-back').addEventListener('click', () => { if (step > 0) { step--; go(STEPS[step].screen); } });
+  $('#t-hide').addEventListener('click', () => { tourOn = !tourOn; $('#tour').classList.toggle('min', !tourOn); $('#t-hide').textContent = tourOn ? '✕' : 'Guide'; $('#t-next').hidden = !tourOn; $('#t-back').hidden = !tourOn; paintTour(); });
+  $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') toast('Search runs on Scribe in the real app.'); });
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); go('home'); $('#q').focus(); } });
+  window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+
+  go(location.hash.slice(1) || 'home');
+})();
+</script>

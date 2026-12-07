@@ -1,0 +1,185 @@
+{
+  "issues": {},
+  "items": {
+    "prd/2026-12-06-worldcoffeetour-studio#WI-1": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "NFR-3",
+        "NFR-4"
+      ],
+      "title": "Accounts, repo and an empty Veneer app"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-10": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-4",
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6"
+      ],
+      "title": "Trips"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-11": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-12"
+      ],
+      "title": "Comments with approval"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-12": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-5"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-2"
+      ],
+      "title": "Turn off GitHub Pages"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-2": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-11"
+      ],
+      "title": "Schema and the import of 128 stops"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-3": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-4"
+      ],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "FR-2",
+        "FR-3",
+        "NFR-1",
+        "NFR-2"
+      ],
+      "title": "Reader pages: home, stop, About, redirects"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-4": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-4",
+        "NFR-2"
+      ],
+      "title": "Map page with Meridian"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-5": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-3",
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-2"
+      ],
+      "title": "Move the domain to Vercel"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-6": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2",
+        "DEC-3"
+      ],
+      "depends": [
+        "WI-3"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-7",
+        "FR-8",
+        "FR-9"
+      ],
+      "title": "Studio: sign-in, editor, publish"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-7": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10"
+      ],
+      "title": "Instagram cron and the inbox"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-8": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-13"
+      ],
+      "title": "Token API and the skill save"
+    },
+    "prd/2026-12-06-worldcoffeetour-studio#WI-9": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-3"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5"
+      ],
+      "title": "Search and filters"
+    }
+  },
+  "pages": {
+    "one-pager/2026-12-06-worldcoffeetour-vercel": {
+      "kind": "one-pager",
+      "onePager": null,
+      "path": "docs/one-pagers/2026-12-06-worldcoffeetour-vercel/index.html",
+      "title": "World Coffee Tour on Vercel: CMS and Veneer front end",
+      "tracker": null
+    },
+    "prd/2026-12-06-worldcoffeetour-studio": {
+      "kind": "prd",
+      "onePager": "one-pager/2026-12-06-worldcoffeetour-vercel",
+      "path": "docs/prd/2026-12-06-worldcoffeetour-studio/index.html",
+      "title": "World Coffee Tour Studio",
+      "tracker": null
+    }
+  },
+  "tracker": null,
+  "version": 1
+}

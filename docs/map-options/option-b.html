@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Option B · Split · World Coffee Tour map</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="./maplibre-gl.css">
+<link rel="stylesheet" href="./lab.css">
+<style>
+/* B · Split. Desktop: the list on the left, a full-height sticky map on the right; card and pin
+   light each other up. Mobile: the list, and a "Map" button that opens a full-screen map with a
+   swipe carousel of the cards. */
+.b-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 44vw); gap: 0; }
+.b-list { padding: 1rem max(16px, 1.5rem) 3rem; }
+.b-list .rail { grid-template-columns: repeat(auto-fill, minmax(min(11rem, 42vw), 1fr)); }
+.b-map { position: sticky; top: 3.4rem; height: calc(100dvh - 3.4rem); border-left: 1px solid var(--glass-line); }
+.b-toggle, .b-carousel { display: none; }
+@media (width <= 768px) {
+  .b-wrap { display: block; }
+  .b-map { position: fixed; inset: 0; z-index: 30; height: 100dvh; border: 0; visibility: hidden; opacity: 0; transition: opacity 0.25s, visibility 0.25s; overscroll-behavior: contain; }
+  body.show-map .b-map { visibility: visible; opacity: 1; }
+  body.show-map { overflow: hidden; }
+  .b-toggle { display: inline-flex; position: fixed; z-index: 31; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); box-shadow: 0 10px 30px -10px rgb(0 0 0 / 90%); }
+  .b-map .crumb { top: calc(0.75rem + env(safe-area-inset-top)); }
+  .b-carousel { display: flex; position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(4.5rem + env(safe-area-inset-bottom)); gap: 0.75rem;
+    padding: 0 1rem; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .b-carousel .stop { flex: 0 0 64vw; aspect-ratio: 16 / 10; scroll-snap-align: center; }
+  .b-map .maplibregl-ctrl-top-right { top: env(safe-area-inset-top); }
+}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div class="b-wrap">
+  <main class="b-list" id="list"><p class="lab-note">Option B · Split — hover a card or a pin; on a phone, tap Map.</p></main>
+  <div class="map b-map" id="map" role="region" aria-label="Map of the stops">
+    <span class="crumb" id="crumb" aria-live="polite">The whole tour</span>
+    <div class="b-carousel" id="carousel" aria-label="Stops on the map"></div>
+  </div>
+</div>
+<button class="pill b-toggle" id="toggle" type="button" aria-controls="map" aria-expanded="false">◉ Map</button>
+<script type="module">
+import { header, loadStops, groupByCity, cityHTML, cardHTML, createMap, addPins, popup, go, cityTarget, watchSections, hoverToFly, mobile } from './lab.js';
+document.getElementById('top').outerHTML = header('b');
+const stops = await loadStops();
+const groups = groupByCity(stops);
+const bySlug = new Map(stops.map((s) => [s.slug, s]));
+const list = document.getElementById('list');
+list.insertAdjacentHTML('beforeend', groups.map((g) => cityHTML(g)).join(''));
+const carousel = document.getElementById('carousel');
+carousel.innerHTML = stops.map(cardHTML).join('');
+
+const map = createMap(document.getElementById('map'), { world: stops });
+let pins, open;
+const cardIn = (root, slug) => root.querySelector(`.stop[data-slug="${CSS.escape(slug)}"]`);
+const light = (slug) => {
+  pins?.highlight(slug);
+  for (const c of document.querySelectorAll('.stop.is-active')) c.classList.remove('is-active');
+  if (slug) cardIn(list, slug)?.classList.add('is-active');
+};
+map.on('load', () => {
+  pins = addPins(map, stops, (s) => {
+    light(s.slug);
+    if (mobile.matches) { cardIn(carousel, s.slug)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); return; }
+    open?.remove(); open = popup(map, s);
+    cardIn(list, s.slug)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+});
+
+// Desktop: the map follows the city in view; cards light their pins.
+const crumb = document.getElementById('crumb');
+watchSections(list.querySelectorAll('.city'), (id) => {
+  if (mobile.matches) return;
+  const g = groups.find((x) => x.id === id);
+  crumb.textContent = `${g.continent} › ${g.country} › ${g.city}`;
+  go(map, cityTarget(g));
+}, 0.35);
+hoverToFly(list, bySlug, { onEnter: (s) => light(s.slug), onLeave: () => light(null) });
+
+// Mobile: the map is a full-screen view; the carousel card in the centre drives the camera.
+const toggle = document.getElementById('toggle');
+const setMap = (on) => {
+  document.body.classList.toggle('show-map', on);
+  toggle.textContent = on ? '☰ List' : '◉ Map';
+  toggle.setAttribute('aria-expanded', String(on));
+  if (on) { map.resize(); flyToCard(centred); }
+};
+toggle.addEventListener('click', () => setMap(!document.body.classList.contains('show-map')));
+addEventListener('keydown', (e) => { if (e.key === 'Escape') setMap(false); });
+let centred = stops[0];
+const flyToCard = (s) => {
+  pins?.highlight(s.slug);
+  crumb.textContent = `${s.city} · ${s.country}`;
+  go(map, { center: [s.lng, s.lat], zoom: 13, duration: 900 });
+};
+const seen = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) {
+    centred = bySlug.get(e.target.dataset.slug);
+    if (document.body.classList.contains('show-map')) flyToCard(centred);
+  }
+}, { root: carousel, threshold: 0.6 });
+for (const c of carousel.children) seen.observe(c);
+</script>
+</body>
+</html>

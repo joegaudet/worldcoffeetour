@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = localStorage.getItem("wct-theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Story variations · World Coffee Tour</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/story-options/proto.css">
+<style>
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.opt { display: grid; gap: 0.6rem; align-content: start; padding: 1.25rem; text-decoration: none; transition: border-color 0.2s, transform 0.2s var(--ease-out); }
+.opt:hover, .opt:focus-visible { border-color: var(--primary); transform: translateY(-2px); }
+.opt h2 { font-size: 2rem; margin: 0; }
+.opt p { margin: 0; line-height: 1.5; }
+.opt dl { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.8rem; margin: 0; font-size: 0.9rem; line-height: 1.45; }
+.opt dt { color: var(--muted-foreground); font: 500 0.7rem var(--font-mono); text-transform: uppercase; padding-top: 0.2rem; }
+.opt dd { margin: 0; }
+.all { margin-top: 2.5rem; max-width: 52rem; }
+.all li { margin: 0.4rem 0; line-height: 1.55; }
+</style>
+</head>
+<body>
+<main class="page">
+  <span class="kicker">Story, three ways · on the globe · the real 71 stops</span>
+  <h1 class="display" style="font-size:clamp(2.4rem,6vw,4rem);margin:.3rem 0">Riffs on the Story globe</h1>
+  <p class="muted" style="max-width:46rem">Each one is the whole site: every page has its own URL, every pin and card opens its stop, and <kbd>⌘K</kbd> searches everything. Open them on a laptop and on your phone.</p>
+  <div class="opts">
+    <a class="card opt" href="/story-options/v1/"><span class="kicker">Variation 1</span><h2 class="display">Chapters</h2>
+      <p>The Story you saw, finished, on the globe.</p>
+      <dl><dt>Scroll</dt><dd>City chapters over a full-screen map. The chapter in view flies the map there, tilted, and lights the route of the tour up to it. The URL follows: /city/tokyo-japan.</dd>
+      <dt>Stop</dt><dd>A panel slides over the map; the map dives to the cafe.</dd>
+      <dt>Phone</dt><dd>Chapters at the bottom, cafes swipe sideways, the stop is a bottom sheet.</dd></dl></a>
+    <a class="card opt" href="/story-options/v2/"><span class="kicker">Variation 2</span><h2 class="display">Journal</h2>
+      <p>Field notes, told by trip, beside a globe window.</p>
+      <dl><dt>Scroll</dt><dd>A travel journal beside a framed map window with photo pins. The entry in view flies the map to the cafe; the trip in view draws its route. The URL follows: /trip/japan-2024-01.</dd>
+      <dt>Stop</dt><dd>The entry opens in place, with earlier and later stops of the trip. The map stays.</dd>
+      <dt>Phone</dt><dd>The map window sticks under the header; the journal scrolls below it.</dd></dl></a>
+    <a class="card opt" href="/story-options/v3/"><span class="kicker">Variation 3</span><h2 class="display">Globe</h2>
+      <p>The tour as a flight, one cup at a time.</p>
+      <dl><dt>Scroll</dt><dd>A globe turns to each stop from 2015 to today. A "now" card and a timeline of years show where you are. <kbd>J</kbd> and <kbd>K</kbd> step.</dd>
+      <dt>Stop</dt><dd>The globe dives to street level; a sheet holds the photos and the story.</dd>
+      <dt>Phone</dt><dd>The now card and the timeline sit at the bottom; the stop is a bottom sheet.</dd></dl></a>
+  </div>
+  <section class="all">
+    <h2 class="display" style="font-size:1.6rem">In all three</h2>
+    <ul>
+      <li><b>The globe</b> in all three, with a bottom bar of two modes: <b>Regions</b> (continents, then the cities of the one you are in; each is a link, for example /region/europe) and <b>Timeline</b> (one mark for each stop, by year; the stop in view is marked).</li>
+      <li><b>Light and dark.</b> The switch in the header; the first visit follows your system. The globe changes basemap with it.</li>
+      <li><b>Search with Scribe.</b> <kbd>⌘K</kbd>, <kbd>/</kbd> or the search box: suggestions as you type, with the matches marked, continent filters and a preview. Then places, actions and your recent stops.</li>
+      <li><b>Suggest a cafe.</b> A palette command in three steps (cafe, city, what to order), like the commands of Scribe.</li>
+      <li><b>Comments</b> on every stop. Joe approves them before they show. <b>More like this</b>: related stops from Scribe.</li>
+      <li><b>Routes.</b> Real URLs for the tour, trips, cities, stops and About. Back and Forward work, and a shared link opens the same place.</li>
+      <li><b>Design rules</b> (Vercel Web Interface Guidelines, frontend-ui-engineering): reduced motion jumps, focus moves to each new page, the palette traps focus, pins are links, 16 px inputs on phones, safe areas, no scroll handlers.</li>
+    </ul>
+    <p class="muted">Prototype only: comments and suggestions stay in this browser. In the app they go to Neon, and search goes to Scribe's Postgres provider.</p>
+  </section>
+</main>
+</body>
+</html>

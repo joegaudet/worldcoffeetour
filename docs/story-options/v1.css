@@ -1,0 +1,49 @@
+/* Variation 1 · Chapters. */
+.v1-stage { position: fixed; inset: 0; z-index: 0; }
+.v1-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(var(--scrim) / 78%), rgb(var(--scrim) / 10%) 58%); transition: opacity 0.4s; }
+.proto-header { z-index: 30; }
+.proto-main { position: relative; z-index: 1; pointer-events: none; }
+.proto-main a, .proto-main button, .proto-main .v1-card, .proto-main .page { pointer-events: auto; }
+.v1-step { min-height: 100vh; padding: 22vh max(16px, 1.5rem) 0; }
+.v1-step:first-child { padding-top: 26vh; }
+.v1-card { max-width: 36rem; padding: 1.4rem; border-radius: calc(var(--radius) * 3); background: var(--glass-strong); backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid var(--glass-line); opacity: 0.5; transform: translateY(8px); transition: opacity 0.5s, transform 0.5s var(--ease-out); }
+.v1-step.is-active .v1-card { opacity: 1; transform: none; }
+.v1-card h1 { font-size: clamp(2.8rem, 7vw, 5.2rem); margin: 0.3rem 0; }
+.v1-card h2 { font-size: clamp(2rem, 4vw, 3rem); margin: 0.2rem 0 1rem; }
+.v1-rail-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem; }
+.v1-trips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
+.v1-trips .btn { background: var(--hover-bg); border-color: var(--glass-line); }
+.v1-end { min-height: 70vh; }
+.v1-story { padding-bottom: 6rem; }
+/* The chapter rail: one dot for each city. */
+.v1-rail { position: fixed; z-index: 5; right: 1rem; top: 46%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); max-height: 70vh; overflow-y: auto; scrollbar-width: none; pointer-events: auto; }
+.v1-rail a { width: 8px; height: 8px; border-radius: 50%; background: var(--cell); transition: transform 0.2s, background 0.2s; }
+.v1-rail a:hover, .v1-rail a:focus-visible { transform: scale(1.5); background: var(--accent-text); }
+.v1-rail a[aria-current] { background: var(--primary); transform: scale(1.6); box-shadow: 0 0 10px rgb(212 165 116 / 80%); }
+/* The stop panel over the map. */
+.v1-panel { position: fixed; z-index: 25; top: 0; right: 0; bottom: 0; width: min(50vw, 45rem); padding-top: 4rem; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--sheet); backdrop-filter: blur(20px); border-left: 1px solid var(--glass-line); transform: translateX(105%); transition: transform 0.45s var(--ease-out); }
+body.v1-has-panel .v1-panel { transform: none; }
+body.v1-has-panel .v1-rail, body.v1-has-panel .proto-main { visibility: hidden; }
+body.v1-has-panel .v1-stage::after { opacity: 0; }
+.v1-panel-inner { padding-top: 0.75rem; }
+.v1-panel .detail { grid-template-columns: 1fr; gap: 1.5rem; }
+.v1-hero { aspect-ratio: 16 / 10; border-radius: calc(var(--radius) * 2.5); overflow: hidden; margin: 0.75rem 0 1.25rem; background: var(--card); }
+.v1-hero img { width: 100%; height: 100%; object-fit: cover; }
+.v1-panel h1 { font-size: clamp(2.4rem, 5vw, 4rem); margin: 0.2rem 0; }
+.v1-meta { display: flex; gap: 0.6rem; align-items: center; font-size: 0.75rem; }
+.v1-panel .rail { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+@media (width <= 768px) {
+  .v1-stage::after { background: linear-gradient(0deg, rgb(var(--scrim) / 88%), rgb(var(--scrim) / 5%) 62%); }
+  .v1-step { padding-top: 44vh; padding-inline: 12px; }
+  .v1-step:first-child { padding-top: 46vh; }
+  .v1-card { padding: 1rem; }
+  .v1-rail-cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .v1-rail-cards .stop { flex: 0 0 58%; aspect-ratio: 4 / 3; scroll-snap-align: start; }
+  .v1-rail { right: 6px; padding: 6px 4px; gap: 5px; }
+  .v1-rail a { width: 6px; height: 6px; }
+  .v1-panel { top: auto; left: 0; width: 100%; height: 72dvh; padding-top: 0.5rem; border-left: 0; border-top: 1px solid var(--glass-line); border-radius: 1.25rem 1.25rem 0 0;
+    transform: translateY(105%); padding-bottom: env(safe-area-inset-bottom); }
+}

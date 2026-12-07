@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Option D · Route strip · World Coffee Tour map</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="./maplibre-gl.css">
+<link rel="stylesheet" href="./lab.css">
+<style>
+/* D · Route strip. A wide, short map sticks under the header. It draws the route of the tour in
+   visit order; scrolling moves a "you are here" marker along it and lights the route up to the
+   city in view. Continent chips jump; "Expand" makes the strip tall. Same on mobile, shorter. */
+.d-strip { position: sticky; top: 3.4rem; z-index: 12; height: 34vh; border-bottom: 1px solid var(--glass-line); transition: height 0.35s var(--ease-out); }
+body.expanded .d-strip { height: calc(100dvh - 3.4rem); }
+.d-bar { position: absolute; z-index: 3; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; display: flex; gap: 0.5rem; align-items: center; }
+.d-strip .maplibregl-ctrl-bottom-right { bottom: 3.25rem; }
+.d-chips .btn { padding: 0.4rem 0.8rem; }
+.d-chips { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; flex: 1 1 auto; }
+.d-chips .btn { white-space: nowrap; background: var(--glass); backdrop-filter: blur(10px); border-color: var(--glass-line); }
+.d-chips .btn[aria-current="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.d-progress { position: absolute; z-index: 3; left: 0; top: 0; height: 3px; background: var(--crema); transition: width 0.4s var(--ease-out); }
+.d-here { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px rgb(212 165 116 / 45%), 0 0 22px rgb(212 165 116 / 80%); }
+.d-list { padding-top: 1rem; }
+.city { scroll-margin-top: calc(34vh + 4.5rem); }
+@media (width <= 768px) {
+  .d-strip { height: 26vh; }
+  .city { scroll-margin-top: calc(26vh + 4rem); }
+  .d-bar { bottom: 0.5rem; left: 0.5rem; right: 0.5rem; }
+  #expand { padding: 0.55rem 0.75rem; }
+  #expand .lab-long { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div class="map d-strip" id="map" aria-label="Map of the route of the tour">
+  <span class="d-progress" id="progress" style="width:0"></span>
+  <span class="crumb" id="crumb" aria-live="polite">The whole tour</span>
+  <div class="d-bar">
+    <nav class="d-chips" id="chips" aria-label="Jump to a continent"></nav>
+    <button class="pill" id="expand" type="button" aria-expanded="false" aria-label="Expand the map">⤢<span class="lab-long"> Expand</span></button>
+  </div>
+</div>
+<main class="wct-main d-list" id="list"><p class="lab-note">Option D · Route strip — scroll; the marker travels the route.</p></main>
+<script type="module">
+import * as maplibregl from './maplibre-gl.mjs';
+import { header, loadStops, groupByCity, cityHTML, createMap, addPins, popup, go, cityTarget, watchSections } from './lab.js';
+document.getElementById('top').outerHTML = header('d');
+const stops = await loadStops();
+const groups = groupByCity(stops);
+const list = document.getElementById('list');
+list.insertAdjacentHTML('beforeend', groups.map((g) => cityHTML(g)).join(''));
+
+// Continent chips: jump to the first city of each continent.
+const chips = document.getElementById('chips');
+const firstOf = new Map();
+for (const g of groups) if (!firstOf.has(g.continent)) firstOf.set(g.continent, g);
+chips.innerHTML = [...firstOf].map(([c, g]) => `<a class="btn small" href="#${g.id}" data-continent="${c}">${c}</a>`).join('');
+
+const map = createMap(document.getElementById('map'), { world: stops, cooperative: true });
+// The route in visit order (oldest first).
+const route = [...stops].sort((a, b) => a.visited.localeCompare(b.visited)).map((s) => [s.lng, s.lat]);
+const here = new maplibregl.Marker({ element: Object.assign(document.createElement('span'), { className: 'd-here' }) });
+let open;
+map.on('load', () => {
+  map.addSource('route', { type: 'geojson', lineMetrics: true, data: { type: 'Feature', geometry: { type: 'LineString', coordinates: route } } });
+  map.addLayer({ id: 'route-all', type: 'line', source: 'route', paint: { 'line-color': '#5a4632', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+  map.addSource('route-done', { type: 'geojson', lineMetrics: true, data: { type: 'Feature', geometry: { type: 'LineString', coordinates: route.slice(0, 2) } } });
+  map.addLayer({ id: 'route-done', type: 'line', source: 'route-done', paint: { 'line-width': 2.5, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#8a5a2b', 1, '#f3dcc2'] }, layout: { 'line-cap': 'round' } });
+  map.setLayoutProperty('route-done', 'visibility', 'none');
+  addPins(map, stops, (s) => { open?.remove(); open = popup(map, s); });
+});
+
+// Light the route up to the city in view and move the marker there.
+const crumb = document.getElementById('crumb');
+const progress = document.getElementById('progress');
+watchSections(list.querySelectorAll('.city'), (id) => {
+  const g = groups.find((x) => x.id === id);
+  const latest = g.stops[0];
+  const upTo = route.findIndex(([lng, lat]) => lng === latest.lng && lat === latest.lat) + 1;
+  crumb.textContent = `${g.continent} › ${g.country} › ${g.city}`;
+  progress.style.width = `${(upTo / route.length) * 100}%`;
+  for (const c of chips.children) c.setAttribute('aria-current', String(c.dataset.continent === g.continent));
+  here.setLngLat([latest.lng, latest.lat]).addTo(map);
+  if (map.getLayer('route-done')) {
+    map.getSource('route-done').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: route.slice(0, Math.max(upTo, 2)) } });
+    map.setLayoutProperty('route-done', 'visibility', 'visible');
+  }
+  go(map, cityTarget(g, { maxZoom: 11, padding: { top: 40, bottom: 70, left: 40, right: 40 } }));
+}, 0.45);
+
+const expand = document.getElementById('expand');
+expand.addEventListener('click', () => {
+  const on = !document.body.classList.contains('expanded');
+  document.body.classList.toggle('expanded', on);
+  expand.setAttribute('aria-expanded', String(on));
+  expand.innerHTML = on ? '⤡<span class="lab-long"> Shrink</span>' : '⤢<span class="lab-long"> Expand</span>';
+  expand.setAttribute('aria-label', on ? 'Shrink the map' : 'Expand the map');
+  document.getElementById('map').addEventListener('transitionend', () => map.resize(), { once: true });
+});
+</script>
+</body>
+</html>
