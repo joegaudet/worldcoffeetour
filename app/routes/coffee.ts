@@ -1,13 +1,13 @@
 import Route from '@ember/routing/route';
 import { service } from '@ember/service';
-import type VeneerService from '@veneer-ts/ember/services/veneer';
-import type { StopPage } from 'worldcoffeetour/types';
+import type TourService from 'worldcoffeetour/services/tour';
+import type { Stop } from 'worldcoffeetour/utils/tour';
 
-/** One stop. The server loads it, or gives null and the 404 status. */
-export default class CoffeeRoute extends Route {
-  @service declare veneer: VeneerService;
+/** One stop, at the old URL /coffee/<slug>/. Null gives the not-found sheet (the server sends 404). */
+export default class CoffeeRoute extends Route<Stop | null> {
+  @service declare tour: TourService;
 
-  model(): StopPage | null {
-    return this.veneer.take<StopPage | null>('stop') ?? null;
+  model({ slug }: { slug: string }) {
+    return this.tour.tour.bySlug.get(slug) ?? null;
   }
 }

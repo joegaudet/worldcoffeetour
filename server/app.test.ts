@@ -1,13 +1,43 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createServer } from './app';
 import type { Repo } from './data';
+import type { TourStop } from '../app/utils/tour';
+import { memoryStore } from './community-store';
 
 const env = {
   STUDIO_PASSWORD: 'pw-for-tests',
   STUDIO_API_TOKEN: 'token-for-tests',
+  IP_HASH_SALT: 'salt-for-tests',
 };
 const basic = (user: string, pass: string) =>
   `Basic ${btoa(`${user}:${pass}`)}`;
+
+const stop = (over: Partial<TourStop>): TourStop => ({
+  slug: 'le-k',
+  title: 'Le K',
+  rating: '4',
+  visited: '2026-07-27',
+  caption: 'Beautiful cafe in an old building.',
+  city: 'Montréal',
+  country: 'Canada',
+  continent: 'North America',
+  lat: 45.52,
+  lng: -73.58,
+  ig: null,
+  photos: [],
+  ...over,
+});
+const STOPS = [
+  stop({}),
+  stop({
+    slug: 'café-x',
+    title: 'Café X',
+    city: 'Paris',
+    country: 'France',
+    continent: 'Europe',
+    visited: '2025-05-01',
+  }),
+];
 
 function setup() {
   const render = vi.fn(
@@ -20,30 +50,18 @@ function setup() {
         state: { url: request.url, props: request.props },
       }),
   );
-  const getStop = vi.fn((slug: string) =>
-    Promise.resolve(slug === 'le-k' ? { slug: 'le-k', title: 'Le K' } : null),
-  );
-  const repo = {
-    getStop,
-    listStops: vi.fn(() =>
-      Promise.resolve([
-        {
-          slug: 'le-k',
-          title: 'Le K',
-          rating: '4',
-          visitedOn: '2026-07-27',
-          city: 'Montréal',
-          country: 'Canada',
-          continent: 'North America',
-          photo: null,
-          lat: 45.52,
-          lng: -73.58,
-        },
-      ]),
-    ),
-  } as unknown as Repo;
-  return { render, repo, getStop, app: createServer({ render, env, repo }) };
+  const loadTour = vi.fn(() => Promise.resolve(STOPS));
+  const repo = { loadTour } as unknown as Repo;
+  return {
+    render,
+    repo,
+    loadTour,
+    app: createServer({ render, env, repo, store: memoryStore() }),
+  };
 }
+
+const propsOf = (render: ReturnType<typeof setup>['render']) =>
+  render.mock.calls[0]![0].props;
 
 describe('server', () => {
   it('answers /health with no auth', async () => {
@@ -80,8 +98,21 @@ describe('server', () => {
     const res = await setup().app.request('/studio', {
       headers: { authorization: basic('joe', env.STUDIO_PASSWORD) },
     });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/studio/comments');
+  });
+
+  it('opens the moderation page with the password', async () => {
+    const res = await setup().app.request('/studio/comments', {
+      headers: { authorization: basic('joe', env.STUDIO_PASSWORD) },
+    });
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('Studio');
+    expect(res.headers.get('content-type')).toMatch(/html/);
+  });
+
+  it('serves the comments API with no auth', async () => {
+    const res = await setup().app.request('/api/comments/le-k');
+    expect(res.status).not.toBe(401);
   });
 
   it('opens the studio API with the bearer token of the skill', async () => {
@@ -97,36 +128,41 @@ describe('server', () => {
       createServer({
         render: setup().render,
         repo: setup().repo,
-        env: { STUDIO_PASSWORD: '', STUDIO_API_TOKEN: 'x' },
+        store: memoryStore(),
+        env: { STUDIO_PASSWORD: '', STUDIO_API_TOKEN: 'x', IP_HASH_SALT: 'x' },
       }),
     ).toThrow(/STUDIO_PASSWORD/);
   });
 
-  it('gives the home page the stops, grouped by city', async () => {
+  it('gives every page the whole tour as props', async () => {
     const { app, render } = setup();
+    await app.request('/about');
+    expect(propsOf(render)['tour']).toEqual(STOPS);
+  });
+
+  it('loads the tour one time for many pages (cache)', async () => {
+    const { app, loadTour } = setup();
     await app.request('/');
-    const props = render.mock.calls[0]![0].props;
-    expect(props['latest']).toMatchObject({ slug: 'le-k' });
-    expect(props['cities']).toMatchObject([{ city: 'Montréal', count: 1 }]);
-    expect(props['pins']).toMatchObject([
-      { slug: 'le-k', lat: 45.52, lng: -73.58 },
-    ]);
+    await app.request('/about');
+    expect(loadTour).toHaveBeenCalledOnce();
   });
 
-  it('gives a stop page its stop at the old URL', async () => {
-    const { app, render, getStop } = setup();
-    const res = await app.request('/coffee/le-k/');
-    expect(res.status).toBe(200);
-    expect(getStop).toHaveBeenCalledWith('le-k');
-    expect(render.mock.calls[0]![0].props['stop']).toMatchObject({
-      title: 'Le K',
-    });
-  });
-
-  it('decodes a percent-encoded old slug', async () => {
-    const { app, getStop } = setup();
-    await app.request('/coffee/caf%C3%A9-x/');
-    expect(getStop).toHaveBeenCalledWith('café-x');
+  it.each([
+    ['/', 200],
+    ['/about', 200],
+    ['/coffee/le-k/', 200],
+    ['/coffee/caf%C3%A9-x/', 200],
+    ['/coffee/nope/', 404],
+    ['/region/europe', 200],
+    ['/region/atlantis', 404],
+    ['/city/montreal-canada', 200],
+    ['/city/nowhere', 404],
+    ['/trip/montreal-2026-07', 200],
+    ['/trip/nope', 404],
+    ['/no/such/page', 404],
+  ])('answers %s with %i', async (path, status) => {
+    const res = await setup().app.request(path);
+    expect(res.status).toBe(status);
   });
 
   it('redirects a stop URL with no slash at the end', async () => {
@@ -135,15 +171,8 @@ describe('server', () => {
     expect(res.headers.get('location')).toBe('/coffee/le-k/');
   });
 
-  it('answers 404 for an unknown stop', async () => {
-    const { app, render } = setup();
-    const res = await app.request('/coffee/nope/');
-    expect(res.status).toBe(404);
-    expect(render.mock.calls[0]![0].props['stop']).toBeNull();
-  });
-
-  it('answers 404 for a page that does not exist', async () => {
-    const res = await setup().app.request('/no/such/page');
-    expect(res.status).toBe(404);
+  it('sets the theme before the first paint (a script in the head)', async () => {
+    const res = await setup().app.request('/');
+    expect(await res.text()).toMatch(/<script>[^<]*wct-theme[^<]*<\/script>/);
   });
 });

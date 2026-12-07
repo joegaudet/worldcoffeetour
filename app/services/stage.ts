@@ -1,0 +1,107 @@
+import Service from '@ember/service';
+import { tracked } from '@glimmer/tracking';
+import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
+import type { Stop } from 'worldcoffeetour/utils/tour';
+
+export interface Camera {
+  center: [number, number];
+  zoom: number;
+  pitch?: number;
+  bearing?: number;
+  padding?: PaddingOptions;
+  duration?: number;
+}
+
+const NO_PADDING: PaddingOptions = { top: 0, bottom: 0, left: 0, right: 0 };
+
+/**
+ * The stage: the globe camera, the stop in view and the place in view. The pages and the bottom
+ * bar talk to the globe through it. Before the map loads (and on the server) a move waits.
+ */
+export default class StageService extends Service {
+  /** The slug of the stop in view (the now card, the timeline mark, the lit pin). */
+  @tracked current: string | null = null;
+  /** The stops in the set in view (a trip, a region); the other pins dim. Null: all. */
+  @tracked focus: Set<string> | null = null;
+  /** The region and the city in view, for the Regions strip. */
+  @tracked place: { regionId: string | null; cityId: string | null } = {
+    regionId: null,
+    cityId: null,
+  };
+
+  map: MapLibreMap | null = null;
+  /**
+   * What a timeline mark does. The page in view sets it (the globe steps scroll to the stop);
+   * the default opens the stop.
+   */
+  onPick: ((stop: Stop) => void) | null = null;
+  openStop: ((stop: Stop) => void) | null = null;
+
+  pick(stop: Stop) {
+    (this.onPick ?? this.openStop)?.(stop);
+  }
+  private pending: Camera | null = null;
+
+  attach(map: MapLibreMap) {
+    this.map = map;
+    if (this.pending) this.go(this.pending);
+    this.pending = null;
+  }
+
+  /** Flies the camera; with reduced motion it jumps. */
+  go(camera: Camera) {
+    if (!this.map) {
+      this.pending = camera;
+      return;
+    }
+    const to = {
+      center: camera.center,
+      zoom: camera.zoom,
+      pitch: camera.pitch ?? 0,
+      bearing: camera.bearing ?? 0,
+      padding: camera.padding ?? NO_PADDING,
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+      this.map.jumpTo(to);
+    else
+      this.map.flyTo({
+        ...to,
+        duration: camera.duration ?? 1600,
+        essential: false,
+      });
+  }
+
+  /** Shows a stop: far jumps go out to the globe first, near ones stay close. */
+  showStop(stop: Stop, previous: Stop | null, padding?: PaddingOptions) {
+    this.current = stop.slug;
+    this.place = { regionId: stop.regionId, cityId: stop.cityId };
+    const far =
+      !previous ||
+      Math.hypot(previous.lng - stop.lng, previous.lat - stop.lat) > 8;
+    this.go({
+      center: [stop.lng, stop.lat],
+      zoom: far ? 4.5 : 11,
+      pitch: far ? 0 : 35,
+      padding,
+      duration: far ? 2600 : 1400,
+    });
+  }
+
+  /** The whole globe, turned to the Americas and Europe. */
+  showWorld(padding?: PaddingOptions) {
+    this.current = null;
+    this.place = { regionId: null, cityId: null };
+    this.go({
+      center: [-60, 25],
+      zoom: matchMedia('(width <= 768px)').matches ? 0.6 : 1.4,
+      padding,
+      duration: 2000,
+    });
+  }
+}
+
+declare module '@ember/service' {
+  interface Registry {
+    stage: StageService;
+  }
+}

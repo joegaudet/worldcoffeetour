@@ -1,15 +1,20 @@
 import { pageTitle } from 'ember-page-title';
+import SiteHeader from 'worldcoffeetour/components/site-header';
+import TourGlobe from 'worldcoffeetour/components/tour-globe';
+import TourDock from 'worldcoffeetour/components/tour-dock';
+import SiteNotice from 'worldcoffeetour/components/site-notice';
+import ClientOnly from 'worldcoffeetour/components/client-only';
+import SitePalette from 'worldcoffeetour/components/site-palette';
 
 <template>
   {{pageTitle "World Coffee Tour"}}
-  <header class="wct-header">
-    <a class="wct-brand" href="/"><i aria-hidden="true"></i>World Coffee Tour</a>
-    <nav class="wct-nav" aria-label="Main"><a href="/">The Tour</a><a
-        href="https://www.instagram.com/joegaudet/"
-      >Instagram</a></nav>
-  </header>
-  <main class="wct-main">
+  <SiteHeader />
+  <main id="main" class="site-main">
     {{outlet}}
   </main>
-  <footer class="wct-footer">© Joe Gaudet · Made with ☕</footer>
+  <TourDock />
+  {{! After the main content in the DOM, so the keyboard reaches the page first. Fixed behind it. }}
+  <TourGlobe />
+  <SiteNotice />
+  <ClientOnly><SitePalette /></ClientOnly>
 </template>

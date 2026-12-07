@@ -4,7 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 
-const NAMES = ['DATABASE_URL', 'STUDIO_PASSWORD', 'STUDIO_API_TOKEN'];
+const NAMES = [
+  'DATABASE_URL',
+  'STUDIO_PASSWORD',
+  'STUDIO_API_TOKEN',
+  'IP_HASH_SALT',
+];
 const env = Object.fromEntries(
   readFileSync('.env.local', 'utf8')
     .split('\n')

@@ -9,5 +9,9 @@ export default class Router extends EmberRouter {
 Router.map(function () {
   // The old site's stop URLs: /coffee/<slug>/.
   this.route('coffee', { path: '/coffee/:slug' });
+  this.route('region', { path: '/region/:id' });
+  this.route('city', { path: '/city/:id' });
+  this.route('trip', { path: '/trip/:id' });
+  this.route('about');
   this.route('not-found', { path: '/*path' });
 });

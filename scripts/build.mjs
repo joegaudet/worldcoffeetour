@@ -35,6 +35,12 @@ writeFileSync(join(func, 'package.json'), '{ "type": "module" }\n');
 
 cpSync('public', join(out, 'static'), { recursive: true });
 cpSync('app/styles/app.css', join(out, 'static', 'app.css'));
+// The stylesheet of the Scribe palette is in the package but not in its `exports`, so the build
+// copies the file and the server links it (server/vercel.ts).
+cpSync(
+  'node_modules/@scribe-ts/palette/dist/palette.css',
+  join(out, 'static', 'scribe-palette.css'),
+);
 
 writeFileSync(
   join(out, 'config.json'),

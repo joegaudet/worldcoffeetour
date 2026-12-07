@@ -1,0 +1,47 @@
+// A small tour for tests: three stops in two regions.
+import type { TourStop } from 'worldcoffeetour/utils/tour';
+
+export const STOPS: TourStop[] = [
+  {
+    slug: 'wip-coffee',
+    title: 'WIP Coffee',
+    rating: '5',
+    visited: '2025-08-29',
+    caption: 'Mellow pour over.',
+    city: 'Valparaíso',
+    country: 'Chile',
+    continent: 'South America',
+    lat: -33.04,
+    lng: -71.62,
+    ig: null,
+    photos: ['https://example.com/wip.jpg'],
+  },
+  {
+    slug: 'koffee-mameya',
+    title: 'Koffee Mameya',
+    rating: '5+',
+    visited: '2024-01-16',
+    caption: 'Best coffee experience.',
+    city: 'Tokyo',
+    country: 'Japan',
+    continent: 'Asia',
+    lat: 35.67,
+    lng: 139.7,
+    ig: null,
+    photos: [],
+  },
+  {
+    slug: 'glitch',
+    title: 'Glitch Coffee',
+    rating: '5',
+    visited: '2024-01-28',
+    caption: 'The OG glitch.',
+    city: 'Tokyo',
+    country: 'Japan',
+    continent: 'Asia',
+    lat: 35.68,
+    lng: 139.76,
+    ig: null,
+    photos: [],
+  },
+];

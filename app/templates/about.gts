@@ -1,0 +1,36 @@
+import { pageTitle } from 'ember-page-title';
+import { service } from '@ember/service';
+import Component from '@glimmer/component';
+import type TourService from 'worldcoffeetour/services/tour';
+
+class About extends Component {
+  @service declare tour: TourService;
+
+  get countries() {
+    return new Set(this.tour.tour.stops.map((s) => s.country)).size;
+  }
+
+  <template>
+    {{pageTitle "About"}}
+    <article class="page-card about">
+      <span class="kicker">About</span>
+      <h1 class="display">A cup in every city</h1>
+      <p class="lede">Joe has posted a coffee stop from his travels since 2015:
+        {{this.tour.tour.stops.length}}
+        stops in
+        {{this.tour.tour.cities.length}}
+        cities and
+        {{this.countries}}
+        countries so far.</p>
+      <p>Each stop gets one to five cups. A
+        <b>5+</b>
+        is a cafe that he would fly back for. Press
+        <kbd>⌘K</kbd>
+        or
+        <kbd>/</kbd>
+        on any page to search the tour or to suggest a cafe.</p>
+    </article>
+  </template>
+}
+
+<template><About /></template>

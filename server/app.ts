@@ -5,19 +5,48 @@ import { bearerAuth } from 'hono/bearer-auth';
 import { some } from 'hono/combine';
 import { createVeneer } from '@veneer-ts/hono';
 import type { Render } from '@veneer-ts/ssr';
-import { groupByCity, toPins, type Repo } from './data';
+import type { Repo } from './data';
+import { createApi } from './api';
+import { createStudio } from './studio';
+import type { CommunityStore } from './community-store';
+import { buildTour, type TourStop } from '../app/utils/tour';
+
+/**
+ * Sets the theme before the first paint: the saved choice, else the system setting. The theme
+ * service (app/services/theme.ts) reads the same key.
+ */
+export const THEME_SCRIPT =
+  '<script>document.documentElement.dataset.theme=localStorage.getItem("wct-theme")??(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")</script>';
+
+const TOUR_TTL_MS = 60_000;
+
+/** True when the tour has the page of this path. */
+function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
+  const [, kind, id = '', rest] =
+    /^\/(?:([a-z]+)\/([^/]+)(\/?))?$/.exec(decodeURI(pathname)) ?? [];
+  if (pathname === '/' || pathname === '/about') return true;
+  if (kind === 'coffee') return rest === '/' && tour.bySlug.has(id);
+  if (kind === 'region') return tour.regions.some((r) => r.id === id);
+  if (kind === 'city') return tour.cities.some((x) => x.id === id);
+  if (kind === 'trip') return tour.trips.some((t) => t.id === id);
+  return false;
+}
 
 export interface Env {
   STUDIO_PASSWORD?: string;
   STUDIO_API_TOKEN?: string;
+  /** The salt of the IP hashes of the rate limit (server/api.ts). */
+  IP_HASH_SALT?: string;
 }
 
 export interface ServerOptions {
   render: Render;
   repo: Repo;
+  /** Comments and suggestions. */
+  store: CommunityStore;
   env: Env;
   /** Tags of the browser build, from the Vite manifest. */
-  assets?: { styles?: string[]; scripts?: string[] };
+  assets?: { styles?: string[]; scripts?: string[]; head?: string };
 }
 
 function required(env: Env, name: keyof Env): string {
@@ -26,10 +55,30 @@ function required(env: Env, name: keyof Env): string {
   return value;
 }
 
-export function createServer({ render, repo, env, assets }: ServerOptions) {
+export function createServer({
+  render,
+  repo,
+  store,
+  env,
+  assets,
+}: ServerOptions) {
   const password = required(env, 'STUDIO_PASSWORD');
   const token = required(env, 'STUDIO_API_TOKEN');
-  const veneer = createVeneer({ render, lang: 'en', assets, fallback: false });
+  const veneer = createVeneer({
+    render,
+    lang: 'en',
+    assets: { ...assets, head: `${THEME_SCRIPT}${assets?.head ?? ''}` },
+    fallback: false,
+  });
+
+  // The whole tour is in the props of each page (the browser keeps it in the tour service, so
+  // a route change needs no request). One load serves the pages of one minute.
+  let cached: { at: number; stops: Promise<TourStop[]> } | null = null;
+  const tour = () => {
+    if (!cached || Date.now() - cached.at > TOUR_TTL_MS)
+      cached = { at: Date.now(), stops: repo.loadTour() };
+    return cached.stops;
+  };
 
   const app = new Hono();
 
@@ -45,29 +94,23 @@ export function createServer({ render, repo, env, assets }: ServerOptions) {
   );
   app.use('/studio', basicAuth({ username: 'joe', password, realm: 'Studio' }));
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
-  // shortcut: a placeholder until the studio editor (WI-6).
-  app.get('/studio', (c) => c.text('Studio: the editor comes in WI-6.'));
+  // shortcut: a placeholder until the studio editor (WI-6). Moderation is at /studio/comments.
+  app.get('/studio', (c) => c.redirect('/studio/comments', 302));
+  app.route('/studio', createStudio({ store }));
 
-  // The reader pages. The old site's stop URLs (/coffee/<slug>/) stay the same.
-  app.get('/', async (c) => {
-    const stops = await repo.listStops();
-    return veneer.render(c, {
-      latest: stops[0] ?? null,
-      total: stops.length,
-      cities: groupByCity(stops),
-      pins: toPins(stops),
-    });
-  });
+  // Comments and cafe suggestions of the readers (JSON).
+  app.route('/api', createApi({ store, salt: required(env, 'IP_HASH_SALT') }));
+
+  // The reader pages. The old site's stop URLs (/coffee/<slug>/) stay the same. A page of an
+  // id that the tour does not have answers 404 (the app shows its not-found page).
   app.get('/coffee/:slug{.+[^/]$}', (c) =>
     c.redirect(`${new URL(c.req.url).pathname}/`, 301),
   );
-  app.get('/coffee/:slug/', async (c) => {
-    const stop = await repo.getStop(c.req.param('slug'));
-    return veneer.render(c, { stop }, stop ? {} : { status: 404 });
+  app.get('*', async (c) => {
+    const stops = await tour();
+    const found = exists(buildTour(stops), new URL(c.req.url).pathname);
+    return veneer.render(c, { tour: stops }, found ? {} : { status: 404 });
   });
-
-  // Each other path is the not-found page of the app.
-  app.get('*', (c) => veneer.render(c, {}, { status: 404 }));
 
   return app;
 }
