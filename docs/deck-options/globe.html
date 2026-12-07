@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Stop deck on the globe · World Coffee Tour</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap">
+<style>
+:root {
+  --fg: #ededed; --muted: #a0a0a0; --line: rgb(243 220 194 / 14%);
+  --primary: #d4a574; --cream: #f3dcc2; --card: rgb(16 13 10 / 90%);
+  --display: "Bricolage Grotesque", system-ui, sans-serif; --sans: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #050403; color: var(--fg); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+#map { position: fixed; inset: 0; }
+.kicker { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
+
+.bar { position: fixed; z-index: 60; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 1rem; padding: calc(0.7rem + env(safe-area-inset-top)) 1.25rem 0.7rem; background: rgb(20 16 12 / 60%); backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--line); }
+.bar b { font: 700 1.05rem var(--display); letter-spacing: -0.02em; white-space: nowrap; }
+.seg { display: flex; padding: 3px; border-radius: 999px; background: rgb(0 0 0 / 35%); border: 1px solid var(--line); margin-left: auto; }
+.seg button { border: 0; background: none; color: var(--muted); font: 500 0.85rem var(--sans); padding: 0.4rem 0.85rem; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--primary); color: #1a1208; }
+.seg button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.hint { position: fixed; z-index: 60; top: calc(4.2rem + env(safe-area-inset-top)); right: 1.25rem; max-width: 22rem; margin: 0; padding: 0.55rem 0.8rem; border-radius: 10px; background: rgb(20 16 12 / 70%); border: 1px solid var(--line); font-size: 0.82rem; color: var(--muted); backdrop-filter: blur(10px); }
+
+/* The deck layer sits over the map; only its cards and controls take the pointer. */
+.deck { position: fixed; inset: 0; z-index: 50; pointer-events: none; outline: none; }
+.deck > * { pointer-events: auto; }
+
+.card { position: absolute; left: 0; top: 0; width: 400px; max-width: calc(100vw - 2rem); display: flex; gap: 1rem; align-items: center; padding: 12px 18px 12px 12px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); color: inherit; text-decoration: none; box-shadow: 0 18px 40px rgb(0 0 0 / 50%); backdrop-filter: blur(12px); transition: transform 0.45s var(--ease), opacity 0.45s var(--ease), filter 0.45s var(--ease); will-change: transform; user-select: none; -webkit-user-drag: none; }
+.card img, .card .ph { width: 92px; height: 92px; border-radius: 12px; object-fit: cover; object-position: center; flex: none; background: #2a2018; pointer-events: none; }
+.card .t { display: grid; gap: 0.2rem; min-width: 0; }
+.card .t b { font: 600 1.25rem/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .place { font: 500 0.8rem var(--mono); color: var(--muted); display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; overflow: hidden; }
+.crema { display: inline-flex; gap: 3px; }
+.crema i { width: 13px; height: 6px; border-radius: 3px; background: #b07a45; }
+.crema em { font: 500 0.75rem var(--mono); color: var(--primary); font-style: normal; }
+
+.ctrls { position: absolute; display: flex; align-items: center; gap: 0.4rem; }
+.ctrls button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgb(16 13 10 / 85%); color: var(--cream); font-size: 1rem; cursor: pointer; backdrop-filter: blur(8px); }
+.ctrls button:hover { border-color: var(--primary); }
+.ctrls button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ctrls .count { font: 500 0.75rem var(--mono); color: var(--cream); padding: 0.2rem 0.5rem; border-radius: 6px; background: rgb(16 13 10 / 70%); min-width: 4.5rem; text-align: center; }
+
+/* A: the stack */
+.stack .card { left: 1.5rem; top: auto; bottom: 88px; transform-origin: 50% 100%; }
+.stack .ctrls { left: 1.5rem; bottom: 32px; }
+.stack .card.out-next { transform: translateX(140%) translateY(-30px) rotate(12deg) !important; }
+
+/* B: the hand */
+.hand .card { left: 50%; top: auto; bottom: 28px; width: 300px; flex-direction: column; align-items: stretch; gap: 0.6rem; padding: 10px 10px 14px; margin-left: -150px; transform-origin: 50% 260%; cursor: pointer; }
+.hand .card img, .hand .card .ph { width: 100%; height: 150px; }
+.hand .card .t b { font-size: 1.1rem; }
+.hand .ctrls { left: 50%; translate: -50% 0; bottom: 378px; }
+
+/* C: the rolodex */
+.rolo { perspective: 900px; }
+.rolo .card { left: 1.5rem; top: 52%; margin-top: -58px; transform-origin: 50% 50% -60px; }
+.rolo .scrub { position: absolute; left: 1.5rem; bottom: 28px; display: grid; gap: 0.3rem; width: min(400px, calc(100vw - 3rem)); padding: 0.7rem 0.9rem; border-radius: 12px; background: rgb(16 13 10 / 75%); border: 1px solid var(--line); backdrop-filter: blur(10px); }
+.rolo .scrub input { width: 100%; accent-color: var(--primary); }
+.rolo .scrub .yrs { display: flex; justify-content: space-between; font: 500 0.68rem var(--mono); color: var(--muted); }
+.rolo .ctrls { left: calc(1.5rem + 416px); top: 52%; translate: 0 -50%; flex-direction: column; }
+
+.maplibregl-ctrl-attrib { font-size: 10px; }
+
+@media (width <= 760px) {
+  .bar b { display: none; }
+  .seg { margin: 0 auto; }
+  .hint { display: none; }
+  .stack .card, .rolo .card { left: 0.75rem; width: calc(100% - 1.5rem); }
+  .stack .ctrls { left: 0.75rem; }
+  .rolo .card { top: auto; bottom: 150px; margin-top: 0; }
+  .rolo .ctrls { left: auto; right: 0.75rem; top: auto; bottom: 280px; translate: none; flex-direction: row; }
+  .rolo .scrub { left: 0.75rem; bottom: 18px; width: calc(100% - 1.5rem); }
+  .hand .card { width: 220px; margin-left: -110px; }
+  .hand .card img, .hand .card .ph { height: 104px; }
+  .hand .ctrls { bottom: 322px; }
+}
+@media (prefers-reduced-motion: reduce) { .card { transition: opacity 0.2s; } }
+</style>
+</head>
+<body>
+<div id="map" aria-label="The globe with the 71 stops"></div>
+<header class="bar">
+  <b>World Coffee Tour</b>
+  <div class="seg" role="group" aria-label="Deck design">
+    <button type="button" data-mode="stack">A · Stack</button>
+    <button type="button" data-mode="hand">B · Hand</button>
+    <button type="button" data-mode="rolo">C · Rolodex</button>
+  </div>
+</header>
+<p class="hint" id="hint"></p>
+<div class="deck" id="deck" tabindex="-1"></div>
+
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script type="application/json" id="stops">[{"slug": "2015-01-04-cafe-gravity", "title": "Cafe Gravity", "city": "Calgary", "country": "Canada", "visited": "2015-01-04", "rating": "5", "lat": 51.0524577, "lng": -114.067287, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2015-01-04-cafe-gravity/0.jpg"}, {"slug": "2015-03-14-18-grams", "title": "18 Grams", "city": "Kowloon", "country": "China", "visited": "2015-03-14", "rating": "4", "lat": 22.316013, "lng": 114.1732214, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2015-03-14-18-grams/0.jpg"}, {"slug": "2015-06-03-seaside-false-creek-south", "title": "Matchstick", "city": "Vancouver", "country": "Canada", "visited": "2015-06-03", "rating": "4", "lat": 49.2694409, "lng": -123.1359178, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2015-06-03-seaside-false-creek-south/0.jpg"}, {"slug": "2024-01-16-jingumae-4", "title": "Hipster coffee in Tokyo", "city": "Shibuya", "country": "Japan", "visited": "2024-01-16", "rating": "5+", "lat": 35.6693687, "lng": 139.7099053, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-16-jingumae-4/0.jpg"}, {"slug": "2024-01-16-koffee-mameya", "title": "Koffee Mameya", "city": "Tokyo", "country": "Japan", "visited": "2024-01-16", "rating": "5+", "lat": 35.6684763, "lng": 139.7108953, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-16-koffee-mameya/0.jpg"}, {"slug": "2024-01-17-atelier-head-porter", "title": "Atelier Head Porter", "city": "Shibuya", "country": "Japan", "visited": "2024-01-17", "rating": "3", "lat": 35.664594, "lng": 139.6997717, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-17-atelier-head-porter/0.jpg"}, {"slug": "2024-01-18-glitch-coffee-roasters", "title": "Glitch Coffee & Roasters", "city": "Osaka", "country": "Japan", "visited": "2024-01-18", "rating": "5+", "lat": 34.6936643, "lng": 135.4955293, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-18-glitch-coffee-roasters/0.jpg"}, {"slug": "2024-01-18-another-excellent-stop-on-the-worldcoffeetour-this", "title": "Coffee, wine and donuts", "city": "Kita Ward", "country": "Japan", "visited": "2024-01-18", "rating": "5+", "lat": 34.6934048, "lng": 135.4955867, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-18-another-excellent-stop-on-the-worldcoffeetour-this/0.jpg"}, {"slug": "2024-01-19-大阪府済生会中津病院", "title": "Shipping container cafe, Nakazakicho", "city": "Osaka", "country": "Japan", "visited": "2024-01-19", "rating": "5+", "lat": 34.7082118, "lng": 135.4954862, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-%E5%A4%A7%E9%98%AA%E5%BA%9C%E6%B8%88%E7%94%9F%E4%BC%9A%E4%B8%AD%E6%B4%A5%E7%97%85%E9%99%A2/0.jpg"}, {"slug": "2024-01-19-jingumae-4", "title": "Roaster cafe, Nakazakicho", "city": "Shibuya", "country": "Japan", "visited": "2024-01-19", "rating": "5+", "lat": 35.6693687, "lng": 139.7099053, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-19-jingumae-4/0.jpg"}, {"slug": "2024-01-20-muromachi-street", "title": "Sneaky wine and coffee bar", "city": "Kyoto", "country": "Japan", "visited": "2024-01-20", "rating": "4", "lat": 34.9989933, "lng": 135.7581573, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-muromachi-street/0.jpg"}, {"slug": "2024-01-20-cafe-kitsune", "title": "Cafe Kitsune", "city": "Kyoto", "country": "Japan", "visited": "2024-01-20", "rating": "5", "lat": 35.0095976, "lng": 135.7601051, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-20-cafe-kitsune/0.jpg"}, {"slug": "2024-01-23-national-highway-route-148", "title": "On-slope flat whites", "city": "Hakuba", "country": "Japan", "visited": "2024-01-23", "rating": "3", "lat": 36.6633649, "lng": 137.8263725, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-23-national-highway-route-148/0.jpg"}, {"slug": "2024-01-24-cafe-cubanos", "title": "Cafe Cubanos", "city": "Hakuba", "country": "Japan", "visited": "2024-01-24", "rating": "4", "lat": 42.8589999, "lng": 140.7055636, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-24-cafe-cubanos/0.jpg"}, {"slug": "2024-01-25-worldcoffeetour-still-alive-with-a-late-night-haku", "title": "Late-night roaster, Hakuba", "city": "Hakuba", "country": "Japan", "visited": "2024-01-25", "rating": "5+", "lat": 36.6954707, "lng": 137.863226, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-25-worldcoffeetour-still-alive-with-a-late-night-haku/0.jpg"}, {"slug": "2024-01-27-atmos-ginza", "title": "Cafe at MUJI Ginza", "city": "Tokyo", "country": "Japan", "visited": "2024-01-27", "rating": "3", "lat": 35.6732986, "lng": 139.7654733, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-27-atmos-ginza/0.jpg"}, {"slug": "2024-01-28-final-entry-in-the-worldcoffeetour-japan-edition-t", "title": "Glitch Coffee & Roasters (the OG)", "city": "Chuo City", "country": "Japan", "visited": "2024-01-28", "rating": "5+", "lat": 35.668888, "lng": 139.768673, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-01-28-final-entry-in-the-worldcoffeetour-japan-edition-t/0.jpg"}, {"slug": "2024-08-28-12", "title": "Coffeewerk + Press", "city": "Galway", "country": "Ireland", "visited": "2024-08-28", "rating": "5+", "lat": 53.2695442, "lng": -9.0762528, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-28-12/0.jpg"}, {"slug": "2024-08-30-bear-mrkt", "title": "Bear Mrkt", "city": "Dublin", "country": "Ireland", "visited": "2024-08-30", "rating": "4", "lat": 53.3373678, "lng": -6.251787, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-bear-mrkt/0.jpg"}, {"slug": "2024-08-30-kaph", "title": "Kaph", "city": "Dublin", "country": "Ireland", "visited": "2024-08-30", "rating": "5", "lat": 53.3425924, "lng": -6.2633012, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-08-30-kaph/0.jpg"}, {"slug": "2024-11-13-1366", "title": "Fahrenheit Coffee", "city": "Toronto", "country": "Canada", "visited": "2024-11-13", "rating": "4", "lat": 43.6496914, "lng": -79.4279235, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-13-1366/0.jpg"}, {"slug": "2024-11-14-great-stop-on-the-worldcoffeetour-in-kensington-ma", "title": "Kensington Market stop", "city": "Toronto", "country": "Canada", "visited": "2024-11-14", "rating": "5+", "lat": 43.6544546, "lng": -79.4018767, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-14-great-stop-on-the-worldcoffeetour-in-kensington-ma/0.jpg"}, {"slug": "2024-11-15-a-toronto-classic-voodoo-child-on-college-the-last", "title": "Voodoo Child", "city": "Toronto", "country": "Canada", "visited": "2024-11-15", "rating": "4", "lat": 43.65706, "lng": -79.405553, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-15-a-toronto-classic-voodoo-child-on-college-the-last/0.jpg"}, {"slug": "2024-11-16-buno-giorno-caffe-panini", "title": "Buno Giorno Caffe & Panini", "city": "Toronto", "country": "Canada", "visited": "2024-11-16", "rating": "5", "lat": 43.6228894, "lng": -79.5195451, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-16-buno-giorno-caffe-panini/0.jpg"}, {"slug": "2024-11-16-milkys", "title": "Milky's", "city": "Toronto", "country": "Canada", "visited": "2024-11-16", "rating": "4", "lat": 43.6522487, "lng": -79.406892, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-16-milkys/0.jpg"}, {"slug": "2024-11-18-toronto-leg-of-the-trip-coming-to-a-close-one-last", "title": "Made Rite", "city": "Toronto", "country": "Canada", "visited": "2024-11-18", "rating": "5+", "lat": 43.6529591, "lng": -79.4040933, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-18-toronto-leg-of-the-trip-coming-to-a-close-one-last/0.jpg"}, {"slug": "2024-11-21-east-river-esplanade", "title": "Coffee Check", "city": "New York", "country": "United States", "visited": "2024-11-21", "rating": "5", "lat": 40.7319701, "lng": -73.9729708, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-21-east-river-esplanade/0.jpg"}, {"slug": "2024-11-23-105", "title": "Bklyn Macs", "city": "New York", "country": "United States", "visited": "2024-11-23", "rating": "5", "lat": 40.6848004, "lng": -73.9642992, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-23-105/0.jpg"}, {"slug": "2024-11-25-amazing-stop-on-the-worldcoffeetour-in-dumbo-bk-ar", "title": "% Arabica", "city": "New York", "country": "United States", "visited": "2024-11-25", "rating": "5", "lat": 40.702598, "lng": -73.994138, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-25-amazing-stop-on-the-worldcoffeetour-in-dumbo-bk-ar/0.jpg"}, {"slug": "2024-11-26-16", "title": "Art Shack Cafe Bar", "city": "New York", "country": "United States", "visited": "2024-11-26", "rating": "4", "lat": 40.7053941, "lng": -73.9325271, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-26-16/0.jpg"}, {"slug": "2024-11-26-gloomy-day-walk-on-the-worldcoffeetour-pairs-nicel", "title": "Coffee Project New York", "city": "New York", "country": "United States", "visited": "2024-11-26", "rating": "5", "lat": 40.707122, "lng": -74.004987, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-26-gloomy-day-walk-on-the-worldcoffeetour-pairs-nicel/0.jpg"}, {"slug": "2024-11-27-orleans", "title": "Til Death", "city": "New York", "country": "United States", "visited": "2024-11-27", "rating": "5+", "lat": 40.6976123, "lng": -73.9283362, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-27-orleans/0.jpg"}, {"slug": "2024-11-29-16", "title": "SEY Coffee", "city": "New York", "country": "United States", "visited": "2024-11-29", "rating": "5", "lat": 40.7053941, "lng": -73.9325271, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-29-16/0.jpg"}, {"slug": "2024-11-29-k-found-some-more-good-coffee-in-fidi-black-fox-wo", "title": "Black Fox Coffee", "city": "New York", "country": "United States", "visited": "2024-11-29", "rating": "4", "lat": 40.7054219, "lng": -73.9323788, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-11-29-k-found-some-more-good-coffee-in-fidi-black-fox-wo/0.jpg"}, {"slug": "2024-12-02-conwell-coffee-hall", "title": "Conwell Coffee Hall", "city": "New York", "country": "United States", "visited": "2024-12-02", "rating": "4", "lat": 40.7054382, "lng": -74.0091433, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-02-conwell-coffee-hall/0.jpg"}, {"slug": "2024-12-16-22", "title": "First stop in CDMX", "city": "Mexico City", "country": "Mexico", "visited": "2024-12-16", "rating": "4", "lat": 19.4149387, "lng": -99.1703631, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-16-22/0.jpg"}, {"slug": "2024-12-17-brown-caffeine-lab", "title": "Brown Caffeine Lab", "city": "Mexico City", "country": "Mexico", "visited": "2024-12-17", "rating": "5+", "lat": 19.4068846, "lng": -99.1599318, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-17-brown-caffeine-lab/0.jpg"}, {"slug": "2024-12-17-162", "title": "Day two in CDMX", "city": "Mexico City", "country": "Mexico", "visited": "2024-12-17", "rating": "4", "lat": 19.410032, "lng": -99.1786124, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-17-162/0.jpg"}, {"slug": "2024-12-18-1", "title": "The designey one", "city": "Mexico City", "country": "Mexico", "visited": "2024-12-18", "rating": "5+", "lat": 19.4209591, "lng": -99.2600282, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-18-1/0.jpg"}, {"slug": "2024-12-19-circuito-bicentenario", "title": "La Romana", "city": "Mexico City", "country": "Mexico", "visited": "2024-12-19", "rating": "5", "lat": 19.4188633, "lng": -99.1779091, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-19-circuito-bicentenario/0.jpg"}, {"slug": "2024-12-21-calle-orquídea", "title": "Boulevard americano", "city": "Mexico City", "country": "Mexico", "visited": "2024-12-21", "rating": "4", "lat": 19.2611115, "lng": -99.0036244, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-21-calle-orqu%C3%ADdea/0.jpg"}, {"slug": "2024-12-24-extremely-charming-southern-alberta-stop-of-the-wo", "title": "Seeds", "city": "Pincher Creek", "country": "Canada", "visited": "2024-12-24", "rating": "4", "lat": 49.4857337, "lng": -113.9475802, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-24-extremely-charming-southern-alberta-stop-of-the-wo/0.jpg"}, {"slug": "2024-12-28-eagle-summit", "title": "Kicking Horse Cafe", "city": "Invermere", "country": "Canada", "visited": "2024-12-28", "rating": "3", "lat": 50.5188714, "lng": -116.0164177, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-28-eagle-summit/0.jpg"}, {"slug": "2024-12-30-cute-little-cafe-on-the-worldcpffeetour-in-inverme", "title": "Stolen Church", "city": "Invermere", "country": "Canada", "visited": "2024-12-30", "rating": "4", "lat": 50.5048349, "lng": -116.027624, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2024-12-30-cute-little-cafe-on-the-worldcpffeetour-in-inverme/0.jpg"}, {"slug": "2025-01-07-just-cause-iâm-home-doesnât-mean-the-coffee-posts-", "title": "Fife Bakery", "city": "Vancouver", "country": "Canada", "visited": "2025-01-07", "rating": "5+", "lat": 49.2681492, "lng": -123.103239, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-07-just-cause-i%C3%A2m-home-doesn%C3%A2t-mean-the-coffee-posts-/0.jpg"}, {"slug": "2025-01-08-revolver", "title": "Revolver", "city": "Vancouver", "country": "Canada", "visited": "2025-01-08", "rating": "5", "lat": 49.2831716, "lng": -123.109459, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-08-revolver/0.jpg"}, {"slug": "2025-01-10-mercato-di-luigi", "title": "Mercato di Luigi", "city": "Vancouver", "country": "Canada", "visited": "2025-01-10", "rating": "5", "lat": 49.25955665, "lng": -123.09132601237658, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-10-mercato-di-luigi/0.jpg"}, {"slug": "2025-01-16-beatty-street", "title": "Annabelle's Coffee and Pastries", "city": "Vancouver", "country": "Canada", "visited": "2025-01-16", "rating": "5", "lat": 49.278885, "lng": -123.1120399, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-16-beatty-street/0.jpg"}, {"slug": "2025-01-25-cute-little-redwood-city-stop-on-the-worldcoffeeto", "title": "The Baker Next Door", "city": "Redwood City", "country": "United States", "visited": "2025-01-25", "rating": "5", "lat": 37.4856333, "lng": -122.226089, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-01-25-cute-little-redwood-city-stop-on-the-worldcoffeeto/0.jpg"}, {"slug": "2025-02-27-metropolis-coffee", "title": "Metropolis Coffee", "city": "Denver", "country": "United States", "visited": "2025-02-27", "rating": "4", "lat": 39.7578998, "lng": -104.9841578, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-27-metropolis-coffee/0.jpg"}, {"slug": "2025-02-28-off-to-copper-mountain-for-the-first-ski-day-of-th", "title": "Lula Rose General", "city": "Denver", "country": "United States", "visited": "2025-02-28", "rating": "5", "lat": 39.7400198, "lng": -104.9463467, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-02-28-off-to-copper-mountain-for-the-first-ski-day-of-th/0.jpg"}, {"slug": "2025-03-02-the-perk", "title": "The Perk", "city": "Winter Park", "country": "United States", "visited": "2025-03-02", "rating": "4", "lat": 39.91738435, "lng": -105.78361945, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-02-the-perk/0.jpg"}, {"slug": "2025-03-05-w-cafe", "title": "Tributary Coffee Roasters", "city": "Gunnison", "country": "United States", "visited": "2025-03-05", "rating": "4", "lat": 38.5448245, "lng": -106.9266417, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-05-w-cafe/0.jpg"}, {"slug": "2025-03-06-1323", "title": "Coffee Bear", "city": "Silverton", "country": "United States", "visited": "2025-03-06", "rating": "4", "lat": 37.8127728, "lng": -107.6633928, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-06-1323/0.jpg"}, {"slug": "2025-03-17-amplified", "title": "Amplified", "city": "Kamloops", "country": "Canada", "visited": "2025-03-17", "rating": "5", "lat": 50.6757153, "lng": -120.3298703, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-17-amplified/0.jpg"}, {"slug": "2025-03-17-been-a-lil-silent-on-socials-this-week-as-iâve-bee", "title": "Dose Coffee", "city": "Revelstoke", "country": "Canada", "visited": "2025-03-17", "rating": "5+", "lat": 50.9979362, "lng": -118.1959107, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-03-17-been-a-lil-silent-on-socials-this-week-as-i%C3%A2ve-bee/0.jpg"}, {"slug": "2025-04-19-as-a-man-that-loves-a-good-saunter-this-cafe-caugh", "title": "Saunter", "city": "Vancouver", "country": "Canada", "visited": "2025-04-19", "rating": "5", "lat": 49.282515, "lng": -123.111296, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-04-19-as-a-man-that-loves-a-good-saunter-this-cafe-caugh/0.jpg"}, {"slug": "2025-04-30-tv-dinner-market-café", "title": "TV Dinner Market & Café", "city": "Vancouver", "country": "Canada", "visited": "2025-04-30", "rating": "5", "lat": 49.268772, "lng": -123.145147, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-04-30-tv-dinner-market-caf%C3%A9/0.jpg"}, {"slug": "2025-05-16-salt-lake-roasting-company", "title": "Salt Lake Roasting Company", "city": "Salt Lake City", "country": "United States", "visited": "2025-05-16", "rating": "5", "lat": 40.7604184, "lng": -111.867314, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-16-salt-lake-roasting-company/0.jpg"}, {"slug": "2025-05-17-took-a-walk-through-slc-today-and-found-hallowedgr", "title": "Hallowed Grounds", "city": "Salt Lake City", "country": "United States", "visited": "2025-05-17", "rating": "5", "lat": 40.7609867, "lng": -111.8828778, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-05-17-took-a-walk-through-slc-today-and-found-hallowedgr/0.jpg"}, {"slug": "2025-07-06-whistler-classic-spot-on-the-worldcoffeetour-the-a", "title": "Alpine Cafe", "city": "Whistler", "country": "Canada", "visited": "2025-07-06", "rating": "3", "lat": 50.1487015, "lng": -122.9625653, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-06-whistler-classic-spot-on-the-worldcoffeetour-the-a/0.jpg"}, {"slug": "2025-07-18-great-lil-surprise-cafe-on-the-yyc-worldcoffeetour", "title": "I Love You Coffee Shop", "city": "Calgary", "country": "Canada", "visited": "2025-07-18", "rating": "5", "lat": 51.0399777, "lng": -114.0712532, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-07-18-great-lil-surprise-cafe-on-the-yyc-worldcoffeetour/0.jpg"}, {"slug": "2025-08-04-hide-seek-coffee", "title": "Hide & Seek Coffee", "city": "Oak Bay", "country": "Canada", "visited": "2025-08-04", "rating": "4", "lat": 48.426404, "lng": -123.3155807, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-04-hide-seek-coffee/0.jpg"}, {"slug": "2025-08-16-ran-into-this-cafe-wandering-around-probably-the-b", "title": "Best logo on the tour", "city": "Santiago", "country": "Chile", "visited": "2025-08-16", "rating": "5", "lat": -33.4361662, "lng": -70.64360429999999, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-16-ran-into-this-cafe-wandering-around-probably-the-b/0.jpg"}, {"slug": "2025-08-16-we-are-four-coffee-roasters", "title": "We Are Four Coffee Roasters", "city": "Las Condes", "country": "Chile", "visited": "2025-08-16", "rating": "4", "lat": -33.41789475, "lng": -70.59931819797708, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-16-we-are-four-coffee-roasters/0.jpg"}, {"slug": "2025-08-17-café-black-mamba", "title": "Café Black Mamba", "city": "Providencia", "country": "Chile", "visited": "2025-08-17", "rating": "5", "lat": -33.4314078, "lng": -70.6232354, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-17-caf%C3%A9-black-mamba/0.jpg"}, {"slug": "2025-08-19-tinaaluu-now-firmly-arrived-we-started-off-the-day", "title": "The cafe by the hotel", "city": "Santiago", "country": "Chile", "visited": "2025-08-19", "rating": "4", "lat": -33.43710799999999, "lng": -70.6412738, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-19-tinaaluu-now-firmly-arrived-we-started-off-the-day/0.jpg"}, {"slug": "2025-08-20-3841-coffee-roasters", "title": "3841 Coffee Roasters", "city": "Santiago", "country": "Chile", "visited": "2025-08-20", "rating": "4", "lat": -33.4382476, "lng": -70.6412349, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-20-3841-coffee-roasters/0.jpg"}, {"slug": "2025-08-21-latergram-post-from-our-last-day-in-santiago-pacec", "title": "Pace Coffee", "city": "Providencia", "country": "Chile", "visited": "2025-08-21", "rating": "5+", "lat": -33.445794, "lng": -70.624246, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-21-latergram-post-from-our-last-day-in-santiago-pacec/0.jpg"}, {"slug": "2025-08-28-first-good-coffee-iâve-had-in-a-hot-minute-goodnic", "title": "Goodnick Bar", "city": "Viña del Mar", "country": "Chile", "visited": "2025-08-28", "rating": "4", "lat": -33.015099, "lng": -71.5527152, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-28-first-good-coffee-i%C3%A2ve-had-in-a-hot-minute-goodnic/0.jpg"}, {"slug": "2025-08-29-wip-coffee", "title": "WIP Coffee", "city": "Valparaíso", "country": "Chile", "visited": "2025-08-29", "rating": "5", "lat": -33.043843, "lng": -71.627126, "photo": "https://a1stwpp7cwolctva.public.blob.vercel-storage.com/photos/2025-08-29-wip-coffee/0.jpg"}]</script>
+<script>
+const STOPS = JSON.parse(document.getElementById('stops').textContent);
+const N = STOPS.length;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const stamp = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)} ${iso.slice(0, 4)}`;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile = () => matchMedia('(width <= 760px)').matches;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const HINTS = {
+  stack: 'Swipe or drag the card, or press ← →. The wheel over the globe zooms the map.',
+  hand: 'Click a card in the fan to fly there, or press ← →. The wheel over the globe zooms the map.',
+  rolo: 'The wheel over the deck flips the cards; over the globe it zooms the map. The slider jumps in time.',
+};
+
+/* ---------- the globe ---------- */
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+  center: [-60, 25], zoom: mobile() ? 0.6 : 1.4,
+  attributionControl: { compact: true },
+});
+map.on('style.load', () => {
+  map.setProjection({ type: 'globe' });
+  map.setSky({ 'sky-color': '#1b2430', 'horizon-color': '#3a2c1f', 'fog-color': '#0a0a0a',
+    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] });
+  map.addSource('stops', { type: 'geojson', data: { type: 'FeatureCollection', features: STOPS.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } })) } });
+  map.addLayer({ id: 'halo', type: 'circle', source: 'stops', paint: {
+    'circle-radius': ['case', ['boolean', ['feature-state', 'on'], false], 22, 0],
+    'circle-color': '#d4a574', 'circle-opacity': 0.25, 'circle-blur': 0.6 } });
+  map.addLayer({ id: 'pins', type: 'circle', source: 'stops', paint: {
+    'circle-radius': ['case', ['boolean', ['feature-state', 'on'], false], 9, 5],
+    'circle-color': ['case', ['boolean', ['feature-state', 'on'], false], '#d4a574', '#8a5a2b'],
+    'circle-stroke-color': '#f3dcc2', 'circle-stroke-width': ['case', ['boolean', ['feature-state', 'on'], false], 2.5, 1] } });
+  map.on('click', 'pins', (e) => deck?.go(e.features[0].properties.i, 1));
+  map.on('mouseenter', 'pins', () => (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseleave', 'pins', () => (map.getCanvas().style.cursor = ''));
+  if (deck) fly(deck.i, null);
+});
+
+let lit = null;
+function padding() {
+  if (mobile()) return { top: 60, bottom: innerHeight * 0.45, left: 0, right: 0 };
+  if (mode === 'hand') return { top: 60, bottom: 330, left: 0, right: 0 };
+  return { top: 60, bottom: 0, left: 470, right: 0 };
+}
+/* The same flight as the site (app/services/stage.ts): far jumps go out first. */
+function fly(i, prev) {
+  if (!map.isStyleLoaded() || !map.getSource('stops')) return;
+  if (lit !== null) map.setFeatureState({ source: 'stops', id: lit }, { on: false });
+  map.setFeatureState({ source: 'stops', id: i }, { on: true });
+  lit = i;
+  const s = STOPS[i], p = prev === null ? null : STOPS[prev];
+  const far = !p || Math.hypot(p.lng - s.lng, p.lat - s.lat) > 8;
+  const to = { center: [s.lng, s.lat], zoom: far ? 4.5 : 11, pitch: far ? 0 : 35, bearing: 0, padding: padding() };
+  reduced ? map.jumpTo(to) : map.flyTo({ ...to, duration: far ? 2600 : 1400, essential: false });
+}
+
+/* ---------- the deck ---------- */
+function card(i) {
+  const s = STOPS[i];
+  const n = parseInt(s.rating ?? '0', 10);
+  const a = document.createElement('a');
+  a.className = 'card'; a.href = `https://worldcoffeetour.com/coffee/${s.slug}/`; a.target = '_blank'; a.rel = 'noopener';
+  a.draggable = false; a.dataset.i = i;
+  a.innerHTML = `${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
+    <span class="t"><span class="kicker">${i + 1} of ${N} · ${stamp(s.visited)}</span><b>${esc(s.title)}</b>
+    <span class="place">${esc(s.city)}, ${esc(s.country)} <span class="crema" aria-label="${esc(s.rating ?? '')} cups">${'<i></i>'.repeat(n)}${s.rating?.endsWith('+') ? '<em>+</em>' : ''}</span></span></span>`;
+  return a;
+}
+
+class Deck {
+  constructor(root, layout, span, start) {
+    this.root = root; this.layout = layout; this.span = span; this.i = start; this.cards = new Map();
+    const c = document.createElement('div');
+    c.className = 'ctrls';
+    c.innerHTML = `<button type="button" aria-label="Previous stop">←</button><span class="count" aria-live="polite"></span><button type="button" aria-label="Next stop">→</button>`;
+    c.children[0].onclick = () => this.go(this.i - 1, -1);
+    c.children[2].onclick = () => this.go(this.i + 1, 1);
+    root.append(c);
+    this.count = c.querySelector('.count');
+    this.render();
+  }
+  go(i, dir) {
+    i = Math.max(0, Math.min(N - 1, i));
+    if (i === this.i) return;
+    const prev = this.i;
+    this.dir = dir; this.i = i; this.render();
+    fly(i, prev);
+  }
+  render() {
+    const want = new Set();
+    for (let d = -this.span[0]; d <= this.span[1]; d++) if (this.i + d >= 0 && this.i + d < N) want.add(this.i + d);
+    for (const [i, el] of this.cards) if (!want.has(i)) { this.cards.delete(i); el.style.opacity = '0'; setTimeout(() => el.remove(), reduced ? 0 : 450); }
+    for (const i of want) if (!this.cards.has(i)) {
+      const el = card(i); this.cards.set(i, el); this.root.append(el);
+      this.layout(el, i - this.i + (this.dir ?? 0) * 0.6, this); el.style.opacity = '0'; el.getBoundingClientRect();
+    }
+    for (const [i, el] of this.cards) this.layout(el, i - this.i, this);
+    this.count.textContent = `${this.i + 1} / ${N}`;
+    this.onRender?.();
+  }
+}
+
+/* A throw of 70 px on a card moves one stop. */
+function swipe(root, deck, axis) {
+  let start = null;
+  root.addEventListener('pointerdown', (e) => { if (e.target.closest('.card')) start = { x: e.clientX, y: e.clientY }; });
+  root.addEventListener('pointerup', (e) => {
+    if (!start) return;
+    const d = axis === 'x' ? e.clientX - start.x : e.clientY - start.y;
+    start = null;
+    if (Math.abs(d) > 70) { deck.go(deck.i + (d < 0 ? 1 : -1), d < 0 ? 1 : -1); root.dataset.dragged = '1'; }
+  });
+  root.addEventListener('click', (e) => { if (root.dataset.dragged) { e.preventDefault(); delete root.dataset.dragged; } }, true);
+}
+
+const LAYOUTS = {
+  stack: [(el, d) => {
+    el.classList.toggle('out-next', d < 0);
+    if (d < 0) { el.style.zIndex = 50; el.style.opacity = '0'; el.tabIndex = -1; el.inert = true; return; }
+    el.style.zIndex = 40 - Math.round(d * 10);
+    el.style.opacity = d > 2.5 ? '0' : '1';
+    el.style.filter = d >= 1 ? `brightness(${1 - d * 0.18})` : '';
+    el.style.transform = `translateY(${-d * 12}px) scale(${1 - d * 0.05}) rotate(${d === 0 ? 0 : (d % 2 ? 2.2 : -1.6)}deg)`;
+    el.tabIndex = d === 0 ? 0 : -1; el.inert = d !== 0;
+  }, [1, 3], 'x'],
+  hand: [(el, d, deck) => {
+    const step = mobile() ? 62 : 92;
+    el.style.zIndex = 40 - Math.round(Math.abs(d) * 10);
+    el.style.opacity = Math.abs(d) > 3.4 ? '0' : '1';
+    el.style.filter = d === 0 ? '' : `brightness(${0.78 - Math.abs(d) * 0.06})`;
+    el.style.transform = `translateX(${d * step}px) translateY(${d === 0 ? -34 : Math.abs(d) * 6}px) rotate(${d * 9}deg) scale(${d === 0 ? 1.06 : 0.9})`;
+    el.tabIndex = d === 0 ? 0 : -1;
+    el.onclick = d === 0 ? null : (e) => { e.preventDefault(); deck.go(+el.dataset.i, Math.sign(d)); };
+  }, [3, 3], 'x'],
+  rolo: [(el, d) => {
+    el.style.zIndex = 40 - Math.round(Math.abs(d) * 10);
+    el.style.opacity = Math.abs(d) > 2.4 ? '0' : d === 0 ? '1' : '0.75';
+    el.style.filter = d === 0 ? '' : `brightness(${0.7 - Math.abs(d) * 0.1})`;
+    el.style.transform = `rotateX(${-d * 34}deg) translateY(${d * 30}px)`;
+    el.tabIndex = d === 0 ? 0 : -1; el.inert = d !== 0;
+  }, [3, 3], 'y'],
+};
+
+const root = document.getElementById('deck');
+let deck = null, mode = null;
+function use(next) {
+  const start = deck?.i ?? N - 15;
+  mode = next;
+  root.replaceChildren();
+  root.className = `deck ${next}`;
+  const [layout, span, axis] = LAYOUTS[next];
+  root.ondragstart = (e) => e.preventDefault();
+  deck = new Deck(root, layout, span, start);
+  swipe(root, deck, axis);
+  if (next === 'rolo') rolodexExtras(deck);
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b.dataset.mode === next));
+  document.getElementById('hint').textContent = HINTS[next];
+  history.replaceState(null, '', `#${next}`);
+  fly(deck.i, null);
+}
+
+function rolodexExtras(deck) {
+  const scrub = document.createElement('label');
+  scrub.className = 'scrub';
+  const years = [...new Set(STOPS.map((s) => s.visited.slice(0, 4)))];
+  scrub.innerHTML = `<span class="kicker">Jump in time</span><input type="range" min="0" max="${N - 1}" aria-label="Stop by date"><span class="yrs">${[years[0], years[Math.floor(years.length / 2)], years.at(-1)].map((y) => `<span>${y}</span>`).join('')}</span>`;
+  root.append(scrub);
+  const range = scrub.querySelector('input');
+  let t;
+  range.oninput = () => { clearTimeout(t); t = setTimeout(() => deck.go(+range.value, Math.sign(+range.value - deck.i)), 120); };
+  deck.onRender = () => { range.value = deck.i; range.setAttribute('aria-valuetext', `${STOPS[deck.i].title}, ${stamp(STOPS[deck.i].visited)}`); };
+  deck.onRender();
+  // The wheel flips the deck only over the cards; elsewhere it zooms the globe.
+  let wheel = 0;
+  root.addEventListener('wheel', (e) => {
+    if (!e.target.closest('.card') || mode !== 'rolo') return;
+    e.preventDefault();
+    wheel += e.deltaY;
+    if (Math.abs(wheel) > 60) { deck.go(deck.i + Math.sign(wheel), Math.sign(wheel)); wheel = 0; }
+  }, { passive: false });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!deck || e.target.closest?.('input')) return;
+  if (e.key === 'ArrowRight' || e.key === 'j') { e.preventDefault(); deck.go(deck.i + 1, 1); }
+  if (e.key === 'ArrowLeft' || e.key === 'k') { e.preventDefault(); deck.go(deck.i - 1, -1); }
+});
+for (const b of document.querySelectorAll('.seg button')) b.onclick = () => use(b.dataset.mode);
+const fromHash = () => use(LAYOUTS[location.hash.slice(1)] ? location.hash.slice(1) : 'stack');
+addEventListener('hashchange', fromHash);
+fromHash();
+</script>
+</body>
+</html>
