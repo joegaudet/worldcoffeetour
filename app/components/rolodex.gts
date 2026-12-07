@@ -25,6 +25,7 @@ interface Card {
   stop: Stop;
   i: number;
   front: boolean;
+  side: 'before' | 'front' | 'after';
   style: ReturnType<typeof htmlSafe>;
 }
 
@@ -65,6 +66,7 @@ export default class Rolodex extends Component<Signature> {
         stop,
         i,
         front: d === 0,
+        side: d < 0 ? 'before' : d > 0 ? 'after' : 'front',
         // The drum: the cards before and after turn away from you, up and down.
         style: htmlSafe(
           `transform: rotateX(${-d * 34}deg) translateY(${d * 30}px); z-index: ${40 - far * 10}; opacity: ${far > 2 ? 0 : d === 0 ? 1 : 0.72}`,
@@ -168,6 +170,7 @@ export default class Rolodex extends Component<Signature> {
             href="/coffee/{{card.stop.slug}}/"
             style={{card.style}}
             data-front={{if card.front "true"}}
+            data-side={{card.side}}
             aria-label={{if card.front (this.label card.stop)}}
             aria-hidden={{unless card.front "true"}}
             inert={{unless card.front true}}

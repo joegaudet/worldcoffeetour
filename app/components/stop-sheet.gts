@@ -10,7 +10,7 @@ import type StageService from 'worldcoffeetour/services/stage';
 import type SearchService from 'worldcoffeetour/services/search';
 import type TourService from 'worldcoffeetour/services/tour';
 import type { Stop } from 'worldcoffeetour/utils/tour';
-import { stampDate } from 'worldcoffeetour/utils/format';
+import { stampDate, STACKED } from 'worldcoffeetour/utils/format';
 import Crema from './crema';
 import StopComments from './stop-comments';
 
@@ -29,10 +29,16 @@ export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
     const { stage } = this;
     stage.current = stop.slug;
     stage.place = { regionId: stop.regionId, cityId: stop.cityId };
-    const mobile = matchMedia('(width <= 768px)').matches;
+    const mobile = matchMedia(STACKED).matches;
+    // The map's free space is what the sheet leaves (its layout box: the slide-in is a transform).
     const padding = mobile
-      ? { top: 40, bottom: innerHeight * 0.72, left: 0, right: 0 }
-      : { top: 0, bottom: 0, left: 0, right: Math.min(innerWidth * 0.55, 760) };
+      ? {
+          top: 40,
+          bottom: Math.max(0, innerHeight - sheet.offsetTop),
+          left: 0,
+          right: 0,
+        }
+      : { top: 0, bottom: 0, left: 0, right: sheet.offsetWidth };
     stage.go({
       center: [stop.lng, stop.lat],
       zoom: 16,

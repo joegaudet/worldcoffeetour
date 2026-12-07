@@ -2,6 +2,7 @@ import Service from '@ember/service';
 import { tracked } from '@glimmer/tracking';
 import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
 import type { Stop } from 'worldcoffeetour/utils/tour';
+import { STACKED } from 'worldcoffeetour/utils/format';
 
 export interface Camera {
   center: [number, number];
@@ -108,7 +109,8 @@ export default class StageService extends Service {
     this.place = { regionId: null, cityId: null };
     this.go({
       center: [-60, 25],
-      zoom: matchMedia('(width <= 768px)').matches ? 0.6 : 1.4,
+      // Stacked: a phone shows the whole globe small; an upright tablet has room for more.
+      zoom: matchMedia(STACKED).matches ? (innerWidth >= 600 ? 1 : 0.6) : 1.4,
       padding,
       duration: 2000,
     });

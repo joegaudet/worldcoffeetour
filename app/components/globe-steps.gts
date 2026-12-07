@@ -10,6 +10,7 @@ import type { Stop } from 'worldcoffeetour/utils/tour';
 import { nearest } from 'worldcoffeetour/utils/geo';
 import HostCard from './host-card';
 import Rolodex from './rolodex';
+import { STACKED } from 'worldcoffeetour/utils/format';
 
 export interface GlobeSet {
   title: string;
@@ -30,16 +31,25 @@ interface Signature {
 }
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mobile = () => matchMedia('(width <= 768px)').matches;
-const pad = () =>
-  mobile()
-    ? { top: 0, bottom: Math.round(innerHeight * 0.4), left: 0, right: 0 }
-    : {
-        top: 0,
-        bottom: 0,
-        left: Math.round(Math.min(innerWidth * 0.34, 480)),
-        right: 0,
-      };
+const mobile = () => matchMedia(STACKED).matches;
+/**
+ * The free space for the globe, from the page itself: below the intro and above the deck when
+ * they stack (a phone held upright), else right of the deck column.
+ */
+const pad = () => {
+  const intro = document.querySelector('.globe-intro')?.getBoundingClientRect();
+  const deck = document.querySelector('.rolodex')?.getBoundingClientRect();
+  const fit = (n: number | undefined) => Math.max(0, Math.round(n ?? 0));
+  if (matchMedia(STACKED).matches)
+    return {
+      top: fit(intro?.bottom),
+      bottom: fit(deck ? innerHeight - deck.top : innerHeight * 0.4),
+      left: 0,
+      right: 0,
+    };
+  const column = Math.max(intro?.right ?? 0, deck?.right ?? 0);
+  return { top: 0, bottom: 0, left: fit(column + 16), right: 0 };
+};
 
 /** The turning card flies to the edge of the stop sheet: the right pane, or the bottom on a phone. */
 async function turnAway(card: HTMLElement) {
