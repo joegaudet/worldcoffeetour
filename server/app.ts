@@ -18,6 +18,10 @@ import { buildTour, type TourStop } from '../app/utils/tour';
 export const THEME_SCRIPT =
   '<script>document.documentElement.dataset.theme=localStorage.getItem("wct-theme")??(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")</script>';
 
+/** The passport stamp logo as the tab and home screen icons (rendered from the stamp SVG with Playwright). */
+export const ICON_LINKS =
+  '<link rel="icon" type="image/png" href="/icon-64.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
+
 const TOUR_TTL_MS = 60_000;
 
 /** True when the tour has the page of this path. */
@@ -67,7 +71,10 @@ export function createServer({
   const veneer = createVeneer({
     render,
     lang: 'en',
-    assets: { ...assets, head: `${THEME_SCRIPT}${assets?.head ?? ''}` },
+    assets: {
+      ...assets,
+      head: `${THEME_SCRIPT}${ICON_LINKS}${assets?.head ?? ''}`,
+    },
     fallback: false,
   });
 

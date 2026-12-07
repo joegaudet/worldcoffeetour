@@ -175,4 +175,14 @@ describe('server', () => {
     const res = await setup().app.request('/');
     expect(await res.text()).toMatch(/<script>[^<]*wct-theme[^<]*<\/script>/);
   });
+
+  it('links the stamp icons for the browser tab and the home screen', async () => {
+    const html = await (await setup().app.request('/')).text();
+    expect(html).toContain(
+      '<link rel="icon" type="image/png" href="/icon-64.png">',
+    );
+    expect(html).toContain(
+      '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
+    );
+  });
 });

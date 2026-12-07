@@ -7,6 +7,7 @@ import type RouterService from '@ember/routing/router-service';
 import type StageService from 'worldcoffeetour/services/stage';
 import type { Stop } from 'worldcoffeetour/utils/tour';
 import NowCard from './now-card';
+import HostCard from './host-card';
 
 export interface GlobeSet {
   title: string;
@@ -128,6 +129,7 @@ export default class GlobeSteps extends Component<Signature> {
           <kbd>J</kbd>
           and
           <kbd>K</kbd>.</p>
+        {{#if @set.whole}}<HostCard />{{/if}}
         {{#unless @set.whole}}<LinkTo @route="index" class="btn small">← The
             whole tour</LinkTo>{{/unless}}
       </section>

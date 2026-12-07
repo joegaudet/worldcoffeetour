@@ -4,6 +4,7 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import type PaletteService from 'worldcoffeetour/services/palette';
 import type ThemeService from 'worldcoffeetour/services/theme';
+import PassportStamp from './passport-stamp';
 
 /** The header: the brand, the search (the Scribe palette), the theme switch and the pages. */
 export default class SiteHeader extends Component {
@@ -22,10 +23,9 @@ export default class SiteHeader extends Component {
   <template>
     <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
-      <LinkTo @route="index" class="brand"><i
+      <LinkTo @route="index" class="brand"><PassportStamp
           class="brand-mark"
-          aria-hidden="true"
-        ></i><span>World Coffee Tour</span></LinkTo>
+        /><span>World Coffee Tour</span></LinkTo>
       <button
         class="search-btn"
         type="button"
