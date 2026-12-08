@@ -157,7 +157,10 @@ export function createServer({
   app.use('/studio/*', auth.guard);
   app.route('/studio', passkeySignIn.manage);
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
-  app.route('/studio/api', createStudioApi({ posts }));
+  app.route(
+    '/studio/api',
+    createStudioApi({ posts, onChange: () => (cached = null) }),
+  );
   app.route('/studio', createStudio({ store }));
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
   const shell = studioShell(assets);

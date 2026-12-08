@@ -119,6 +119,7 @@
     "node": "24.23.0"
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.1.8",
     "@dovetail-ts/core": "1.1.1",
     "@dovetail-ts/crdt": "1.1.1",
     "@dovetail-ts/crdt-yjs": "1.1.1",
