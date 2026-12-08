@@ -32,10 +32,9 @@ export const STATUS_LABEL = {
 } as const;
 
 const idOf = (post: StudioPost) => post.id;
-const placeOf = (post: StudioPost) => {
-  if (post.city) return [post.city, post.country].filter(Boolean).join(', ');
-  return post.cafe ? `${post.cafe} · no pin yet` : 'No cafe yet';
-};
+// A cafe with no city is an import placeholder, not a real cafe yet.
+const placeOf = (post: StudioPost) =>
+  post.city ? [post.city, post.country].filter(Boolean).join(', ') : 'No cafe';
 const statusOf = (post: StudioPost) => STATUS_LABEL[post.status];
 const ratingOf = (post: StudioPost) => post.rating ?? '–';
 
@@ -127,8 +126,8 @@ export default class PostsPage extends Component<Signature> {
               @id="title"
               @label="Title"
               @field="title"
-              @flex={{3}}
-              @minSize={{220}}
+              @flex={{2}}
+              @minSize={{260}}
               @pinned="start"
             >
               <:cell as |c|>
@@ -143,6 +142,7 @@ export default class PostsPage extends Component<Signature> {
               @label="Place"
               @value={{placeOf}}
               @flex={{1}}
+              @minSize={{180}}
             />
             <g.Column
               @id="visited"
@@ -167,6 +167,7 @@ export default class PostsPage extends Component<Signature> {
               @id="needs"
               @label="Needs"
               @flex={{1}}
+              @minSize={{190}}
               @sortable={{false}}
             >
               <:cell as |c|>

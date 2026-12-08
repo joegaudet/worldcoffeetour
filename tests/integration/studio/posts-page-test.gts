@@ -67,9 +67,7 @@ module('Integration | Studio | posts page', function (hooks) {
     const grid = page.grid();
     await grid.rowCount.should.equal(2);
     await grid.cell(0, 'Title').text.should.contain('Valpo');
-    await grid
-      .cell(0, 'Place')
-      .text.should.equal('Cup of joe at analog · no pin yet');
+    await grid.cell(0, 'Place').text.should.equal('No cafe');
     await grid.cell(0, 'Needs').text.should.match(/^title\s+cafe\s+rating$/);
     await grid.cell(0, 'Status').text.should.equal('Draft');
     await grid.cell(1, 'Place').text.should.equal('Valparaíso, Chile');
