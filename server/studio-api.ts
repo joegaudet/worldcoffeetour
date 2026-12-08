@@ -6,6 +6,7 @@ import { Validator } from '@cfworker/json-schema';
 import postSchema from '../app/schema/post.json';
 import cafeSchema from '../app/schema/cafe.json';
 import { noFiles, type PhotoFiles } from './blob-files';
+import { NO_INSTAGRAM, type SyncResult } from './ig-sync';
 import {
   CafeTaken,
   needsOf,
@@ -92,8 +93,11 @@ const captionOf = (v: unknown): string | null | undefined =>
 export function createStudioApi({
   posts,
   files = noFiles,
+  instagram,
   onChange = () => {},
 }: {
+  /** Runs the Instagram sync. Undefined: not set up. */
+  instagram?: () => Promise<SyncResult>;
   posts: PostsStore;
   /** The Blob store of the photos. */
   files?: PhotoFiles;
@@ -237,6 +241,18 @@ export function createStudioApi({
         console.error('The Blob delete failed', removed.url, error);
       });
     return c.json(show(removed.post));
+  });
+
+  // The "Check Instagram" button of the studio: the same sync as the daily cron.
+  app.post('/instagram/sync', async (c) => {
+    if (!instagram) return c.json({ error: NO_INSTAGRAM }, 503);
+    try {
+      const result = await instagram();
+      if (result.added.length) onChange();
+      return c.json(result);
+    } catch (error) {
+      return c.json({ error: (error as Error).message }, 502);
+    }
   });
 
   app.put('/posts/:id/cafe', async (c) => {

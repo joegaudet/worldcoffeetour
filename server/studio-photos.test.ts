@@ -67,6 +67,7 @@ function setup() {
       Promise.resolve(`token-for-${pathname}`),
     ),
     remove: vi.fn<(url: string) => Promise<void>>(() => Promise.resolve()),
+    copy: vi.fn(() => Promise.resolve('')),
   };
   const app = createServer({
     render,

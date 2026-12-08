@@ -3,6 +3,8 @@ import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import { api } from 'worldcoffeetour/utils/api';
 import type { StatusFilter, StudioPostList } from '../../../studio/types';
+import type { SyncResult } from '../../../server/ig-sync';
+import type { SyncAnswer } from '../../../studio/instagram-check';
 
 type Params = { status: StatusFilter; q: string };
 
@@ -32,6 +34,22 @@ export default class StudioIndexRoute extends Route {
     }
     return {
       list: data,
+      checkInstagram: async (): Promise<SyncAnswer> => {
+        const answer = await api<SyncResult & { error?: string }>(
+          this.store,
+          '/studio/api/instagram/sync',
+          {},
+        );
+        if (answer.status !== 200 || !answer.data || answer.data.error)
+          return {
+            ok: false,
+            message:
+              answer.data?.error ?? `The server answered ${answer.status}.`,
+          };
+        // The new drafts go in the list.
+        if (answer.data.added.length) void this.refresh();
+        return { ok: true, result: answer.data };
+      },
       ui: this.modelFor('studio') as typeof import('../../../studio/index'),
     };
   }

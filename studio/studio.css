@@ -330,6 +330,15 @@
   font-weight: 600;
 }
 
+/* The Instagram sync, above the posts list. */
+.instagram-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1rem 1.5rem 0;
+}
+
 /* A phone: the navigation goes over the page, and the grid scrolls sideways. */
 @media (width < 720px) {
   [data-jn-app-shell] {

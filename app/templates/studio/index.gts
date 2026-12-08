@@ -10,6 +10,7 @@ const Posts: TOC<{
   };
 }> = <template>
   {{pageTitle "Posts · Studio"}}
+  <@model.ui.InstagramCheck @onCheck={{@model.checkInstagram}} />
   <@model.ui.PostsPage
     @list={{@model.list}}
     @status={{@controller.status}}

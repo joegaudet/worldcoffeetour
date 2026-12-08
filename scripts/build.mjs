@@ -49,6 +49,16 @@ cpSync(
 
 writeFileSync(
   join(out, 'config.json'),
-  `${JSON.stringify({ version: 3, routes: [{ handle: 'filesystem' }, { src: '^/(.*)$', dest: '/index' }] }, null, 2)}\n`,
+  `${JSON.stringify(
+    {
+      version: 3,
+      routes: [{ handle: 'filesystem' }, { src: '^/(.*)$', dest: '/index' }],
+      // The Instagram sync, each day at 15:00 UTC (server/ig-sync.ts). A prebuilt deploy reads
+      // no vercel.json, so the cron is here.
+      crons: [{ path: '/api/cron/instagram', schedule: '0 15 * * *' }],
+    },
+    null,
+    2,
+  )}\n`,
 );
 console.log(`built ${out}`);

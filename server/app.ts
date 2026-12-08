@@ -5,12 +5,13 @@ import type { Render } from '@veneer-ts/ssr';
 import type { Repo } from './data';
 import { createApi } from './api';
 import { createStudio } from './studio';
-import { createStudioAuth } from './studio-auth';
+import { createStudioAuth, same } from './studio-auth';
 import * as simpleWebAuthn from '@simplewebauthn/server';
 import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
 import { memoryPosts, type PostsStore } from './posts-store';
 import type { PhotoFiles } from './blob-files';
+import { NO_INSTAGRAM, type SyncResult } from './ig-sync';
 import { createStudioApi } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
@@ -71,6 +72,8 @@ export interface Env {
   IP_HASH_SALT?: string;
   /** Signs the studio session cookie. */
   STUDIO_SESSION_SECRET?: string;
+  /** Vercel sends it to the cron routes (Authorization: Bearer). */
+  CRON_SECRET?: string;
 }
 
 export interface ServerOptions {
@@ -86,6 +89,8 @@ export interface ServerOptions {
   posts?: PostsStore;
   /** The Blob store of the studio photos. Default: none. */
   files?: PhotoFiles;
+  /** Runs the Instagram sync (server/ig-sync.ts). Default: none, not set up. */
+  instagram?: () => Promise<SyncResult>;
   env: Env;
   /** Tags of the browser build, from the Vite manifest. */
   assets?: { styles?: string[]; scripts?: string[]; head?: string };
@@ -105,6 +110,7 @@ export function createServer({
   webauthn = simpleWebAuthn,
   posts = memoryPosts([]),
   files,
+  instagram,
   env,
   assets,
 }: ServerOptions) {
@@ -163,13 +169,29 @@ export function createServer({
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
   app.route(
     '/studio/api',
-    createStudioApi({ posts, files, onChange: () => (cached = null) }),
+    createStudioApi({
+      posts,
+      files,
+      instagram,
+      onChange: () => (cached = null),
+    }),
   );
   app.route('/studio', createStudio({ store }));
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
   const shell = studioShell(assets);
   app.get('/studio', (c) => c.html(shell));
   app.get('/studio/*', (c) => c.html(shell));
+
+  // The daily Instagram sync (the crons of scripts/build.mjs). Vercel sends the cron secret.
+  app.get('/api/cron/instagram', async (c) => {
+    const header = c.req.header('authorization') ?? '';
+    if (!env.CRON_SECRET || !same(header, `Bearer ${env.CRON_SECRET}`))
+      return c.json({ error: 'No.' }, 401);
+    if (!instagram) return c.json({ error: NO_INSTAGRAM }, 503);
+    const result = await instagram();
+    if (result.added.length) cached = null;
+    return c.json(result);
+  });
 
   // Comments and cafe suggestions of the readers (JSON).
   app.route('/api', createApi({ store, salt }));

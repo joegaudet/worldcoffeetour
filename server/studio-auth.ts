@@ -31,7 +31,7 @@ const HOME = '/studio';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Compares two strings in a time that does not depend on where they differ. */
-function same(a: string, b: string): boolean {
+export function same(a: string, b: string): boolean {
   const digest = (s: string) => createHash('sha256').update(s).digest();
   return timingSafeEqual(digest(a), digest(b));
 }
