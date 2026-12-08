@@ -67,6 +67,50 @@ export interface CafeInput {
   lng?: number;
 }
 
+/** A cafe as the studio cafe form shows it. */
+export interface CafeDetail extends CafeInput {
+  id: string;
+  /** On the globe: a pin, a city, a country and a continent. */
+  pinned: boolean;
+}
+
+/** A cafe in the cafe search of the post editor. */
+export interface CafeSummary {
+  id: string;
+  name: string;
+  city: string | null;
+  country: string | null;
+  pinned: boolean;
+}
+
+/** A cafe has a full place: the globe and its links need each of these. */
+export const placed = (c: CafeInput) =>
+  c.lat != null && c.lng != null && Boolean(c.city && c.country && c.continent);
+
+/** The same test in SQL, on the cafes table as `c`. */
+const PLACED = `(c.lat is not null and c.lng is not null and c.city is not null
+  and c.country is not null and c.continent is not null)`;
+
+const CAFE_FIELDS = [
+  'name',
+  'instagram',
+  'website',
+  'address',
+  'neighbourhood',
+  'city',
+  'country',
+  'continent',
+  'lat',
+  'lng',
+] as const;
+
+/** A write gave the name and city of another cafe. */
+export class CafeTaken extends Error {
+  constructor(c: CafeInput) {
+    super(`Another cafe is called "${c.name}" in ${c.city ?? 'no city'}.`);
+  }
+}
+
 /** One post, as the studio editor shows it. */
 export interface PostDetail {
   id: string;
@@ -80,12 +124,7 @@ export interface PostDetail {
   tasting: Record<string, string> | null;
   /** The date of the first publish (ISO 8601), or null. */
   published_at: string | null;
-  cafe: {
-    name: string;
-    city: string | null;
-    country: string | null;
-    pinned: boolean;
-  } | null;
+  cafe: CafeSummary | null;
   photos: { url: string; caption: string | null }[];
 }
 
@@ -106,6 +145,16 @@ export interface PostsStore {
   update(id: string, fields: Partial<PostFields>): Promise<PostDetail | null>;
   /** Sets the status. The first publish records `published_at`. */
   setStatus(id: string, status: PostStatus): Promise<PostDetail | null>;
+  /** The cafes whose name or city has the text, by name (at most 25). */
+  cafes(q?: string): Promise<CafeSummary[]>;
+  cafe(id: string): Promise<CafeDetail | null>;
+  /**
+   * Makes a cafe (id null) or replaces all the fields of one: a field that is not given is
+   * cleared. Null when no cafe has the id. Throws `CafeTaken`.
+   */
+  saveCafe(id: string | null, input: CafeInput): Promise<CafeDetail | null>;
+  /** Gives the post a cafe, or none. Null when no post has the id. */
+  setCafe(id: string, cafeId: string | null): Promise<PostDetail | null>;
 }
 
 const plain = (s: string) =>
@@ -161,9 +210,7 @@ const fromRow = (r: PostRow): PostDetail => ({
   visited_on: r.visited ?? '',
   tasting: null,
   published_at: r.status === 'draft' ? null : '2025-01-01T00:00:00.000Z',
-  cafe: r.cafe
-    ? { name: r.cafe, city: r.city, country: r.country, pinned: r.pinned }
-    : null,
+  cafe: null,
   photos: Array.from({ length: r.photos }, (_, i) => ({
     url:
       i === 0 && r.cover
@@ -206,20 +253,77 @@ const applyFields = (
 });
 
 export function memoryPosts(rows: PostRow[]): PostsStore {
-  const posts = rows.map(fromRow);
+  const cafes: CafeDetail[] = [];
+  const cafeOf = new Map<string, string | null>();
   let next = 0;
+  const summary = (c: CafeDetail | undefined): CafeSummary | null =>
+    c
+      ? {
+          id: c.id,
+          name: c.name,
+          city: c.city ?? null,
+          country: c.country ?? null,
+          pinned: c.pinned,
+        }
+      : null;
+  const toCafe = (id: string, input: CafeInput): CafeDetail => {
+    const c: CafeDetail = { id, name: input.name, pinned: false };
+    for (const k of CAFE_FIELDS)
+      if (input[k] != null && input[k] !== '')
+        Object.assign(c, { [k]: input[k] });
+    c.pinned = placed(c);
+    return c;
+  };
+  const sameCafe = (input: CafeInput, id = '') =>
+    cafes.find(
+      (c) =>
+        c.id !== id &&
+        c.name === input.name &&
+        (c.city ?? null) === (input.city ?? null),
+    );
+  /** The review skill: a cafe of the same name and city takes the new values. */
+  const upsert = (input: CafeInput): CafeDetail => {
+    const old = sameCafe(input);
+    if (!old) {
+      const c = toCafe(`cafe-${++next}`, input);
+      cafes.push(c);
+      return c;
+    }
+    const merged = toCafe(old.id, { ...old, ...input });
+    cafes.splice(cafes.indexOf(old), 1, merged);
+    return merged;
+  };
+  const posts = rows.map((r) => {
+    const post = fromRow(r);
+    cafeOf.set(
+      r.id,
+      r.cafe
+        ? upsert({
+            name: r.cafe,
+            ...(r.city ? { city: r.city } : {}),
+            ...(r.country ? { country: r.country } : {}),
+            ...(r.pinned ? { continent: 'Somewhere', lat: 0, lng: 0 } : {}),
+          }).id
+        : null,
+    );
+    return post;
+  });
+  const withCafe = (p: PostDetail): PostDetail => ({
+    ...p,
+    cafe: summary(cafes.find((c) => c.id === cafeOf.get(p.id))),
+  });
   const find = (id: string) => posts.find((p) => p.id === id);
   const checkSlug = (slug: string | undefined, id: string) => {
     if (slug && posts.some((p) => p.slug === slug && p.id !== id))
       throw new SlugTaken(slug);
   };
   const copy = (p: PostDetail | undefined) =>
-    Promise.resolve(p ? structuredClone(p) : null);
+    Promise.resolve(p ? structuredClone(withCafe(p)) : null);
   return {
     list({ status, q }) {
       const words = q?.trim().toLowerCase();
       const list = posts
-        .map(toRow)
+        .map((p) => toRow(withCafe(p)))
         .filter((p) => !status || p.status === status)
         .filter(
           (p) =>
@@ -247,21 +351,12 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
           tasting: null,
           published_at: null,
           photos: [],
-          cafe: cafe
-            ? {
-                name: cafe.name,
-                city: cafe.city ?? null,
-                country: cafe.country ?? null,
-                pinned:
-                  cafe.lat !== undefined &&
-                  cafe.lng !== undefined &&
-                  Boolean(cafe.city && cafe.country && cafe.continent),
-              }
-            : null,
+          cafe: null,
         },
         fields,
       );
       posts.push(post);
+      cafeOf.set(post.id, cafe ? upsert(cafe).id : null);
       return copy(post) as Promise<PostDetail>;
     },
     update(id, fields) {
@@ -276,6 +371,33 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       if (!post) return copy(undefined);
       post.status = status;
       if (status === 'published') post.published_at ??= NOW();
+      return copy(post);
+    },
+    cafes(q) {
+      const words = q?.trim().toLowerCase() ?? '';
+      return Promise.resolve(
+        cafes
+          .filter((c) =>
+            [c.name, c.city ?? ''].some((t) => t.toLowerCase().includes(words)),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .slice(0, 25)
+          .map((c) => summary(c)!),
+      );
+    },
+    cafe: (id) =>
+      Promise.resolve(structuredClone(cafes.find((c) => c.id === id) ?? null)),
+    saveCafe(id, input) {
+      const i = id ? cafes.findIndex((c) => c.id === id) : cafes.length;
+      if (i < 0) return Promise.resolve(null);
+      if (sameCafe(input, id ?? '')) throw new CafeTaken(input);
+      const c = toCafe(id ?? `cafe-${++next}`, input);
+      cafes.splice(i, id ? 1 : 0, c);
+      return Promise.resolve(structuredClone(c));
+    },
+    setCafe(id, cafeId) {
+      const post = find(id);
+      if (post) cafeOf.set(id, cafeId);
       return copy(post);
     },
   };
@@ -295,8 +417,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
       const rows = await sql`
         select p.id, p.slug, p.title, p.caption, p.status, p.rating,
           to_char(p.visited_on, 'YYYY-MM-DD') as visited, p.story is not null as has_story,
-          (c.lat is not null and c.lng is not null and c.city is not null and c.country is not null
-            and c.continent is not null) as pinned,
+          (c.lat is not null and c.lng is not null and c.city is not null
+            and c.country is not null and c.continent is not null) as pinned,
           c.name as cafe, c.city, c.country,
           (select count(*) from photos ph where ph.post_id = p.id)::int as photos,
           (select coalesce(ph.blob_url, ph.source_url) from photos ph
@@ -414,6 +536,57 @@ export function neonPosts(databaseUrl: string): PostsStore {
       );
       return rows.length ? get(id) : null;
     },
+    async cafes(q) {
+      const rows = await sql.query(
+        `select c.id, c.name, c.city, c.country, ${PLACED} as pinned from cafes c
+        where $1 = '' or c.name ilike $2 or c.city ilike $2
+        order by c.name limit 25`,
+        [q?.trim() ?? '', `%${(q ?? '').trim().replace(/[%_\\]/g, '\\$&')}%`],
+      );
+      return rows.map((r) => ({
+        id: String(r['id']),
+        name: String(r['name']),
+        city: text(r['city']),
+        country: text(r['country']),
+        pinned: r['pinned'] === true,
+      }));
+    },
+    async cafe(id) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(`select * from cafes where id = $1`, [id]);
+      return rows[0] ? toCafe(rows[0]) : null;
+    },
+    async saveCafe(id, input) {
+      if (id !== null && !UUID.test(id)) return null;
+      const values = CAFE_FIELDS.map((k) =>
+        input[k] === '' || input[k] === undefined ? null : input[k],
+      );
+      // An update has the id as $1, so its values start at $2.
+      const marks = CAFE_FIELDS.map((_, i) => `$${i + (id === null ? 1 : 2)}`);
+      try {
+        const rows = await sql.query(
+          id === null
+            ? `insert into cafes (${CAFE_FIELDS.join(', ')}) values (${marks.join(', ')})
+              returning *`
+            : `update cafes set ${CAFE_FIELDS.map((k, i) => `${k} = ${marks[i]}`).join(', ')}
+              where id = $1 returning *`,
+          id === null ? values : [id, ...values],
+        );
+        return rows[0] ? toCafe(rows[0]) : null;
+      } catch (error) {
+        if ((error as { code?: string }).code === '23505')
+          throw new CafeTaken(input);
+        throw error;
+      }
+    },
+    async setCafe(id, cafeId) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(
+        `update posts set cafe_id = $2, updated_at = now() where id = $1 returning id`,
+        [id, cafeId],
+      );
+      return rows.length ? get(id) : null;
+    },
     async setStatus(id, status) {
       if (!UUID.test(id)) return null;
       const rows = await sql.query(
@@ -433,8 +606,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
       `select p.id, p.slug, p.status, p.title, p.caption, p.story #>> '{}' as story, p.rating,
         to_char(p.visited_on, 'YYYY-MM-DD') as visited_on, p.tasting,
         to_char(p.published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as published_at,
-        c.name as cafe_name, c.city, c.country, (c.lat is not null and c.lng is not null and c.city is not null and c.country is not null
-            and c.continent is not null) as pinned,
+        c.id as cafe_id, c.name as cafe_name, c.city, c.country, ${PLACED} as pinned,
         coalesce((select json_agg(json_build_object(
             'url', coalesce(ph.blob_url, ph.source_url), 'caption', ph.caption) order by ph.position)
           from photos ph where ph.post_id = p.id), '[]') as photos
@@ -457,6 +629,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
       published_at: text(r['published_at']),
       cafe: r['cafe_name']
         ? {
+            id: String(r['cafe_id']),
             name: String(r['cafe_name']),
             city: text(r['city']),
             country: text(r['country']),
@@ -466,6 +639,15 @@ export function neonPosts(databaseUrl: string): PostsStore {
       photos: r['photos'] as PostDetail['photos'],
     };
   }
+}
+
+/** A cafes row as a cafe detail, with no null field. */
+function toCafe(r: Row): CafeDetail {
+  const c = { id: String(r['id']), name: String(r['name']) } as CafeDetail;
+  for (const k of CAFE_FIELDS.slice(1))
+    if (r[k] != null) Object.assign(c, { [k]: r[k] });
+  c.pinned = placed(c);
+  return c;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

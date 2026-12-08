@@ -44,9 +44,15 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@meridian-ts/core':
+        specifier: 1.2.0
+        version: 1.2.0
       '@meridian-ts/ember':
         specifier: 1.2.0
         version: 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))(maplibre-gl@6.21.0)
+      '@meridian-ts/photon':
+        specifier: 1.2.0
+        version: 1.2.0
       '@neondatabase/serverless':
         specifier: ^1.2.2
         version: 1.2.2
@@ -1737,6 +1743,10 @@ packages:
       '@glimmer/component': '>= 2.0.0'
       ember-source: '>= 5.12.0'
       maplibre-gl: '>= 5.0.0'
+
+  '@meridian-ts/photon@1.2.0':
+    resolution: {integrity: sha512-mq9aZeLk/7hH9zsMK/RVkrelQ8KrFF456ZmnqcVS882NR0olLt2MZAwC9HKq3Rlehg96Ux4XdWzIYdwYuTiEbA==}
+    engines: {node: '>=22.12.0'}
 
   '@millwork-ts/core@1.1.1':
     resolution: {integrity: sha512-R8XQdYx0n7fSHGzZhJjNMCtg7Yk4eiysvKjWyNqFApKwgQLoEExd7NSWFxT4FhOve5ORuBVKd0mW6B28tVpRug==}
@@ -8647,6 +8657,10 @@ snapshots:
       maplibre-gl: 6.21.0
     transitivePeerDependencies:
       - '@babel/core'
+
+  '@meridian-ts/photon@1.2.0':
+    dependencies:
+      '@meridian-ts/core': 1.2.0
 
   '@millwork-ts/core@1.1.1':
     dependencies:

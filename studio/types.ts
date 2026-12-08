@@ -14,3 +14,8 @@ export type StudioPostDetail = import('../server/posts-store').PostDetail & {
 /** The answer of a save or a status change, for the post page. */
 export type PostResult =
   { ok: true; post: StudioPostDetail } | { ok: false; message: string };
+
+/** The answer of a cafe save, for the cafe page. */
+export type CafeResult =
+  | { ok: true; cafe: import('../server/posts-store').CafeDetail }
+  | { ok: false; message: string };

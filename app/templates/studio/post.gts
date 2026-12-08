@@ -13,6 +13,9 @@ const Post: TOC<{
       @post={{m.post}}
       @onSave={{m.save}}
       @onStatus={{m.setStatus}}
+      @onSearchCafes={{m.searchCafes}}
+      @onCafe={{m.setCafe}}
+      @onNewCafe={{m.newCafe}}
     />
   {{/each}}
 </template>;

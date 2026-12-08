@@ -1,4 +1,5 @@
 import { module, test } from 'qunit';
+import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
@@ -19,6 +20,7 @@ const draft = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   tasting: null,
   published_at: null,
   cafe: {
+    id: 'c-ig',
     name: 'Fitting that the first stop',
     city: null,
     country: null,
@@ -33,6 +35,7 @@ const complete = draft({
   title: 'Cafe del Callejón',
   rating: '5',
   cafe: {
+    id: 'c-callejon',
     name: 'Cafe del Callejón',
     city: 'Valparaíso',
     country: 'Chile',
@@ -41,15 +44,30 @@ const complete = draft({
   needs: ['story'],
 });
 
+const noCafes = () => Promise.resolve([]);
+const noCafe = () =>
+  Promise.resolve<PostResult>({ ok: false, message: 'No cafe change here.' });
+
 module('Integration | Studio | post page', function (hooks) {
   setupRenderingTest(hooks);
+  hooks.beforeEach(function () {
+    // The cafe panel links to the cafe page.
+    (this.owner as ApplicationInstance).setupRouter();
+  });
 
   test('it shows the post, its status and what it still needs', async function (assert) {
     const post = draft();
     const noSave = () => Promise.resolve<PostResult>({ ok: true, post });
     await render(
       <template>
-        <PostPage @post={{post}} @onSave={{noSave}} @onStatus={{noSave}} />
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @post={{post}}
+          @onSave={{noSave}}
+          @onStatus={{noSave}}
+        />
       </template>,
     );
     const page = new StudioPostHarness(ember());
@@ -76,7 +94,14 @@ module('Integration | Studio | post page', function (hooks) {
     const noStatus = () => Promise.resolve<PostResult>({ ok: true, post });
     await render(
       <template>
-        <PostPage @post={{post}} @onSave={{save}} @onStatus={{noStatus}} />
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @post={{post}}
+          @onSave={{save}}
+          @onStatus={{noStatus}}
+        />
       </template>,
     );
     const page = new StudioPostHarness(ember());
@@ -105,7 +130,14 @@ module('Integration | Studio | post page', function (hooks) {
       });
     await render(
       <template>
-        <PostPage @post={{post}} @onSave={{refuse}} @onStatus={{refuse}} />
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @post={{post}}
+          @onSave={{refuse}}
+          @onStatus={{refuse}}
+        />
       </template>,
     );
     const page = new StudioPostHarness(ember());
@@ -118,7 +150,14 @@ module('Integration | Studio | post page', function (hooks) {
     const ok = () => Promise.resolve<PostResult>({ ok: true, post });
     await render(
       <template>
-        <PostPage @post={{post}} @onSave={{ok}} @onStatus={{ok}} />
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @post={{post}}
+          @onSave={{ok}}
+          @onStatus={{ok}}
+        />
       </template>,
     );
     const page = new StudioPostHarness(ember());
@@ -142,7 +181,14 @@ module('Integration | Studio | post page', function (hooks) {
     const ok = () => Promise.resolve<PostResult>({ ok: true, post: complete });
     await render(
       <template>
-        <PostPage @post={{complete}} @onSave={{ok}} @onStatus={{setStatus}} />
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @post={{complete}}
+          @onSave={{ok}}
+          @onStatus={{setStatus}}
+        />
       </template>,
     );
     const page = new StudioPostHarness(ember());
@@ -161,7 +207,14 @@ module('Integration | Studio | post page', function (hooks) {
     const save = () => Promise.resolve<PostResult>({ ok: true, post });
     await render(
       <template>
-        <PostPage @post={{post}} @onSave={{save}} @onStatus={{save}} />
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @post={{post}}
+          @onSave={{save}}
+          @onStatus={{save}}
+        />
       </template>,
     );
     const leave = () => {

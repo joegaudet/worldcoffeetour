@@ -3,8 +3,10 @@
 import '@ember-joinery/ember/joinery.css';
 import '@ember-lattice/theme/lattice.css';
 import '@ember-formwright/ember/theme.css';
+import '@meridian-ts/ember/theme.css';
 import './studio.css';
 
+export { default as CafePage } from './cafe-page';
 export { default as PostPage } from './post-page';
 export { default as PostsPage } from './posts-page';
 export { default as StoryEditor } from './story-editor';

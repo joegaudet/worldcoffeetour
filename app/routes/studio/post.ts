@@ -2,7 +2,12 @@ import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import { api } from 'worldcoffeetour/utils/api';
-import type { PostFields, PostStatus } from '../../../server/posts-store';
+import type {
+  CafeDetail,
+  CafeSummary,
+  PostFields,
+  PostStatus,
+} from '../../../server/posts-store';
 import type { PostResult, StudioPostDetail } from '../../../studio/types';
 
 type Answer = {
@@ -49,8 +54,34 @@ export default class StudioPostRoute extends Route {
       );
       return new Promise<never>(() => {});
     }
+    const setCafe = async (cafe_id: string | null) =>
+      resultOf(
+        await api<Answer>(this.store, `${url}/cafe`, { cafe_id }, 'PUT'),
+      );
     return {
       post: first.post,
+      searchCafes: async (q: string) =>
+        (
+          await api<{ cafes: CafeSummary[] }>(
+            this.store,
+            `/studio/api/cafes?q=${encodeURIComponent(q)}`,
+          )
+        ).data?.cafes ?? [],
+      setCafe,
+      newCafe: async (name: string): Promise<PostResult> => {
+        const made = await api<{ cafe?: CafeDetail; error?: string }>(
+          this.store,
+          '/studio/api/cafes',
+          { name },
+        );
+        return made.data?.cafe
+          ? setCafe(made.data.cafe.id)
+          : {
+              ok: false,
+              message:
+                made.data?.error ?? `The server answered ${made.status}.`,
+            };
+      },
       ui: this.modelFor('studio') as typeof import('../../../studio/index'),
       save: async (fields: PostFields) =>
         resultOf(await api<Answer>(this.store, url, fields, 'PATCH')),

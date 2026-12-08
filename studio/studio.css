@@ -100,6 +100,17 @@
   --fw-accent: var(--primary);
   --fw-accent-fg: var(--primary-foreground);
   --fw-error: var(--destructive);
+
+  /* Meridian's theme (the map search). */
+  --meridian-font: var(--font-sans);
+  --meridian-surface: var(--background);
+  --meridian-text: var(--foreground);
+  --meridian-muted: var(--muted-foreground);
+  --meridian-border: var(--border);
+  --meridian-accent: var(--primary);
+  --meridian-accent-surface: var(--accent);
+  --meridian-danger: var(--destructive);
+  --meridian-radius: var(--radius);
 }
 
 .studio-post {
@@ -196,6 +207,78 @@
   line-height: 1.6;
 }
 
+/* The cafe of a post, in the side panel. */
+.cafe-picker {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.cafe-picker-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.cafe-picker-search,
+.cafe-coords input {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+
+.cafe-picker-results {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cafe-picker-results button {
+  inline-size: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cafe-picker-results button:hover,
+.cafe-picker-results button:focus-visible {
+  background: var(--accent);
+}
+
+/* The cafe page: the map is wider than the side panel of a post. */
+.studio-post-body:has(.cafe-pin) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+
+.cafe-map {
+  block-size: 26rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.cafe-pin-remove {
+  justify-self: start;
+}
+
+.cafe-coords {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
 /* A phone: the navigation goes over the page, and the grid scrolls sideways. */
 @media (width < 720px) {
   [data-jn-app-shell] {
@@ -242,5 +325,13 @@
 
   .studio-post-side {
     position: static;
+  }
+
+  .studio-post-body:has(.cafe-pin) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cafe-map {
+    block-size: 20rem;
   }
 }

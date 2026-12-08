@@ -12,7 +12,12 @@ import type Owner from '@ember/owner';
 import { Badge, Button } from '@ember-joinery/ember';
 import { SchemaForm } from '@ember-formwright/json-schema';
 import postSchema from '../app/schema/post.json';
-import type { PostFields, PostStatus } from '../server/posts-store';
+import type {
+  CafeSummary,
+  PostFields,
+  PostStatus,
+} from '../server/posts-store';
+import CafePicker from './cafe-picker';
 import StoryEditor from './story-editor';
 import { STATUS_LABEL } from './posts-page';
 import type { PostResult, StudioPostDetail } from './types';
@@ -22,6 +27,11 @@ interface Signature {
     post: StudioPostDetail;
     onSave: (fields: PostFields) => Promise<PostResult>;
     onStatus: (to: PostStatus) => Promise<PostResult>;
+    onSearchCafes: (q: string) => Promise<CafeSummary[]>;
+    /** Gives the post this cafe, or none. */
+    onCafe: (cafeId: string | null) => Promise<PostResult>;
+    /** Makes a cafe with this name and gives it to the post. */
+    onNewCafe: (name: string) => Promise<PostResult>;
   };
 }
 
@@ -163,6 +173,25 @@ export default class PostPage extends Component<Signature> {
     }
   };
 
+  /** A cafe change saves at once. It keeps the form as it is: its changes are not saved yet. */
+  #cafe = async (result: Promise<PostResult>, done: string) => {
+    const answer = await result;
+    if (answer.ok) this.post = answer.post;
+    this.message = answer.ok ? done : answer.message;
+  };
+
+  pickCafe = (id: string | null) =>
+    this.#cafe(
+      this.args.onCafe(id),
+      id ? 'The post has a new cafe.' : 'The post has no cafe now.',
+    );
+
+  newCafe = (name: string) =>
+    this.#cafe(
+      this.args.onNewCafe(name),
+      'Cafe added. Edit the cafe to put it on the map.',
+    );
+
   change = async (to: PostStatus) => {
     this.busy = true;
     try {
@@ -226,20 +255,12 @@ export default class PostPage extends Component<Signature> {
         </SchemaForm>
 
         <aside class="studio-post-side">
-          <section>
-            <h2>Cafe</h2>
-            {{#if this.post.cafe}}
-              <p><strong>{{this.post.cafe.name}}</strong></p>
-              <p class="muted">
-                {{#if this.post.cafe.city}}{{this.post.cafe.city}},
-                  {{this.post.cafe.country}}{{/if}}
-                {{#unless this.post.cafe.pinned}}The cafe needs a pin, a city, a
-                  country and a continent.{{/unless}}
-              </p>
-            {{else}}
-              <p class="muted">No cafe yet.</p>
-            {{/if}}
-          </section>
+          <CafePicker
+            @cafe={{this.post.cafe}}
+            @onSearch={{@onSearchCafes}}
+            @onPick={{this.pickCafe}}
+            @onNew={{this.newCafe}}
+          />
           <section>
             <h2>Photos</h2>
             <div class="studio-photos">

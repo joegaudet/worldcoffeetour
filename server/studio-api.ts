@@ -6,6 +6,7 @@ import { Validator } from '@cfworker/json-schema';
 import postSchema from '../app/schema/post.json';
 import cafeSchema from '../app/schema/cafe.json';
 import {
+  CafeTaken,
   needsOf,
   needsOfDetail,
   POST_STATUSES,
@@ -90,6 +91,50 @@ export function createStudioApi({
   const notFound = (c: Context) => c.json({ error: 'No such post.' }, 404);
   const slugTaken = (c: Context, error: SlugTaken) =>
     c.json({ error: error.message }, 409);
+  const badCafe = (c: Context, errors: FieldError[]) =>
+    c.json({ error: 'The cafe does not match the schema.', errors }, 400);
+
+  /** Checks a cafe body and saves it (id null: a new cafe). */
+  async function saveCafe(c: Context, id: string | null) {
+    const input = await body(c);
+    const errors = input
+      ? checkCafe(input)
+      : [{ path: '/', message: 'The body must be a JSON object.' }];
+    if (errors) return badCafe(c, errors);
+    try {
+      const cafe = await posts.saveCafe(id, input as unknown as CafeInput);
+      if (!cafe) return c.json({ error: 'No such cafe.' }, 404);
+      onChange();
+      return c.json({ cafe }, id === null ? 201 : 200);
+    } catch (error) {
+      if (error instanceof CafeTaken)
+        return c.json({ error: error.message }, 409);
+      throw error;
+    }
+  }
+
+  app.get('/cafes', async (c) =>
+    c.json({ cafes: await posts.cafes(c.req.query('q')) }),
+  );
+  app.get('/cafes/:id', async (c) => {
+    const cafe = await posts.cafe(c.req.param('id'));
+    return cafe ? c.json({ cafe }) : c.json({ error: 'No such cafe.' }, 404);
+  });
+  app.post('/cafes', (c) => saveCafe(c, null));
+  // The form sends all the fields: a field that it leaves out is cleared.
+  app.put('/cafes/:id', (c) => saveCafe(c, c.req.param('id')));
+
+  app.put('/posts/:id/cafe', async (c) => {
+    const cafeId = (await body(c))?.['cafe_id'];
+    if (cafeId !== null && typeof cafeId !== 'string')
+      return c.json({ error: 'Give cafe_id: a cafe id, or null.' }, 400);
+    if (cafeId !== null && !(await posts.cafe(cafeId)))
+      return c.json({ error: 'No such cafe.' }, 400);
+    const post = await posts.setCafe(c.req.param('id'), cafeId);
+    if (!post) return notFound(c);
+    onChange();
+    return c.json(show(post));
+  });
 
   app.get('/posts', async (c) => {
     const status = c.req.query('status');
