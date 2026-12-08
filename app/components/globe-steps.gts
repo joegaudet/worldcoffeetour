@@ -159,7 +159,8 @@ export default class GlobeSteps extends Component<Signature> {
   fly(previous: Stop | null) {
     const stop = this.stop;
     if (stop) this.stage.showStop(stop, previous, pad());
-    else this.stage.showWorld(pad());
+    else if (this.args.set.whole) this.stage.showWorld(pad());
+    else this.stage.showSet(this.args.set.stops, pad());
     this.args.onAt(stop?.slug ?? null);
   }
 

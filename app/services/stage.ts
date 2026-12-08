@@ -13,6 +13,9 @@ export interface Camera {
   duration?: number;
 }
 
+const reducedMotion = () =>
+  matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const NO_PADDING: PaddingOptions = { top: 0, bottom: 0, left: 0, right: 0 };
 
 /**
@@ -46,7 +49,8 @@ export default class StageService extends Service {
   pick(stop: Stop) {
     (this.onPick ?? this.openStop)?.(stop);
   }
-  private pending: Camera | null = null;
+  /** A move that waits for the map. */
+  private pending: ((map: MapLibreMap) => void) | null = null;
 
   attach(map: MapLibreMap) {
     this.map = map;
@@ -60,14 +64,14 @@ export default class StageService extends Service {
       // After this event: a new flight inside the map's own frame fails ("already running").
       setTimeout(() => this.onSettle?.(map));
     });
-    if (this.pending) this.go(this.pending);
+    this.pending?.(map);
     this.pending = null;
   }
 
   /** Flies the camera; with reduced motion it jumps. */
   go(camera: Camera) {
     if (!this.map) {
-      this.pending = camera;
+      this.pending = () => this.go(camera);
       return;
     }
     const to = {
@@ -77,8 +81,7 @@ export default class StageService extends Service {
       bearing: camera.bearing ?? 0,
       padding: camera.padding ?? NO_PADDING,
     };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches)
-      this.map.jumpTo(to);
+    if (reducedMotion()) this.map.jumpTo(to);
     else
       this.map.flyTo({
         ...to,
@@ -101,6 +104,44 @@ export default class StageService extends Service {
       padding,
       duration: far ? 2600 : 1400,
     });
+  }
+
+  /**
+   * A set (a region, a city, a trip) before its first stop: the camera fits all its stops, and
+   * the strip keeps the region (and the city) that they share.
+   */
+  showSet(stops: Stop[], padding?: PaddingOptions) {
+    const shared = (key: 'regionId' | 'cityId') =>
+      stops.every((s) => s[key] === stops[0]?.[key])
+        ? (stops[0]?.[key] ?? null)
+        : null;
+    this.current = null;
+    this.place = { regionId: shared('regionId'), cityId: shared('cityId') };
+    if (!stops.length) return;
+    const lngs = stops.map((s) => s.lng);
+    const lats = stops.map((s) => s.lat);
+    const bounds: [[number, number], [number, number]] = [
+      [Math.min(...lngs), Math.min(...lats)],
+      [Math.max(...lngs), Math.max(...lats)],
+    ];
+    // Room around the outer pins, and for the header and the dock on a wide screen.
+    const edge = matchMedia(STACKED).matches ? 24 : 64;
+    const base = padding ?? NO_PADDING;
+    const room = {
+      top: base.top + edge + (edge > 24 ? 40 : 0),
+      bottom: base.bottom + edge + (edge > 24 ? 80 : 0),
+      left: base.left + edge,
+      right: base.right + edge,
+    };
+    const fit = (map: MapLibreMap) =>
+      map.fitBounds(bounds, {
+        padding: room,
+        maxZoom: 11,
+        duration: reducedMotion() ? 0 : 2000,
+        essential: false,
+      });
+    if (this.map) fit(this.map);
+    else this.pending = fit;
   }
 
   /** The whole globe, turned to the Americas and Europe. */
