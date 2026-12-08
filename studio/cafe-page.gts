@@ -4,7 +4,7 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { service } from '@ember/service';
 import type Owner from '@ember/owner';
-import { Button } from '@ember-joinery/ember';
+import { Breadcrumb, Button } from '@ember-joinery/ember';
 import { SchemaForm } from '@ember-formwright/json-schema';
 import { MeridianMap } from '@meridian-ts/ember';
 import { defineMeridian } from '@meridian-ts/core';
@@ -167,7 +167,17 @@ export default class CafePage extends Component<Signature> {
   <template>
     <article class="studio-post" data-testid="studio-cafe">
       <header class="studio-post-head">
-        <LinkTo @route="studio.index" class="studio-back">← Posts</LinkTo>
+        <Breadcrumb data-testid="studio-crumbs" as |crumbs|>
+          <crumbs.List>
+            <crumbs.Item>
+              <LinkTo @route="studio.cafes" {{crumbs.link}}>Cafes</LinkTo>
+            </crumbs.Item>
+            <crumbs.Separator />
+            <crumbs.Item>
+              <crumbs.Page>{{this.cafe.name}}</crumbs.Page>
+            </crumbs.Item>
+          </crumbs.List>
+        </Breadcrumb>
         <h1 class="display">{{this.cafe.name}}</h1>
         <p class="muted studio-hint">
           {{#if this.cafe.pinned}}On the globe.{{else}}To be on the globe, the

@@ -168,10 +168,14 @@ describe('the studio page', () => {
     expect(await res.text()).toContain('/islands/client.js');
   });
 
-  it('keeps the server pages of the studio (comments, passkeys)', async () => {
-    const res = await setup().app.request('/studio/comments', {
+  it('serves the comments page as the studio app, and keeps the passkeys server page', async () => {
+    const comments = await setup().app.request('/studio/comments', {
       headers: bearer,
     });
-    expect(await res.text()).toContain('Comments');
+    expect(await comments.text()).toContain('/islands/client.js');
+    const passkeys = await setup().app.request('/studio/passkeys', {
+      headers: bearer,
+    });
+    expect(await passkeys.text()).toContain('Passkeys');
   });
 });

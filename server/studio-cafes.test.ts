@@ -111,6 +111,22 @@ describe('the cafes of the studio', () => {
     ]);
   });
 
+  it('gives 25 cafes for the picker, and more for the list with a limit', async () => {
+    const { call } = setup();
+    for (let i = 0; i < 30; i++)
+      await call('POST', '/cafes', { ...toronto, name: `Cafe ${i}` });
+    const picker = await json<{ cafes: Cafe[] }>(await call('GET', '/cafes'));
+    expect(picker.cafes).toHaveLength(25);
+    const list = await json<{ cafes: Cafe[] }>(
+      await call('GET', '/cafes?limit=1000'),
+    );
+    expect(list.cafes).toHaveLength(32);
+    const capped = await json<{ cafes: Cafe[] }>(
+      await call('GET', '/cafes?limit=5000'),
+    );
+    expect(capped.cafes).toHaveLength(32);
+  });
+
   it('makes a cafe, and refuses a bad continent or a second cafe of the same name and city', async () => {
     const { call } = setup();
     const res = await call('POST', '/cafes', toronto);

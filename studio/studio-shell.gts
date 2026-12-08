@@ -1,27 +1,193 @@
+import Component from '@glimmer/component';
+import { fn } from '@ember/helper';
 import { LinkTo } from '@ember/routing';
-import { AppShell } from '@ember-joinery/ember';
-import type { TOC } from '@ember/component/template-only';
+import { service } from '@ember/service';
+import type RouterService from '@ember/routing/router-service';
+import {
+  AppShell,
+  Avatar,
+  DropdownMenu,
+  Icon,
+  SidebarProvider,
+} from '@ember-joinery/ember';
+import {
+  ChevronsUpDown,
+  FileText,
+  Globe,
+  KeyRound,
+  LogOut,
+  MessageSquare,
+  Store,
+} from './icons';
 
-/** The frame of each studio page: the navigation beside the page (Joinery AppShell). */
-const StudioShell: TOC<{ Blocks: { default: [] } }> = <template>
-  <AppShell @name="Studio" class="studio" as |shell|>
-    <shell.Sidebar @label="Studio">
-      <p class="studio-brand"><strong>World Coffee Tour</strong>
-        <span class="muted">Studio</span></p>
-      <ul class="studio-nav">
-        <li><LinkTo @route="studio.index">Posts</LinkTo></li>
-        <li><a href="/studio/comments">Comments</a></li>
-        <li><a href="/studio/passkeys">Passkeys</a></li>
-        <li><a href="/">The tour ↗</a></li>
-      </ul>
-      <form method="post" action="/studio/logout" class="studio-signout">
-        <button type="submit" class="btn small">Sign out</button>
-      </form>
-    </shell.Sidebar>
-    <shell.Main>
-      {{yield}}
-    </shell.Main>
-  </AppShell>
-</template>;
+const NAV = [
+  { route: 'studio.index', label: 'Posts', icon: FileText },
+  { route: 'studio.cafes', label: 'Cafes', icon: Store },
+  { route: 'studio.comments', label: 'Comments', icon: MessageSquare },
+] as const;
 
-export default StudioShell;
+/**
+ * The frame of each studio page: a Joinery sidebar (the navigation, and the user menu with
+ * sign out in its footer) beside the page. The sidebar collapses to its icons (⌘B), and on a
+ * phone it opens as a sheet.
+ */
+export default class StudioShell extends Component<{
+  Args: {
+    /** The comments that wait for review: the badge of Comments. */
+    pending: number;
+  };
+  Blocks: { default: [] };
+}> {
+  @service declare router: RouterService;
+
+  isActive = (route: string) =>
+    route === 'studio.index'
+      ? this.router.isActive('studio.index') ||
+        this.router.isActive('studio.post')
+      : route === 'studio.cafes'
+        ? this.router.isActive('studio.cafes') ||
+          this.router.isActive('studio.cafe')
+        : this.router.isActive(route);
+
+  current = (route: string) => (this.isActive(route) ? 'page' : undefined);
+
+  badge = (route: string) =>
+    route === 'studio.comments' && this.args.pending > 0
+      ? this.args.pending
+      : null;
+
+  signOut = () =>
+    document
+      .querySelector<HTMLFormElement>('[data-studio-signout]')
+      ?.requestSubmit();
+
+  go = (url: string) => location.assign(url);
+
+  <template>
+    <SidebarProvider @cookieName="studio_sidebar" as |s|>
+      <AppShell
+        @name="Studio"
+        class="studio"
+        data-testid="studio-shell"
+        as |shell|
+      >
+        <shell.Sidebar>
+          <s.Sidebar @collapsible="icon">
+            <s.Header>
+              <s.Menu>
+                <s.MenuItem>
+                  <s.MenuButton @size="lg" @as="a" href="/studio">
+                    <img class="studio-logo" src="/joe.jpg" alt="" />
+                    <span class="studio-brand">
+                      <strong>World Coffee Tour</strong>
+                      <span class="muted">Studio</span>
+                    </span>
+                  </s.MenuButton>
+                </s.MenuItem>
+              </s.Menu>
+            </s.Header>
+            <s.Content data-testid="studio-nav">
+              <s.Group>
+                <s.GroupLabel
+                  data-testid="studio-nav-group"
+                >Content</s.GroupLabel>
+                <s.GroupContent>
+                  <s.Menu>
+                    {{#each NAV as |item|}}
+                      <s.MenuItem>
+                        <LinkTo
+                          @route={{item.route}}
+                          aria-current={{this.current item.route}}
+                          {{s.menuButton isActive=(this.isActive item.route)}}
+                        >
+                          <Icon @icon={{item.icon}} />
+                          <span>{{item.label}}</span>
+                          {{#let (this.badge item.route) as |count|}}
+                            {{#if count}}
+                              <span
+                                class="studio-nav-count"
+                                aria-label="{{count}} wait for review"
+                              >{{count}}</span>
+                            {{/if}}
+                          {{/let}}
+                        </LinkTo>
+                      </s.MenuItem>
+                    {{/each}}
+                  </s.Menu>
+                </s.GroupContent>
+              </s.Group>
+              <s.Group>
+                <s.GroupLabel data-testid="studio-nav-group">Site</s.GroupLabel>
+                <s.GroupContent>
+                  <s.Menu>
+                    <s.MenuItem>
+                      <s.MenuButton
+                        @as="a"
+                        href="/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        @tooltip="The tour"
+                      >
+                        <Icon @icon={{Globe}} />
+                        <span>The tour</span>
+                      </s.MenuButton>
+                    </s.MenuItem>
+                  </s.Menu>
+                </s.GroupContent>
+              </s.Group>
+            </s.Content>
+            <s.Footer>
+              <s.Menu>
+                <s.MenuItem>
+                  <DropdownMenu as |m|>
+                    <s.MenuButton
+                      @size="lg"
+                      data-testid="studio-user"
+                      {{m.trigger}}
+                    >
+                      <Avatar class="studio-avatar" as |a|>
+                        <a.Image src="/joe.jpg" alt="" />
+                        <a.Fallback>J</a.Fallback>
+                      </Avatar>
+                      <span class="studio-brand" data-testid="studio-user-name">
+                        <strong>joe</strong>
+                        <span class="muted">Studio</span>
+                      </span>
+                      <Icon @icon={{ChevronsUpDown}} class="studio-chevrons" />
+                    </s.MenuButton>
+                    <m.Content @side="top" @align="start" @sideOffset={{4}}>
+                      <m.Item @onSelect={{fn this.go "/studio/passkeys"}}>
+                        <Icon @icon={{KeyRound}} />Passkeys
+                      </m.Item>
+                      <m.Item @onSelect={{fn this.go "/"}}>
+                        <Icon @icon={{Globe}} />The tour
+                      </m.Item>
+                      <m.Separator />
+                      <m.Item @onSelect={{this.signOut}}>
+                        <Icon @icon={{LogOut}} />Sign out
+                      </m.Item>
+                    </m.Content>
+                  </DropdownMenu>
+                </s.MenuItem>
+              </s.Menu>
+              <form
+                method="post"
+                action="/studio/logout"
+                hidden
+                data-studio-signout
+                data-testid="studio-signout"
+              ></form>
+            </s.Footer>
+            <s.Rail />
+          </s.Sidebar>
+        </shell.Sidebar>
+        <shell.Main>
+          <div class="studio-topbar">
+            <s.Trigger />
+          </div>
+          <div data-testid="studio-page">{{yield}}</div>
+        </shell.Main>
+      </AppShell>
+    </SidebarProvider>
+  </template>
+}

@@ -75,6 +75,10 @@ module('Integration | Studio | post page', function (hooks) {
       </template>,
     );
     const page = new StudioPostHarness(ember());
+    await page.crumbs.should.deep.equal([
+      'Posts',
+      'Fitting that the first stop',
+    ]);
     await page.heading.should.equal('Fitting that the first stop');
     await page.status.should.equal('Draft');
     await page.needs.should.deep.equal(['title', 'cafe', 'rating']);

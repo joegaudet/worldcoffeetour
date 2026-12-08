@@ -19,3 +19,10 @@ export type PostResult =
 export type CafeResult =
   | { ok: true; cafe: import('../server/posts-store').CafeDetail }
   | { ok: false; message: string };
+
+/** The moderation lists of the comments page (GET /studio/api/comments). */
+export interface StudioComments {
+  pending: import('../server/community-store').StudioComment[];
+  approved: import('../server/community-store').StudioComment[];
+  suggestions: import('../server/community-store').Suggestion[];
+}

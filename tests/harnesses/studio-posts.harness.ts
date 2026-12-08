@@ -38,6 +38,13 @@ export const StudioPostsHarness = host(
       await this.#q(role('radio', { name }), [testId('studio-status')]).click();
     }
 
+    /** The buttons of the page header. */
+    async actions(): Promise<string[]> {
+      return (
+        await this.#q(role('button'), [testId('studio-posts-actions')]).texts()
+      ).map((t) => t.trim());
+    }
+
     async search(words: string): Promise<void> {
       await this.#q(role('searchbox', { name: 'Search posts' })).fill(words);
     }

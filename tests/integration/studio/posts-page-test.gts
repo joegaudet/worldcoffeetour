@@ -67,9 +67,7 @@ module('Integration | Studio | posts page', function (hooks) {
     const grid = page.grid();
     await grid.rowCount.should.equal(2);
     await grid.cell(0, 'Title').text.should.contain('Valpo');
-    await grid
-      .cell(0, 'Place')
-      .text.should.equal('Cup of joe at analog · no pin yet');
+    await grid.cell(0, 'Place').text.should.equal('No cafe');
     await grid.cell(0, 'Needs').text.should.match(/^title\s+cafe\s+rating$/);
     await grid.cell(0, 'Status').text.should.equal('Draft');
     await grid.cell(1, 'Place').text.should.equal('Valparaíso, Chile');
@@ -100,6 +98,30 @@ module('Integration | Studio | posts page', function (hooks) {
     ]);
     await page.pickStatus(/^Drafts/);
     assert.deepEqual(picked, ['draft']);
+  });
+
+  test('Check Instagram is an action in the page header', async function (assert) {
+    const noop = () => {};
+    const check = () =>
+      Promise.resolve({
+        ok: true as const,
+        result: { checked: 0, added: [], failed: [], more: false },
+      });
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onCheckInstagram={{check}}
+        />
+      </template>,
+    );
+    assert.deepEqual(await new StudioPostsHarness(ember()).actions(), [
+      'Check Instagram',
+    ]);
   });
 
   test('the search box asks for the words', async function (assert) {

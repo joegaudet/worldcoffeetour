@@ -4,7 +4,6 @@ import { createVeneer } from '@veneer-ts/hono';
 import type { Render } from '@veneer-ts/ssr';
 import type { Repo } from './data';
 import { createApi } from './api';
-import { createStudio } from './studio';
 import { createStudioAuth, same } from './studio-auth';
 import * as simpleWebAuthn from '@simplewebauthn/server';
 import { createPasskeys, type WebAuthn } from './passkeys';
@@ -173,10 +172,10 @@ export function createServer({
       posts,
       files,
       instagram,
+      comments: store,
       onChange: () => (cached = null),
     }),
   );
-  app.route('/studio', createStudio({ store }));
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
   const shell = studioShell(assets);
   app.get('/studio', (c) => c.html(shell));

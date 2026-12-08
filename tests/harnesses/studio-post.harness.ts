@@ -15,6 +15,15 @@ export const StudioPostHarness = host(
       return createQuery(this._env, [...this._scope, ...scope], selector);
     }
 
+    /** The breadcrumb above the page: its links and the page. */
+    async crumbs(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [testId('studio-crumbs')]).texts()
+      )
+        .map((t) => t.trim())
+        .filter(Boolean);
+    }
+
     async heading(): Promise<string> {
       return (await this.#q(role('heading', { level: 1 })).text()).trim();
     }

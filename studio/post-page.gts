@@ -9,7 +9,7 @@ import type RouterService from '@ember/routing/router-service';
 import type Transition from '@ember/routing/transition';
 import { modifier } from 'ember-modifier';
 import type Owner from '@ember/owner';
-import { Badge, Button } from '@ember-joinery/ember';
+import { Badge, Breadcrumb, Button } from '@ember-joinery/ember';
 import { SchemaForm } from '@ember-formwright/json-schema';
 import postSchema from '../app/schema/post.json';
 import type {
@@ -245,7 +245,17 @@ export default class PostPage extends Component<Signature> {
   <template>
     <article class="studio-post" data-testid="studio-post">
       <header class="studio-post-head">
-        <LinkTo @route="studio.index" class="studio-back">← Posts</LinkTo>
+        <Breadcrumb data-testid="studio-crumbs" as |crumbs|>
+          <crumbs.List>
+            <crumbs.Item>
+              <LinkTo @route="studio.index" {{crumbs.link}}>Posts</LinkTo>
+            </crumbs.Item>
+            <crumbs.Separator />
+            <crumbs.Item>
+              <crumbs.Page>{{this.post.title}}</crumbs.Page>
+            </crumbs.Item>
+          </crumbs.List>
+        </Breadcrumb>
         <h1 class="display">{{this.post.title}}</h1>
         <p class="studio-post-meta">
           <Badge

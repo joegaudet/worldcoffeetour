@@ -7,6 +7,8 @@ import '@meridian-ts/ember/theme.css';
 import './studio.css';
 
 export { default as CafePage } from './cafe-page';
+export { default as CafesPage } from './cafes-page';
+export { default as CommentsPage } from './comments-page';
 export { default as InstagramCheck } from './instagram-check';
 export { default as PostPage } from './post-page';
 export { default as PostsPage } from './posts-page';
