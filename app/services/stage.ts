@@ -126,12 +126,11 @@ export default class StageService extends Service {
     ];
     // Room around the outer pins, and for the header and the dock on a wide screen.
     const edge = matchMedia(STACKED).matches ? 24 : 64;
-    const base = padding ?? NO_PADDING;
     const room = {
-      top: base.top + edge + (edge > 24 ? 40 : 0),
-      bottom: base.bottom + edge + (edge > 24 ? 80 : 0),
-      left: base.left + edge,
-      right: base.right + edge,
+      top: (padding?.top ?? 0) + edge + (edge > 24 ? 40 : 0),
+      bottom: (padding?.bottom ?? 0) + edge + (edge > 24 ? 80 : 0),
+      left: (padding?.left ?? 0) + edge,
+      right: (padding?.right ?? 0) + edge,
     };
     const fit = (map: MapLibreMap) =>
       map.fitBounds(bounds, {
