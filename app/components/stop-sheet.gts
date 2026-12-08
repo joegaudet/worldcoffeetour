@@ -11,6 +11,7 @@ import type SearchService from 'worldcoffeetour/services/search';
 import type TourService from 'worldcoffeetour/services/tour';
 import type { Stop } from 'worldcoffeetour/utils/tour';
 import { stampDate, STACKED } from 'worldcoffeetour/utils/format';
+import { htmlSafe } from '@ember/template';
 import Crema from './crema';
 import StopComments from './stop-comments';
 
@@ -19,6 +20,8 @@ import StopComments from './stop-comments';
  * facts, "More like this" (Scribe) and the comments. The back link returns to this stop on the
  * globe (?at=).
  */
+const trustedHtml = (html: string) => htmlSafe(html);
+
 export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
   @service declare stage: StageService;
   @service declare search: SearchService;
@@ -94,7 +97,14 @@ export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
               @rating={{@stop.rating}}
             />
             <span class="mono">{{@stop.rating}} cups</span></p>{{/if}}
-        <p class="sheet-story">{{@stop.caption}}</p>
+        {{#if @stop.storyHtml}}
+          {{! HTML from server/data.ts: micromark escapes raw HTML and unsafe links. }}
+          <div class="sheet-story sheet-story-long">{{trustedHtml
+              @stop.storyHtml
+            }}</div>
+        {{else}}
+          <p class="sheet-story">{{@stop.caption}}</p>
+        {{/if}}
         {{#if @stop.ig}}<p><a
               class="small-link mono"
               href={{@stop.ig}}

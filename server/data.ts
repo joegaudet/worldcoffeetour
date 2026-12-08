@@ -1,6 +1,7 @@
 // The reader data: one query gives the whole tour (published stops with their photos). The
 // grouping into cities, regions and trips is in app/utils/tour.ts, shared with the browser.
 import { neon } from '@neondatabase/serverless';
+import { micromark } from 'micromark';
 import type { TourStop } from '../app/utils/tour';
 import type { Rating } from '../app/types';
 
@@ -13,7 +14,10 @@ type Row = Record<string, unknown>;
 const text = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
 
-/** One row of the tour query as a stop. Stops with no place or location are not on the globe. */
+/**
+ * One row of the tour query as a stop. A stop with no location, city, country or continent is
+ * not on the globe: the links of its city and region need them.
+ */
 export function toTourStop(row: Row): TourStop | null {
   const lat = Number(row['lat']);
   const lng = Number(row['lng']);
@@ -21,9 +25,13 @@ export function toTourStop(row: Row): TourStop | null {
     row['lat'] == null ||
     row['lng'] == null ||
     !Number.isFinite(lat) ||
-    !Number.isFinite(lng)
+    !Number.isFinite(lng) ||
+    !text(row['city']) ||
+    !text(row['country']) ||
+    !text(row['continent'])
   )
     return null;
+  const story = text(row['story']);
   return {
     slug: String(row['slug']),
     title: String(row['title']),
@@ -39,6 +47,9 @@ export function toTourStop(row: Row): TourStop | null {
     photos: Array.isArray(row['photos'])
       ? row['photos'].filter((p): p is string => typeof p === 'string')
       : [],
+    // micromark escapes raw HTML and drops unsafe link protocols by default: the review skill
+    // can write a story too, so the reader never gets its HTML as it is.
+    storyHtml: story ? micromark(story) : null,
   };
 }
 
@@ -49,7 +60,7 @@ export function neonRepo(databaseUrl: string): Repo {
     async loadTour() {
       const rows = await sql`
         select p.slug, p.title, p.rating, to_char(p.visited_on, 'YYYY-MM-DD') as visited, p.caption,
-          c.city, c.country, c.continent, c.lat, c.lng,
+          p.story #>> '{}' as story, c.city, c.country, c.continent, c.lat, c.lng,
           (select permalink from ig_media m where m.post_id = p.id limit 1) as ig,
           coalesce((select json_agg(coalesce(ph.blob_url, ph.source_url) order by ph.position)
             from photos ph where ph.post_id = p.id), '[]') as photos
