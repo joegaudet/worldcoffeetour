@@ -4,11 +4,13 @@ import { render } from '../app/ssr';
 import { createServer } from './app';
 import { neonRepo } from './data';
 import { neonStore } from './community-store';
+import { neonPasskeys } from './passkey-store';
 
 const app = createServer({
   render,
   repo: neonRepo(process.env.DATABASE_URL ?? ''),
   store: neonStore(process.env.DATABASE_URL ?? ''),
+  passkeys: neonPasskeys(process.env.DATABASE_URL ?? ''),
   env: process.env,
   assets: {
     styles: ['/scribe-palette.css', '/app.css'],

@@ -123,6 +123,8 @@
     "@scribe-ts/core": "1.0.0",
     "@scribe-ts/local": "1.0.0",
     "@scribe-ts/palette": "1.0.0",
+    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/server": "14.1.0",
     "@vercel/blob": "^2.9.0",
     "hono": "^4.13.23",
     "maplibre-gl": "^6.21.0"

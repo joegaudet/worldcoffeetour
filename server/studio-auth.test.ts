@@ -87,9 +87,9 @@ describe('studio sign-in', () => {
         attrs.every((a) => t.includes(a)),
       );
     expect(tag('form', ['method="post"', 'action="/studio/login"'])).toBe(true);
-    expect(tag('input', ['name="username"', 'autocomplete="username"'])).toBe(
-      true,
-    );
+    expect(
+      tag('input', ['name="username"', 'autocomplete="username webauthn"']),
+    ).toBe(true);
     expect(
       tag('input', [
         'type="password"',

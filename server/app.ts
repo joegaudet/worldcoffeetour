@@ -7,6 +7,9 @@ import { createApi } from './api';
 import { createStudio } from './studio';
 import { createStudioAuth } from './studio-auth';
 import { requireSameOrigin } from './same-origin';
+import * as simpleWebAuthn from '@simplewebauthn/server';
+import { createPasskeys, type WebAuthn } from './passkeys';
+import { memoryPasskeys, type PasskeyStore } from './passkey-store';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
 
@@ -62,6 +65,10 @@ export interface ServerOptions {
   repo: Repo;
   /** Comments and suggestions. */
   store: CommunityStore;
+  /** The passkeys of the studio sign-in. Default: none, in memory. */
+  passkeys?: PasskeyStore;
+  /** The WebAuthn checks. Default: @simplewebauthn/server. */
+  webauthn?: WebAuthn;
   env: Env;
   /** Tags of the browser build, from the Vite manifest. */
   assets?: { styles?: string[]; scripts?: string[]; head?: string };
@@ -77,6 +84,8 @@ export function createServer({
   render,
   repo,
   store,
+  passkeys = memoryPasskeys(),
+  webauthn = simpleWebAuthn,
   env,
   assets,
 }: ServerOptions) {
@@ -87,6 +96,14 @@ export function createServer({
     secret: required(env, 'STUDIO_SESSION_SECRET'),
     store,
     salt,
+  });
+  const passkeySignIn = createPasskeys({
+    keys: passkeys,
+    webauthn,
+    secret: required(env, 'STUDIO_SESSION_SECRET'),
+    store,
+    salt,
+    startSession: auth.startSession,
   });
   const veneer = createVeneer({
     render,
@@ -120,8 +137,10 @@ export function createServer({
   app.use('/studio/*', noStore);
   // The sign-in page and the sign-out come before the guard; all else needs a session or the token.
   app.route('/studio', auth.routes);
+  app.route('/studio', passkeySignIn.signIn);
   app.use('/studio', auth.guard);
   app.use('/studio/*', auth.guard, requireSameOrigin);
+  app.route('/studio', passkeySignIn.manage);
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
   // shortcut: a placeholder until the studio editor (WI-6). Moderation is at /studio/comments.
   app.get('/studio', (c) => c.redirect('/studio/comments', 302));

@@ -26,7 +26,7 @@ const COOKIE = 'wct_studio';
 const SESSION_DAYS = 30;
 const SESSION_S = SESSION_DAYS * 86_400;
 /** Each try counts, so a mistyped password does not lock Joe out at once. */
-const TRIES_PER_HOUR = 10;
+export const LOGIN_TRIES_PER_HOUR = 10;
 const HOME = '/studio';
 
 /** Compares two strings in a time that does not depend on where they differ. */
@@ -67,6 +67,15 @@ const page = (next: string, error: boolean) =>
         <main>
           <form method="post" action="/studio/login" class="sign-in">
             <h1 class="display">Sign in to the studio</h1>
+            <button
+              type="button"
+              class="btn primary"
+              data-passkey-sign-in
+              hidden
+            >
+              Sign in with a passkey
+            </button>
+            <p class="error" data-passkey-error hidden role="alert"></p>
             ${
               error
                 ? html`<p role="alert" class="error">
@@ -80,7 +89,7 @@ const page = (next: string, error: boolean) =>
               <input
                 class="sign-in-input"
                 name="username"
-                autocomplete="username"
+                autocomplete="username webauthn"
                 autocapitalize="none"
                 required
             /></label>
@@ -93,12 +102,13 @@ const page = (next: string, error: boolean) =>
                 autocomplete="current-password"
                 required
             /></label>
-            <button type="submit" class="btn primary">Sign in</button>
+            <button type="submit" class="btn">Sign in</button>
             <p class="muted">
               You stay signed in for ${SESSION_DAYS} days on this device.
             </p>
           </form>
         </main>
+        <script type="module" src="/islands/passkey.js"></script>
       </body>
     </html>`;
 
@@ -114,6 +124,15 @@ export function createStudioAuth({
     // The expiry is in the signed value: the browser's Max-Age alone does not end a session.
     return typeof value === 'string' && Number(value) > Date.now();
   };
+  /** Sets the session cookie: a password or a passkey sign-in passed. */
+  const startSession = (c: Context) =>
+    setSignedCookie(c, COOKIE, String(Date.now() + SESSION_S * 1000), secret, {
+      path: HOME,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+      maxAge: SESSION_S,
+    });
   const hasToken = (c: Context) => {
     const header = c.req.header('authorization') ?? '';
     return header.startsWith('Bearer ') && same(header.slice(7), token);
@@ -131,7 +150,11 @@ export function createStudioAuth({
   routes.post('/login', async (c) => {
     if (!sameOrigin(c))
       return c.text('Forbidden: the origin is not this site.', 403);
-    const retry = await store.rateHit(ipHash(c, salt), 'login', TRIES_PER_HOUR);
+    const retry = await store.rateHit(
+      ipHash(c, salt),
+      'login',
+      LOGIN_TRIES_PER_HOUR,
+    );
     if (retry != null) {
       c.header('Retry-After', String(retry));
       return c.text('Too many tries. Try again later.', 429);
@@ -145,19 +168,7 @@ export function createStudioAuth({
     const ok =
       same(field('username'), USER) && same(field('password'), password);
     if (!ok) return c.html(page(next, true), 401);
-    await setSignedCookie(
-      c,
-      COOKIE,
-      String(Date.now() + SESSION_S * 1000),
-      secret,
-      {
-        path: HOME,
-        httpOnly: true,
-        secure: true,
-        sameSite: 'Lax',
-        maxAge: SESSION_S,
-      },
-    );
+    await startSession(c);
     return c.redirect(next, 303);
   });
 
@@ -181,5 +192,5 @@ export function createStudioAuth({
     return c.text('Sign in first.', 401);
   };
 
-  return { routes, guard };
+  return { routes, guard, startSession };
 }
