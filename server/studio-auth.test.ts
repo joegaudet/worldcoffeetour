@@ -217,11 +217,30 @@ describe('studio sign-in', () => {
     expect(res.status).toBe(403);
   });
 
+  it('refuses a cookie-authenticated change with no Origin header', async () => {
+    const { app, signIn, cookieOf } = setup();
+    const cookie = cookieOf(await signIn());
+    const res = await app.request('/studio/comments/x/approve', {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(res.status).toBe(403);
+  });
+
   it('keeps the bearer token of the review skill working', async () => {
     const res = await setup().app.request('/studio/api/whoami', {
       headers: { authorization: `Bearer ${env.STUDIO_API_TOKEN}` },
     });
     expect(res.status).toBe(200);
+  });
+
+  it('lets a script with the bearer token change data with no Origin header (no cookie, so no CSRF)', async () => {
+    const res = await setup().app.request('/studio/comments/x/approve', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.STUDIO_API_TOKEN}` },
+    });
+    expect(res.status).not.toBe(403);
+    expect(res.status).not.toBe(401);
   });
 
   it('no longer accepts HTTP Basic auth', async () => {

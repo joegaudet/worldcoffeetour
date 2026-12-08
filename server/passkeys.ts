@@ -19,7 +19,7 @@ import { LOGIN_TRIES_PER_HOUR, safeNext } from './studio-auth';
 export interface WebAuthn {
   generateAuthenticationOptions(options: {
     rpID: string;
-    userVerification: 'preferred';
+    userVerification: 'required';
   }): Promise<{ challenge: string }>;
   verifyAuthenticationResponse(options: {
     response: AuthenticationResponseJSON;
@@ -43,7 +43,7 @@ export interface WebAuthn {
     }[];
     authenticatorSelection: {
       residentKey: 'required';
-      userVerification: 'preferred';
+      userVerification: 'required';
     };
   }): Promise<{ challenge: string }>;
   verifyRegistrationResponse(options: {
@@ -118,7 +118,7 @@ export function createPasskeys({
     if (!sameOrigin(c)) return forbidden(c);
     const options = await webauthn.generateAuthenticationOptions({
       rpID: rpID(c),
-      userVerification: 'preferred',
+      userVerification: 'required',
     });
     await keepChallenge(c, options.challenge);
     return c.json(options);
@@ -153,7 +153,7 @@ export function createPasskeys({
           counter: key.counter,
           transports: key.transports,
         },
-        requireUserVerification: false,
+        requireUserVerification: true,
       })
       .catch(() => null);
     if (!result?.verified || !result.authenticationInfo) return refuse();
@@ -179,7 +179,7 @@ export function createPasskeys({
       })),
       authenticatorSelection: {
         residentKey: 'required',
-        userVerification: 'preferred',
+        userVerification: 'required',
       },
     });
     await keepChallenge(c, options.challenge);
@@ -199,7 +199,7 @@ export function createPasskeys({
         expectedChallenge: challenge,
         expectedOrigin: siteOrigin(c),
         expectedRPID: rpID(c),
-        requireUserVerification: false,
+        requireUserVerification: true,
       })
       .catch(() => null);
     if (!result?.verified || !result.registrationInfo) return refuse();

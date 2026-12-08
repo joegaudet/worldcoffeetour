@@ -1,7 +1,6 @@
 // The studio page of the comments: Joe approves or removes reader comments and reads the suggestions.
 // The mount in app.ts puts the studio sign-in (server/studio-auth.ts) in front of these routes.
 import { Hono } from 'hono';
-import { sameOrigin } from './same-origin';
 import { html } from 'hono/html';
 import type {
   CommunityStore,
@@ -98,8 +97,6 @@ export function createStudio({ store }: StudioOptions) {
   });
 
   app.post('/comments/:id/:action{approve|remove}', async (c) => {
-    if (!sameOrigin(c))
-      return c.text('Forbidden: the origin is not this site.', 403);
     const id = c.req.param('id');
     const action = c.req.param('action') as keyof typeof STATES;
     if (!UUID.test(id) || !(await store.setCommentState(id, STATES[action])))

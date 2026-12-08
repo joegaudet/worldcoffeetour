@@ -28,6 +28,7 @@ const SESSION_S = SESSION_DAYS * 86_400;
 /** Each try counts, so a mistyped password does not lock Joe out at once. */
 export const LOGIN_TRIES_PER_HOUR = 10;
 const HOME = '/studio';
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Compares two strings in a time that does not depend on where they differ. */
 function same(a: string, b: string): boolean {
@@ -179,9 +180,18 @@ export function createStudioAuth({
     return c.redirect(`${HOME}/login`, 303);
   });
 
-  /** Lets in a valid session or the bearer token. A page asks for the sign-in; a change gets 401. */
+  /**
+   * Lets in the bearer token, or a valid session whose changes come from this site. With neither,
+   * a page asks for the sign-in and a change gets 401.
+   */
   const guard: MiddlewareHandler = async (c, next) => {
-    if (hasToken(c) || (await hasSession(c))) return next();
+    // A script with the token sends no cookie, so only a session needs the CSRF check.
+    if (hasToken(c)) return next();
+    if (await hasSession(c)) {
+      if (!SAFE_METHODS.has(c.req.method) && !sameOrigin(c))
+        return c.text('Forbidden: the origin is not this site.', 403);
+      return next();
+    }
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
       const url = new URL(c.req.url);
       return c.redirect(

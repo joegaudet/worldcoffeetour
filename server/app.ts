@@ -6,7 +6,6 @@ import type { Repo } from './data';
 import { createApi } from './api';
 import { createStudio } from './studio';
 import { createStudioAuth } from './studio-auth';
-import { requireSameOrigin } from './same-origin';
 import * as simpleWebAuthn from '@simplewebauthn/server';
 import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
@@ -139,7 +138,7 @@ export function createServer({
   app.route('/studio', auth.routes);
   app.route('/studio', passkeySignIn.signIn);
   app.use('/studio', auth.guard);
-  app.use('/studio/*', auth.guard, requireSameOrigin);
+  app.use('/studio/*', auth.guard);
   app.route('/studio', passkeySignIn.manage);
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
   // shortcut: a placeholder until the studio editor (WI-6). Moderation is at /studio/comments.
