@@ -68,6 +68,14 @@ export default class PaletteService extends Service {
     this.install().open();
   }
 
+  /** Opens the palette at the first step of one command (the header menu uses it). */
+  openCommand(id: string) {
+    const machine = this.install();
+    machine.open();
+    const command = this.commands().find((c) => c.id === id);
+    if (command) machine.pick(command);
+  }
+
   private go = (route: string, ...models: string[]) =>
     void this.router.transitionTo(route, ...models);
 

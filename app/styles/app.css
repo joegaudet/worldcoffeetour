@@ -419,6 +419,52 @@ kbd {
   cursor: pointer;
 }
 
+/* The header menu (components/site-menu.gts): only where Tour and About do not fit. */
+.site-menu {
+  position: relative;
+}
+
+.site-header > .site-menu {
+  display: none;
+}
+
+.site-menu-list {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  min-width: 12rem;
+  display: grid;
+  padding: 0.35rem;
+  border-radius: calc(var(--radius) * 2);
+  background: var(--popover);
+  border: 1px solid var(--glass-line);
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 45%);
+  animation: rise-in 0.2s var(--ease-out);
+}
+
+.site-menu-list > * {
+  display: block;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--foreground);
+  font: 500 0.95rem var(--font-sans);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.site-menu-list > :hover,
+.site-menu-list > :focus-visible {
+  background: var(--hover-bg);
+}
+
+.site-menu-list > .active {
+  color: var(--primary);
+}
+
 .theme-btn:hover {
   border-color: var(--primary);
 }
@@ -752,6 +798,47 @@ kbd {
   text-decoration: none;
   font-size: 0.82rem;
   white-space: nowrap;
+}
+
+.dock-chip[hidden] {
+  display: none;
+}
+
+.dock-more {
+  border-style: dashed;
+  border-color: var(--primary);
+  color: var(--primary);
+  background: none;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+/* The sheet of the "+N" chip: every place, as wrapped chips. */
+.places-sheet {
+  width: min(32rem, calc(100vw - 1.5rem));
+  margin: auto auto calc(0.75rem + env(safe-area-inset-bottom));
+  padding: 1rem 1rem 1.25rem;
+  border: 1px solid var(--glass-line);
+  border-radius: calc(var(--radius) * 3);
+  background: var(--popover);
+  color: var(--foreground);
+  animation: rise-in 0.25s var(--ease-out);
+}
+
+.places-sheet::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.places-sheet h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.3rem;
+}
+
+.places-sheet-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .dock-chip span {
@@ -1347,6 +1434,20 @@ body.has-sheet .dock {
 /* The stacked layout; utils/format.ts STACKED is the same query. */
 @media (orientation: portrait) and (width <= 1100px) {
   .brand span,
+  /* Tour and About go into the menu, and the theme switch with them. */
+  .site-header > .theme-btn {
+    display: none;
+  }
+
+  .site-header > .site-menu {
+    display: block;
+  }
+
+  /* The strip has room for one or two places: "All regions" is in the "+N" sheet. */
+  .dock-back {
+    display: none;
+  }
+
   .search-label,
   .search-btn kbd,
   .site-nav {
@@ -1372,11 +1473,6 @@ body.has-sheet .dock {
     bottom: calc(4.4rem + env(safe-area-inset-bottom));
   }
 
-  /* The globe has the room above the deck, so only the cards before the front one show. */
-  .rolodex-card[data-side="after"] {
-    visibility: hidden;
-  }
-
   .globe-intro h1 {
     font-size: 2.1rem;
   }
@@ -1394,19 +1490,15 @@ body.has-sheet .dock {
     font-size: 1.4rem;
   }
 
-  .rolodex {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
-  /* In the column, the drum keeps its height (flex: 1 would make its basis 0). */
-  .rolodex-drum {
-    flex: none;
-  }
-
+  /* The controls sit in the right side of the front card: up, the count, down. */
   .rolodex-controls {
-    flex-direction: row;
-    justify-content: flex-end;
+    position: absolute;
+    z-index: 50;
+    top: 0;
+    bottom: 0;
+    right: 0.5rem;
+    justify-content: center;
+    gap: 0.2rem;
   }
 
   .rolodex-btn {
@@ -1414,8 +1506,44 @@ body.has-sheet .dock {
     height: 2.75rem;
   }
 
+  .rolodex-count {
+    background: none;
+    font-size: 0.62rem;
+    padding: 0;
+  }
+
   .rolodex-card {
     grid-template-columns: 5rem 1fr;
+    padding-right: 3.75rem;
+  }
+
+  .rolodex-drum::before,
+  .rolodex-drum::after {
+    content: "";
+    position: absolute;
+    height: 6px;
+    border: 1px solid var(--glass-line);
+    border-top: 0;
+    border-radius: 0 0 0.75rem 0.75rem;
+    background: var(--glass-strong);
+  }
+
+  .rolodex-drum::before {
+    left: 0.9rem;
+    right: 0.9rem;
+    bottom: -6px;
+  }
+
+  .rolodex-drum::after {
+    left: 1.9rem;
+    right: 1.9rem;
+    bottom: -12px;
+    opacity: 0.6;
+  }
+
+  /* Only the front card shows; two thin edges under it show the stack (.rolodex-drum). */
+  .rolodex-card:not([data-front]) {
+    visibility: hidden;
   }
 
   .rolodex-photo {

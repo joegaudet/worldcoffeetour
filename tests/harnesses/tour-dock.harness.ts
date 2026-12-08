@@ -83,6 +83,33 @@ export const TourDockHarness = host(
       return null;
     }
 
+    /** The "+N" chip when the strip has no room for every place, else null. */
+    async moreChip(): Promise<string | null> {
+      const more = this.#in([], role('button', { name: /more places/ }));
+      return (await more.isAbsent()) ? null : squash(await more.text());
+    }
+
+    async openMore(): Promise<void> {
+      await this.#in([], role('button', { name: /more places/ })).click();
+    }
+
+    /** The places in the sheet of the "+N" chip, as "Name count". */
+    async sheetPlaces(): Promise<string[]> {
+      const sheet = createQuery(
+        this._env,
+        [],
+        role('dialog', { name: /places/i }),
+      );
+      if (await sheet.isAbsent()) return [];
+      return (
+        await createQuery(
+          this._env,
+          [role('dialog', { name: /places/i })],
+          role('link'),
+        ).texts()
+      ).map(squash);
+    }
+
     async years(): Promise<number> {
       return this.#in([testId(STRIP.Timeline)], testId('dock-year')).count();
     }

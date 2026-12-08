@@ -176,6 +176,24 @@ describe('server', () => {
     expect(await res.text()).toMatch(/<script>[^<]*wct-theme[^<]*<\/script>/);
   });
 
+  it('gives link previews the logo card (Open Graph and Twitter)', async () => {
+    const html = await (await setup().app.request('/')).text();
+    expect(html).toContain(
+      '<meta property="og:image" content="https://worldcoffeetour.com/og.png">',
+    );
+    expect(html).toContain('<meta property="og:image:width" content="1200">');
+    expect(html).toContain(
+      '<meta property="og:title" content="World Coffee Tour">',
+    );
+    expect(html).toContain(
+      '<meta property="og:site_name" content="World Coffee Tour">',
+    );
+    expect(html).toContain(
+      '<meta name="twitter:card" content="summary_large_image">',
+    );
+    expect(html).toMatch(/<meta property="og:description" content="[^"]+">/);
+  });
+
   it('links the stamp icons for the browser tab and the home screen', async () => {
     const html = await (await setup().app.request('/')).text();
     expect(html).toContain(

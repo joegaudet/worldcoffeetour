@@ -3,7 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
 import { service } from '@ember/service';
 import { on } from '@ember/modifier';
-import { fn } from '@ember/helper';
+import { concat, fn } from '@ember/helper';
 import { LinkTo } from '@ember/routing';
 import { modifier } from 'ember-modifier';
 import type TourService from 'worldcoffeetour/services/tour';
@@ -13,6 +13,16 @@ import { stampDate } from 'worldcoffeetour/utils/format';
 
 type Mode = 'regions' | 'timeline';
 const MODE_KEY = 'wct-dock-mode';
+/** The width kept for the "+N" chip when the places do not fit. */
+const MORE_WIDTH = 52;
+
+interface Place {
+  route: string;
+  models: string[];
+  name: string;
+  count: number;
+  current: boolean;
+}
 
 interface Tick {
   stop: Stop;
@@ -51,6 +61,117 @@ export default class TourDock extends Component {
       this.tour.tour.regions.find((r) => r.id === this.stage.place.regionId) ??
       null
     );
+  }
+
+  /** The places of the strip: the regions, or the region in view and its cities. */
+  get places(): Place[] {
+    const { region } = this;
+    const { cityId } = this.stage.place;
+    if (region)
+      return [
+        {
+          route: 'region',
+          models: [region.id],
+          name: region.name,
+          count: region.stops.length,
+          current: !cityId,
+        },
+        ...region.cities.map((c) => ({
+          route: 'city',
+          models: [c.id],
+          name: c.city,
+          count: c.stops.length,
+          current: c.id === cityId,
+        })),
+      ];
+    return [
+      {
+        route: 'index',
+        models: [],
+        name: 'Everywhere',
+        count: this.tour.tour.stops.length,
+        current: true,
+      },
+      ...this.tour.tour.regions.map((r) => ({
+        route: 'region',
+        models: [r.id],
+        name: r.name,
+        count: r.stops.length,
+        current: false,
+      })),
+    ];
+  }
+
+  /** The places that do not fit in the strip: a "+N" chip opens a sheet with all of them. */
+  @tracked hiddenPlaces = 0;
+  /** The "+N" chip shows; on a phone in a region it also holds the way back to all regions. */
+  @tracked moreShown = false;
+  @tracked sheetOpen = false;
+
+  /** Shows the chips that fit, and hides the rest whole (no chip is cut in half). */
+  fit = modifier((strip: HTMLElement) => {
+    const measure = () => {
+      const chips = [
+        ...strip.querySelectorAll<HTMLElement>('.dock-chip:not(.dock-more)'),
+      ];
+      for (const chip of chips) chip.hidden = false;
+      const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
+      const widths = chips.map((chip) => chip.offsetWidth + gap);
+      const all = widths.reduce((sum, w) => sum + w, 0);
+      let hidden = 0;
+      if (all > strip.clientWidth) {
+        let used = 0;
+        chips.forEach((chip, i) => {
+          used += widths[i]!;
+          if (used > strip.clientWidth - MORE_WIDTH) {
+            chip.hidden = true;
+            hidden++;
+          }
+        });
+      }
+      // After this render: the count is read by the template that this modifier belongs to.
+      // On a phone the "←" chip is hidden (app.css), so the sheet is the way back.
+      const back = strip.querySelector<HTMLElement>('.dock-back');
+      const shown = hidden > 0 || (back !== null && back.offsetWidth === 0);
+      requestAnimationFrame(() => {
+        if (this.hiddenPlaces !== hidden) this.hiddenPlaces = hidden;
+        if (this.moreShown !== shown) this.moreShown = shown;
+      });
+    };
+    measure();
+    // Again when the strip changes size, or its chips change (another region in view).
+    // The next frame: measuring changes the size, which inside the callback is a loop error.
+    const resize = new ResizeObserver(() => requestAnimationFrame(measure));
+    resize.observe(strip);
+    const chips = new MutationObserver(measure);
+    chips.observe(strip, { childList: true });
+    return () => {
+      resize.disconnect();
+      chips.disconnect();
+    };
+  });
+
+  /** The sheet is a modal dialog: Escape and a tap on the backdrop close it. */
+  sheet = modifier((dialog: HTMLDialogElement) => {
+    dialog.showModal();
+    const onClose = () => (this.sheetOpen = false);
+    const onClick = (event: MouseEvent) => {
+      if (event.target === dialog) dialog.close();
+    };
+    dialog.addEventListener('close', onClose);
+    dialog.addEventListener('click', onClick);
+    return () => {
+      dialog.removeEventListener('close', onClose);
+      dialog.removeEventListener('click', onClick);
+    };
+  });
+
+  @action openSheet() {
+    this.sheetOpen = true;
+  }
+
+  @action closeSheet() {
+    this.sheetOpen = false;
   }
 
   get ticks(): Tick[] {
@@ -105,6 +226,7 @@ export default class TourDock extends Component {
           aria-label="Places"
           data-testid="dock-regions"
           inert={{unless (eq this.mode "regions") true}}
+          {{this.fit}}
         >
           {{#if this.region}}
             <LinkTo
@@ -141,6 +263,23 @@ export default class TourDock extends Component {
               >{{region.name}} <span>{{region.stops.length}}</span></LinkTo>
             {{/each}}
           {{/if}}
+          {{#if this.moreShown}}
+            <button
+              type="button"
+              class="dock-chip dock-more"
+              aria-label={{if
+                this.hiddenPlaces
+                (concat this.hiddenPlaces " more places")
+                "All places"
+              }}
+              aria-haspopup="dialog"
+              {{on "click" this.openSheet}}
+            >{{if
+                this.hiddenPlaces
+                (concat "+" this.hiddenPlaces)
+                "⋯"
+              }}</button>
+          {{/if}}
         </div>
         <div
           class="dock-strip dock-timeline
@@ -173,6 +312,38 @@ export default class TourDock extends Component {
           {{/each}}
         </div>
       </div>
+      {{#if this.sheetOpen}}
+        <dialog
+          class="places-sheet"
+          aria-labelledby="places-sheet-h"
+          {{this.sheet}}
+        >
+          <h2 class="display" id="places-sheet-h">{{if
+              this.region
+              this.region.name
+              "All"
+            }}
+            places</h2>
+          <div class="places-sheet-list">
+            {{#if this.region}}
+              <LinkTo
+                @route="index"
+                class="dock-chip"
+                {{on "click" this.closeSheet}}
+              >← All regions</LinkTo>
+            {{/if}}
+            {{#each this.places as |place|}}
+              <LinkTo
+                @route={{place.route}}
+                @models={{place.models}}
+                class="dock-chip"
+                aria-current={{if place.current "true"}}
+                {{on "click" this.closeSheet}}
+              >{{place.name}} <span>{{place.count}}</span></LinkTo>
+            {{/each}}
+          </div>
+        </dialog>
+      {{/if}}
     </nav>
   </template>
 }

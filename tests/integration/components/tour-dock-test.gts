@@ -1,6 +1,6 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render } from '@ember/test-helpers';
+import { find, render, waitUntil } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import TourDock from 'worldcoffeetour/components/tour-dock';
 import type ApplicationInstance from '@ember/application/instance';
@@ -60,6 +60,23 @@ module('Integration | Component | tour-dock', function (hooks) {
     await dock.currentTick.should.equal('glitch');
     await dock.years.should.equal(2);
     assert.strictEqual(localStorage.getItem('wct-dock-mode'), 'timeline');
+  });
+
+  test('when the places do not fit, a "+N" chip opens a sheet with all of them', async function (assert) {
+    await render(<template><TourDock /></template>);
+    (find('.dock') as HTMLElement).style.width = '240px';
+    await waitUntil(() => find('.dock-more'));
+    const dock = new TourDockHarness(ember());
+    const shown = (await dock.chips()).length;
+    const more = await dock.moreChip();
+    assert.true(shown < 3, `${shown} chips show`);
+    assert.strictEqual(more, `+${3 - shown}`);
+    await dock.openMore();
+    await dock.sheetPlaces.should.deep.equal([
+      'Everywhere 3',
+      'Asia 2',
+      'South America 1',
+    ]);
   });
 
   test('the two strips crossfade: the hidden one stays in the page but is inert', async function () {

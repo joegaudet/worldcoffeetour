@@ -5,6 +5,7 @@ import { LinkTo } from '@ember/routing';
 import type PaletteService from 'worldcoffeetour/services/palette';
 import type ThemeService from 'worldcoffeetour/services/theme';
 import PassportStamp from './passport-stamp';
+import SiteMenu from './site-menu';
 
 /** The header: the brand, the search (the Scribe palette), the theme switch and the pages. */
 export default class SiteHeader extends Component {
@@ -47,6 +48,7 @@ export default class SiteHeader extends Component {
           class="moon"
           aria-hidden="true"
         >☾</span></button>
+      <SiteMenu />
     </header>
   </template>
 }

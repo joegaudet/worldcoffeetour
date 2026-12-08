@@ -22,6 +22,19 @@ export const THEME_SCRIPT =
 export const ICON_LINKS =
   '<link rel="icon" type="image/png" href="/icon-64.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
 
+/** The link preview: the passport stamp card (public/og.png, 1200 × 630). */
+export const SHARE_META = [
+  '<meta property="og:type" content="website">',
+  '<meta property="og:site_name" content="World Coffee Tour">',
+  '<meta property="og:title" content="World Coffee Tour">',
+  '<meta property="og:description" content="Joe\'s honest reviews of a coffee in every city he visits, on a globe.">',
+  '<meta property="og:image" content="https://worldcoffeetour.com/og.png">',
+  '<meta property="og:image:width" content="1200">',
+  '<meta property="og:image:height" content="630">',
+  '<meta property="og:image:alt" content="The World Coffee Tour passport stamp">',
+  '<meta name="twitter:card" content="summary_large_image">',
+].join('');
+
 const TOUR_TTL_MS = 60_000;
 
 /** True when the tour has the page of this path. */
@@ -73,7 +86,7 @@ export function createServer({
     lang: 'en',
     assets: {
       ...assets,
-      head: `${THEME_SCRIPT}${ICON_LINKS}${assets?.head ?? ''}`,
+      head: `${THEME_SCRIPT}${ICON_LINKS}${SHARE_META}${assets?.head ?? ''}`,
     },
     fallback: false,
   });
