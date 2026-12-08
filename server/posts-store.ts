@@ -163,7 +163,8 @@ export interface PostsStore {
   /** Sets the status. The first publish records `published_at`. */
   setStatus(id: string, status: PostStatus): Promise<PostDetail | null>;
   /** The cafes whose name or city has the text, by name (at most 25). */
-  cafes(q?: string): Promise<CafeSummary[]>;
+  /** The cafes by name, 25 at most (the picker), or `limit`. */
+  cafes(q?: string, limit?: number): Promise<CafeSummary[]>;
   cafe(id: string): Promise<CafeDetail | null>;
   /**
    * Makes a cafe (id null) or replaces all the fields of one: a field that is not given is
@@ -408,7 +409,7 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       if (status === 'published') post.published_at ??= NOW();
       return copy(post);
     },
-    cafes(q) {
+    cafes(q, limit = 25) {
       const words = q?.trim().toLowerCase() ?? '';
       return Promise.resolve(
         cafes
@@ -416,7 +417,7 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
             [c.name, c.city ?? ''].some((t) => t.toLowerCase().includes(words)),
           )
           .sort((a, b) => a.name.localeCompare(b.name))
-          .slice(0, 25)
+          .slice(0, limit)
           .map((c) => summary(c)!),
       );
     },
@@ -594,12 +595,16 @@ export function neonPosts(databaseUrl: string): PostsStore {
       );
       return rows.length ? get(id) : null;
     },
-    async cafes(q) {
+    async cafes(q, limit = 25) {
       const rows = await sql.query(
         `select c.id, c.name, c.city, c.country, ${PLACED} as pinned from cafes c
         where $1 = '' or c.name ilike $2 or c.city ilike $2
-        order by c.name limit 25`,
-        [q?.trim() ?? '', `%${(q ?? '').trim().replace(/[%_\\]/g, '\\$&')}%`],
+        order by c.name limit $3`,
+        [
+          q?.trim() ?? '',
+          `%${(q ?? '').trim().replace(/[%_\\]/g, '\\$&')}%`,
+          limit,
+        ],
       );
       return rows.map((r) => ({
         id: String(r['id']),

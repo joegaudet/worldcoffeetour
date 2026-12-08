@@ -15,6 +15,7 @@ Router.map(function () {
   this.route('about');
   this.route('studio', function () {
     this.route('post', { path: '/posts/:id' });
+    this.route('cafes');
     this.route('cafe', { path: '/cafes/:id' });
     this.route('comments');
   });

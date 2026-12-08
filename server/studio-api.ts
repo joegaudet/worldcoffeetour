@@ -138,9 +138,11 @@ export function createStudioApi({
     }
   }
 
-  app.get('/cafes', async (c) =>
-    c.json({ cafes: await posts.cafes(c.req.query('q')) }),
-  );
+  // The picker asks for 25; the cafes list asks for all, 1000 at most.
+  app.get('/cafes', async (c) => {
+    const limit = Math.min(Number(c.req.query('limit')) || 25, 1000);
+    return c.json({ cafes: await posts.cafes(c.req.query('q'), limit) });
+  });
   app.get('/cafes/:id', async (c) => {
     const cafe = await posts.cafe(c.req.param('id'));
     return cafe ? c.json({ cafe }) : c.json({ error: 'No such cafe.' }, 404);
