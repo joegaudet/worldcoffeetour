@@ -5,11 +5,11 @@ import { service } from '@ember/service';
 import { on } from '@ember/modifier';
 import { concat, fn } from '@ember/helper';
 import { LinkTo } from '@ember/routing';
+import { htmlSafe } from '@ember/template';
 import { modifier } from 'ember-modifier';
 import type TourService from 'worldcoffeetour/services/tour';
 import type StageService from 'worldcoffeetour/services/stage';
 import type { Stop } from 'worldcoffeetour/utils/tour';
-import { stampDate } from 'worldcoffeetour/utils/format';
 
 type Mode = 'regions' | 'timeline';
 const MODE_KEY = 'wct-dock-mode';
@@ -24,18 +24,101 @@ interface Place {
   current: boolean;
 }
 
-interface Tick {
-  stop: Stop;
-  /** The year, on the first stop of each year. */
+/** One month of the timeline: a mark when it has stops, else a dot. */
+interface Month {
+  /** YYYY-MM. */
+  key: string;
+  /** "January 2024". */
+  name: string;
+  /** The stops of the month, oldest first. */
+  stops: Stop[];
+  /** The year, on the first month of each year. */
   year: string | null;
+  /** On the first month after whole years with no stop: "8 yrs". */
+  gap: string | null;
+  /** The mark's height: 0 for 1 stop, 1 for the busiest month. */
+  style: ReturnType<typeof htmlSafe>;
 }
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const monthKey = (year: number, month: number) =>
+  `${year}-${String(month).padStart(2, '0')}`;
+
+/**
+ * The months of the timeline. Each run of years in a row is continuous from its first stop's
+ * month to its last; whole years with no stop between two runs are one gap.
+ */
+export function monthsOf(timeline: Stop[]): Month[] {
+  const byMonth = new Map<string, Stop[]>();
+  for (const stop of timeline) {
+    const key = stop.visited.slice(0, 7);
+    byMonth.set(key, [...(byMonth.get(key) ?? []), stop]);
+  }
+  const keys = [...byMonth.keys()].sort();
+  const max = Math.max(1, ...[...byMonth.values()].map((s) => s.length));
+  const months: Month[] = [];
+  let i = 0;
+  while (i < keys.length) {
+    // One run: the next key is in the same year or the year after.
+    let j = i;
+    while (
+      j + 1 < keys.length &&
+      Number(keys[j + 1]!.slice(0, 4)) - Number(keys[j]!.slice(0, 4)) <= 1
+    )
+      j++;
+    let year = Number(keys[i]!.slice(0, 4));
+    let month = Number(keys[i]!.slice(5));
+    const last = keys[j]!;
+    const before = months.at(-1)?.key;
+    const gapYears = before ? year - Number(before.slice(0, 4)) - 1 : 0;
+    for (let first = true; ; first = false) {
+      const key = monthKey(year, month);
+      const stops = byMonth.get(key) ?? [];
+      months.push({
+        key,
+        name: `${MONTH_NAMES[month - 1]} ${year}`,
+        stops,
+        year: first || month === 1 ? String(year) : null,
+        gap:
+          first && gapYears > 0
+            ? `${gapYears} ${gapYears === 1 ? 'yr' : 'yrs'}`
+            : null,
+        style: htmlSafe(
+          `--fill: ${max > 1 ? (stops.length - 1) / (max - 1) : 0}`,
+        ),
+      });
+      if (key === last) break;
+      month = month === 12 ? 1 : month + 1;
+      if (month === 1) year++;
+    }
+    i = j + 1;
+  }
+  return months;
+}
+
+const count = (n: number) => `${n} ${n === 1 ? 'stop' : 'stops'}`;
 
 const eq = (a: unknown, b: unknown) => a === b;
 
 /**
  * The bottom bar of the globe. Regions: the continents, then the cities of the region in view.
- * Timeline: one mark for each stop, by year; the stop in view is marked, and a mark goes to its
- * stop (the page in view decides how: StageService.pick).
+ * Timeline: a histogram by month. A month with stops is a mark as tall as its count, a month
+ * without is a dot; the month in view is marked, and a mark goes to a stop of its month (the
+ * page in view decides how: StageService.pick).
  */
 export default class TourDock extends Component {
   @service declare tour: TourService;
@@ -174,26 +257,43 @@ export default class TourDock extends Component {
     this.sheetOpen = false;
   }
 
-  get ticks(): Tick[] {
-    let year = '';
-    return this.tour.tour.timeline.map((stop) => {
-      const y = stop.visited.slice(0, 4);
-      const tick = { stop, year: y !== year ? y : null };
-      year = y;
-      return tick;
-    });
+  get months(): Month[] {
+    return monthsOf(this.tour.tour.timeline);
   }
 
-  isCurrent = (slug: string) => this.stage.current === slug;
+  /** The month under the pointer or the focus: the label above the dock names it. */
+  @tracked hovered: Month | null = null;
+
+  get readout() {
+    const month = this.hovered;
+    if (!month) return null;
+    const cities = [...new Set(month.stops.map((s) => s.city))].slice(0, 3);
+    return {
+      title: `${month.name} · ${count(month.stops.length)}`,
+      cities: cities.join(', '),
+    };
+  }
+
+  @action hover(month: Month | null) {
+    this.hovered = month;
+  }
+
+  /** The first stop of the month; on the month in view, its next stop (round to the first). */
+  @action pickMonth(month: Month) {
+    const at = month.stops.findIndex((s) => s.slug === this.stage.current);
+    this.stage.pick(month.stops[(at + 1) % month.stops.length]!);
+  }
+
+  hasCurrent = (month: Month) =>
+    month.stops.some((s) => s.slug === this.stage.current);
+  hasSet = (month: Month) => month.stops.some((s) => this.inSet(s.slug));
+  countOf = (month: Month) => count(month.stops.length);
+
   inSet = (slug: string) => Boolean(this.stage.focus?.has(slug));
 
   @action setMode(mode: Mode) {
     this.mode = mode;
     localStorage.setItem(MODE_KEY, mode);
-  }
-
-  @action pick(stop: Stop) {
-    this.stage.pick(stop);
   }
 
   <template>
@@ -291,27 +391,48 @@ export default class TourDock extends Component {
           inert={{unless (eq this.mode "timeline") true}}
           {{this.follow this.stage.current}}
         >
-          {{#each this.ticks as |tick|}}
-            {{#if tick.year}}<span
+          {{#each this.months as |month|}}
+            {{#if month.year}}<span
                 class="dock-year"
                 data-testid="dock-year"
                 aria-hidden="true"
-              >{{tick.year}}</span>{{/if}}
-            <button
-              type="button"
-              class="dock-tick {{if (this.inSet tick.stop.slug) 'in-set'}}"
-              data-slug={{tick.stop.slug}}
-              aria-current={{if (this.isCurrent tick.stop.slug) "true"}}
-              title="{{tick.stop.title}} · {{tick.stop.city}} · {{stampDate
-                tick.stop.visited
-              }}"
-              {{on "click" (fn this.pick tick.stop)}}
-            ><span class="sr-only">{{tick.stop.title}},
-                {{tick.stop.city}},
-                {{stampDate tick.stop.visited}}</span></button>
+              >{{month.year}}</span>{{/if}}
+            {{#if month.gap}}<span
+                class="dock-gap"
+                data-testid="dock-gap"
+                aria-hidden="true"
+              >··· {{month.gap}} ···</span>{{/if}}
+            {{#if month.stops.length}}
+              <button
+                type="button"
+                class="dock-month {{if (this.hasSet month) 'in-set'}}"
+                data-month={{month.key}}
+                aria-current={{if (this.hasCurrent month) "true"}}
+                style={{month.style}}
+                {{on "click" (fn this.pickMonth month)}}
+                {{on "mouseenter" (fn this.hover month)}}
+                {{on "mouseleave" (fn this.hover null)}}
+                {{on "focus" (fn this.hover month)}}
+                {{on "blur" (fn this.hover null)}}
+              ><span class="sr-only">{{month.name}},
+                  {{this.countOf month}}</span></button>
+            {{else}}
+              <span
+                class="dock-dot"
+                data-testid="dock-dot"
+                title="{{month.name}}"
+                aria-hidden="true"
+              ></span>
+            {{/if}}
           {{/each}}
         </div>
       </div>
+      {{#if this.readout}}
+        <div class="dock-readout" data-testid="dock-readout" aria-hidden="true">
+          <b class="dock-readout-title">{{this.readout.title}}</b>
+          <span class="dock-readout-cities">{{this.readout.cities}}</span>
+        </div>
+      {{/if}}
       {{#if this.sheetOpen}}
         <dialog
           class="places-sheet"
