@@ -88,6 +88,114 @@
   border-radius: var(--radius);
 }
 
+/* Formwright's theme, in the colors of the site (light and dark come from data-theme). */
+[data-jn-app-shell] {
+  --fw-font: var(--font-sans);
+  --fw-radius: var(--radius);
+  --fw-border: var(--border);
+  --fw-border-focus: var(--ring);
+  --fw-bg: var(--background);
+  --fw-fg: var(--foreground);
+  --fw-muted: var(--muted-foreground);
+  --fw-accent: var(--primary);
+  --fw-accent-fg: var(--primary-foreground);
+  --fw-error: var(--destructive);
+}
+
+.studio-post {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 72rem;
+  padding: 1.25rem 1.5rem 3rem;
+}
+
+.studio-post-head {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.studio-post-head h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+}
+
+.studio-back {
+  width: fit-content;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.studio-post-meta,
+.studio-needs,
+.studio-post-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-hint,
+.studio-message {
+  margin: 0;
+}
+
+.studio-message:empty {
+  display: none;
+}
+
+.studio-post-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 2rem;
+  align-items: start;
+}
+
+.studio-post-side {
+  display: grid;
+  gap: 1.5rem;
+  position: sticky;
+  top: 1rem;
+}
+
+.studio-post-side h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.studio-post-side p {
+  margin: 0;
+}
+
+.studio-photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.studio-photos img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: calc(var(--radius) * 0.75);
+}
+
+.story-editor {
+  align-self: stretch;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.story-editor [data-test-dovetail-editor-content] {
+  min-block-size: 14rem;
+  line-height: 1.6;
+}
+
 /* A phone: the navigation goes over the page, and the grid scrolls sideways. */
 @media (width < 720px) {
   [data-jn-app-shell] {
@@ -122,5 +230,17 @@
 
   .studio-grid {
     height: 70dvh;
+  }
+
+  .studio-post {
+    padding: 1rem;
+  }
+
+  .studio-post-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-post-side {
+    position: static;
   }
 }

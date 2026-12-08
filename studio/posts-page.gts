@@ -1,5 +1,6 @@
 import Component from '@glimmer/component';
 import { on } from '@ember/modifier';
+import { LinkTo } from '@ember/routing';
 import { Badge, ToggleGroup } from '@ember-joinery/ember';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
@@ -21,7 +22,7 @@ const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'archived', label: 'Archived' },
 ];
 
-const STATUS_LABEL = {
+export const STATUS_LABEL = {
   draft: 'Draft',
   published: 'Published',
   archived: 'Archived',
@@ -112,7 +113,14 @@ export default class PostsPage extends Component<Signature> {
             @flex={{3}}
             @minSize={{220}}
             @pinned="start"
-          />
+          >
+            <:cell as |c|>
+              <LinkTo
+                @route="studio.post"
+                @model={{c.data.id}}
+              >{{c.data.title}}</LinkTo>
+            </:cell>
+          </g.Column>
           <g.Column @id="place" @label="Place" @value={{placeOf}} @flex={{1}} />
           <g.Column
             @id="visited"

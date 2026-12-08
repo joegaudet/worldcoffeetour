@@ -1,4 +1,5 @@
 import { module, test } from 'qunit';
+import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
@@ -118,5 +119,28 @@ module('Integration | Studio | posts page', function (hooks) {
     );
     await new StudioPostsHarness(ember()).search('valpo');
     assert.strictEqual(searched.at(-1), 'valpo');
+  });
+
+  test('the title of each post is a link to its editor', async function (assert) {
+    (this.owner as ApplicationInstance).setupRouter();
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+        />
+      </template>,
+    );
+    const link = document.querySelector(
+      '[data-testid="studio-posts"] a[href="/studio/posts/b"]',
+    );
+    assert.strictEqual(
+      link?.textContent?.trim(),
+      'Fitting that the first stop on the  in Valpo happened to be',
+    );
   });
 });

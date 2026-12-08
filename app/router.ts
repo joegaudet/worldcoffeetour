@@ -13,6 +13,8 @@ Router.map(function () {
   this.route('city', { path: '/city/:id' });
   this.route('trip', { path: '/trip/:id' });
   this.route('about');
-  this.route('studio', function () {});
+  this.route('studio', function () {
+    this.route('post', { path: '/posts/:id' });
+  });
   this.route('not-found', { path: '/*path' });
 });

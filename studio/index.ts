@@ -2,8 +2,10 @@
 // import(): the reader pages do not load them (vite.client.config.mjs keeps the chunk apart).
 import '@ember-joinery/ember/joinery.css';
 import '@ember-lattice/theme/lattice.css';
+import '@ember-formwright/ember/theme.css';
 import './studio.css';
 
+export { default as PostPage } from './post-page';
 export { default as PostsPage } from './posts-page';
 export { default as StoryEditor } from './story-editor';
 export { default as StudioShell } from './studio-shell';

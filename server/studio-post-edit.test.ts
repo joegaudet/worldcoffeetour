@@ -150,6 +150,29 @@ describe('POST /studio/api/posts (the review skill)', () => {
     expect(await detail(await call('GET', `/posts/${post.id}`))).toEqual(post);
   });
 
+  it('asks for the cafe while the cafe has no continent, city or country, and does not publish it', async () => {
+    const { call } = setup();
+    const noContinent = {
+      name: 'Cafe Ojo',
+      city: 'Toronto',
+      country: 'Canada',
+      lat: 43.65,
+      lng: -79.4,
+    };
+    const post = await detail(
+      await call('POST', '/posts', {
+        ...draft,
+        slug: '2026-12-01-cafe-ojo-2',
+        cafe: noContinent,
+      }),
+    );
+    expect(post.needs).toEqual(['cafe']);
+    expect(
+      (await call('POST', `/posts/${post.id}/status`, { to: 'published' }))
+        .status,
+    ).toBe(422);
+  });
+
   it('refuses a post that does not match the schema, and names each bad field', async () => {
     const res = await setup().call('POST', '/posts', {
       ...draft,

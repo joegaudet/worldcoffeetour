@@ -22,7 +22,10 @@ export interface PostRow {
   /** The URL of the first photo. */
   cover: string | null;
   hasStory: boolean;
-  /** The cafe has a pin (a place on the map): the globe shows only such stops. */
+  /**
+   * The cafe has a full place: a pin, a city, a country and a continent. The globe and its
+   * links need all of them (server/data.ts).
+   */
   pinned: boolean;
 }
 
@@ -249,7 +252,10 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
                 name: cafe.name,
                 city: cafe.city ?? null,
                 country: cafe.country ?? null,
-                pinned: cafe.lat !== undefined && cafe.lng !== undefined,
+                pinned:
+                  cafe.lat !== undefined &&
+                  cafe.lng !== undefined &&
+                  Boolean(cafe.city && cafe.country && cafe.continent),
               }
             : null,
         },
@@ -289,7 +295,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
       const rows = await sql`
         select p.id, p.slug, p.title, p.caption, p.status, p.rating,
           to_char(p.visited_on, 'YYYY-MM-DD') as visited, p.story is not null as has_story,
-          (c.lat is not null and c.lng is not null) as pinned,
+          (c.lat is not null and c.lng is not null and c.city is not null and c.country is not null
+            and c.continent is not null) as pinned,
           c.name as cafe, c.city, c.country,
           (select count(*) from photos ph where ph.post_id = p.id)::int as photos,
           (select coalesce(ph.blob_url, ph.source_url) from photos ph
@@ -426,7 +433,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
       `select p.id, p.slug, p.status, p.title, p.caption, p.story #>> '{}' as story, p.rating,
         to_char(p.visited_on, 'YYYY-MM-DD') as visited_on, p.tasting,
         to_char(p.published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as published_at,
-        c.name as cafe_name, c.city, c.country, (c.lat is not null and c.lng is not null) as pinned,
+        c.name as cafe_name, c.city, c.country, (c.lat is not null and c.lng is not null and c.city is not null and c.country is not null
+            and c.continent is not null) as pinned,
         coalesce((select json_agg(json_build_object(
             'url', coalesce(ph.blob_url, ph.source_url), 'caption', ph.caption) order by ph.position)
           from photos ph where ph.post_id = p.id), '[]') as photos
