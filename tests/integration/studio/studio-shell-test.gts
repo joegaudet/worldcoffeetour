@@ -1,0 +1,50 @@
+import { module, test } from 'qunit';
+import type ApplicationInstance from '@ember/application/instance';
+import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
+import { render } from '@ember/test-helpers';
+import { ember } from '@harnessed-ts/ember';
+import StudioShell from '../../../studio/studio-shell';
+import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
+
+module('Integration | Studio | shell', function (hooks) {
+  setupRenderingTest(hooks);
+
+  hooks.beforeEach(function () {
+    (this.owner as ApplicationInstance).setupRouter();
+  });
+
+  test('the sidebar has the content and site groups, and the page beside it', async function (assert) {
+    await render(
+      <template>
+        <StudioShell @pending={{3}}><p>The page</p></StudioShell>
+      </template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    assert.deepEqual(await shell.groups(), ['Content', 'Site']);
+    assert.deepEqual(await shell.links(), [
+      'Posts',
+      'Cafes',
+      'Comments 3',
+      'The tour',
+    ]);
+    assert.strictEqual(await shell.page(), 'The page');
+  });
+
+  test('no badge when no comment waits', async function (assert) {
+    await render(<template><StudioShell @pending={{0}} /></template>);
+    const shell = new StudioShellHarness(ember());
+    assert.true((await shell.links()).includes('Comments'));
+  });
+
+  test('the user menu in the footer has the passkeys, the tour and sign out', async function (assert) {
+    await render(<template><StudioShell @pending={{0}} /></template>);
+    const shell = new StudioShellHarness(ember());
+    assert.strictEqual(await shell.user(), 'joe Studio');
+    assert.deepEqual(await shell.openUserMenu(), [
+      'Passkeys',
+      'The tour',
+      'Sign out',
+    ]);
+    assert.strictEqual(await shell.signOutAction(), '/studio/logout');
+  });
+});

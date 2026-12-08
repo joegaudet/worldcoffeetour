@@ -1,0 +1,66 @@
+import {
+  ComponentHarness,
+  createQuery,
+  role,
+  testId,
+} from '@harnessed-ts/core';
+import type { Query, Selector } from '@harnessed-ts/core';
+import { host } from './host';
+
+/** The frame of the studio (studio/studio-shell.gts): the Joinery sidebar and the page. */
+export const StudioShellHarness = host(
+  testId('studio-shell'),
+  class StudioShellHarness extends ComponentHarness {
+    #q(selector: Selector, scope: Selector[] = []): Query {
+      return createQuery(this._env, [...this._scope, ...scope], selector);
+    }
+
+    /** The labels of the navigation groups. */
+    async groups(): Promise<string[]> {
+      return this.#q(testId('studio-nav-group')).map(async (g) =>
+        (await g.text()).trim(),
+      );
+    }
+
+    /** The navigation links, as "Label" or "Label badge". */
+    async links(): Promise<string[]> {
+      return this.#q(role('link'), [testId('studio-nav')]).map(async (l) =>
+        (await l.text()).replace(/\s+/g, ' ').trim(),
+      );
+    }
+
+    /** The link of the page that shows (aria-current="page"). */
+    async current(): Promise<string | null> {
+      for (const l of await this.#q(role('link'), [testId('studio-nav')]).all())
+        if ((await l.attribute('aria-current')) === 'page')
+          return (await l.text()).replace(/\s+/g, ' ').trim();
+      return null;
+    }
+
+    /** The name and role on the user button in the sidebar footer. */
+    async user(): Promise<string> {
+      return (await this.#q(testId('studio-user-name')).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    /** Opens the user menu and gives its items. */
+    async openUserMenu(): Promise<string[]> {
+      await this.#q(testId('studio-user')).click();
+      return createQuery(this._env, [], role('menuitem')).map(async (i) =>
+        (await i.text()).replace(/\s+/g, ' ').trim(),
+      );
+    }
+
+    /** Where the sign-out form sends its POST. */
+    async signOutAction(): Promise<string | null> {
+      return this.#q(testId('studio-signout')).attribute('action');
+    }
+
+    /** The text of the page in the shell. */
+    async page(): Promise<string> {
+      return (await this.#q(testId('studio-page')).text()).trim();
+    }
+  },
+);
+export type StudioShellHarness = InstanceType<typeof StudioShellHarness>;

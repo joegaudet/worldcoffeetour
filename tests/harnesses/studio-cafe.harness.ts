@@ -51,8 +51,17 @@ export type CafePickerHarness = InstanceType<typeof CafePickerHarness>;
 export const StudioCafeHarness = host(
   testId('studio-cafe'),
   class StudioCafeHarness extends ComponentHarness {
-    #q(selector: Selector): Query {
-      return createQuery(this._env, this._scope, selector);
+    #q(selector: Selector, scope: Selector[] = []): Query {
+      return createQuery(this._env, [...this._scope, ...scope], selector);
+    }
+
+    /** The breadcrumb above the page: its links and the page. */
+    async crumbs(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [testId('studio-crumbs')]).texts()
+      )
+        .map((t) => t.trim())
+        .filter(Boolean);
     }
 
     async heading(): Promise<string> {

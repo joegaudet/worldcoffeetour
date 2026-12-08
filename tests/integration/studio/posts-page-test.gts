@@ -102,6 +102,30 @@ module('Integration | Studio | posts page', function (hooks) {
     assert.deepEqual(picked, ['draft']);
   });
 
+  test('Check Instagram is an action in the page header', async function (assert) {
+    const noop = () => {};
+    const check = () =>
+      Promise.resolve({
+        ok: true as const,
+        result: { checked: 0, added: [], failed: [], more: false },
+      });
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onCheckInstagram={{check}}
+        />
+      </template>,
+    );
+    assert.deepEqual(await new StudioPostsHarness(ember()).actions(), [
+      'Check Instagram',
+    ]);
+  });
+
   test('the search box asks for the words', async function (assert) {
     const searched: string[] = [];
     const onSearch = (q: string) => searched.push(q);

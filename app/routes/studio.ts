@@ -1,4 +1,5 @@
 import Route from '@ember/routing/route';
+import type StudioController from 'worldcoffeetour/controllers/studio';
 
 /**
  * The studio. Its components are in `studio/` (outside `app/`), so only this import() loads them,
@@ -7,5 +8,13 @@ import Route from '@ember/routing/route';
 export default class StudioRoute extends Route {
   async model() {
     return await import('../../studio/index');
+  }
+
+  setupController(
+    controller: StudioController,
+    model: Awaited<ReturnType<StudioRoute['model']>>,
+  ) {
+    super.setupController(controller, model);
+    void controller.studioCounts.load();
   }
 }

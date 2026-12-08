@@ -130,6 +130,7 @@ module('Integration | Studio | cafe page', function (hooks) {
       </template>,
     );
     const page = new StudioCafeHarness(ember());
+    await page.crumbs.should.deep.equal(['Cafes', 'Cafe Ojo']);
     await page.heading.should.equal('Cafe Ojo');
     await page.pin.should.equal('43.65, -79.4');
   });

@@ -1,8 +1,15 @@
 import type { TOC } from '@ember/component/template-only';
+import type StudioController from 'worldcoffeetour/controllers/studio';
 
-const Studio: TOC<{ Args: { model: typeof import('../../studio/index') } }> =
-  <template>
-    <@model.StudioShell>{{outlet}}</@model.StudioShell>
-  </template>;
+const Studio: TOC<{
+  Args: {
+    model: typeof import('../../studio/index');
+    controller: StudioController;
+  };
+}> = <template>
+  <@model.StudioShell
+    @pending={{@controller.studioCounts.pending}}
+  >{{outlet}}</@model.StudioShell>
+</template>;
 
 export default Studio;

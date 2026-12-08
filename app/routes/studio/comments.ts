@@ -3,10 +3,12 @@ import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import { api } from 'worldcoffeetour/utils/api';
 import type { StudioComments } from '../../../studio/types';
+import type StudioCountsService from 'worldcoffeetour/services/studio-counts';
 
 /** The moderation of the readers' comments (server/studio-api.ts). */
 export default class StudioCommentsRoute extends Route {
   @service declare store: Store;
+  @service declare studioCounts: StudioCountsService;
 
   async model() {
     const { status, data } = await api<StudioComments>(
@@ -30,6 +32,8 @@ export default class StudioCommentsRoute extends Route {
           { state },
           'PATCH',
         );
+        // The sidebar badge counts the comments that still wait.
+        void this.studioCounts.load();
         return answer.status === 200;
       },
     };
