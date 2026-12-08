@@ -309,6 +309,13 @@ kbd {
   letter-spacing: 3.1px;
 }
 
+.about-back {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 1.5rem;
+  text-decoration: none;
+}
+
 .about-stamp {
   float: right;
   width: clamp(7rem, 22vw, 11rem);

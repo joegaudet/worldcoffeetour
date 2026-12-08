@@ -150,3 +150,20 @@ export const WorkbenchCreditsHarness = host(
 export type WorkbenchCreditsHarness = InstanceType<
   typeof WorkbenchCreditsHarness
 >;
+
+/** The About page card (templates/about.gts). */
+export const AboutPageHarness = host(
+  testId('about-page'),
+  class AboutPageHarness extends ComponentHarness {
+    /** Where the close link goes, or null when the card has none. */
+    async backLink(): Promise<string | null> {
+      const link = createQuery(
+        this._env,
+        this._scope,
+        role('link', { name: /Back to the globe/ }),
+      );
+      return (await link.isAbsent()) ? null : link.attribute('href');
+    }
+  },
+);
+export type AboutPageHarness = InstanceType<typeof AboutPageHarness>;

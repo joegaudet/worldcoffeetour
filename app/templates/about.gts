@@ -1,5 +1,6 @@
 import { pageTitle } from 'ember-page-title';
 import { service } from '@ember/service';
+import { LinkTo } from '@ember/routing';
 import Component from '@glimmer/component';
 import type TourService from 'worldcoffeetour/services/tour';
 import PassportStamp from 'worldcoffeetour/components/passport-stamp';
@@ -14,12 +15,13 @@ class About extends Component {
 
   <template>
     {{pageTitle "About"}}
-    <article class="page-card about">
+    <article class="page-card about" data-testid="about-page">
       <PassportStamp
         class="about-stamp"
         @full={{true}}
         @cups={{this.tour.tour.stops.length}}
       />
+      <LinkTo @route="index" class="btn small about-back">← Back to the globe</LinkTo>
       <span class="kicker">About</span>
       <h1 class="display">A cup in every city</h1>
       <p class="lede">Joe has posted a coffee stop from his travels since 2015:

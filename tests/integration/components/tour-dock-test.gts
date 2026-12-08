@@ -63,6 +63,8 @@ module('Integration | Component | tour-dock', function (hooks) {
   });
 
   test('when the places do not fit, a "+N" chip opens a sheet with all of them', async function (assert) {
+    // The fit measures text: a web font that an earlier test started to load must finish first.
+    await document.fonts.ready;
     await render(<template><TourDock /></template>);
     (find('.dock') as HTMLElement).style.width = '240px';
     await waitUntil(() => find('.dock-more'));
