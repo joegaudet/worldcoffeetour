@@ -9,6 +9,7 @@ const NAMES = [
   'STUDIO_PASSWORD',
   'STUDIO_API_TOKEN',
   'IP_HASH_SALT',
+  'STUDIO_SESSION_SECRET',
 ];
 const env = Object.fromEntries(
   readFileSync('.env.local', 'utf8')

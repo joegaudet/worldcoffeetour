@@ -8,9 +8,8 @@ const env = {
   STUDIO_PASSWORD: 'pw-for-tests',
   STUDIO_API_TOKEN: 'token-for-tests',
   IP_HASH_SALT: 'salt-for-tests',
+  STUDIO_SESSION_SECRET: 'session-secret-for-tests',
 };
-const basic = (user: string, pass: string) =>
-  `Basic ${btoa(`${user}:${pass}`)}`;
 
 const stop = (over: Partial<TourStop>): TourStop => ({
   slug: 'le-k',
@@ -77,37 +76,6 @@ describe('server', () => {
     const html = await res.text();
     expect(html).toContain('<main>page /</main>');
     expect(render).toHaveBeenCalledOnce();
-  });
-
-  it('asks for the password on /studio with no credentials', async () => {
-    const { app, render } = setup();
-    const res = await app.request('/studio');
-    expect(res.status).toBe(401);
-    expect(res.headers.get('www-authenticate')).toMatch(/^Basic/);
-    expect(render).not.toHaveBeenCalled();
-  });
-
-  it('refuses a wrong password', async () => {
-    const res = await setup().app.request('/studio', {
-      headers: { authorization: basic('joe', 'wrong') },
-    });
-    expect(res.status).toBe(401);
-  });
-
-  it('opens /studio with the password', async () => {
-    const res = await setup().app.request('/studio', {
-      headers: { authorization: basic('joe', env.STUDIO_PASSWORD) },
-    });
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/studio/comments');
-  });
-
-  it('opens the moderation page with the password', async () => {
-    const res = await setup().app.request('/studio/comments', {
-      headers: { authorization: basic('joe', env.STUDIO_PASSWORD) },
-    });
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toMatch(/html/);
   });
 
   it('serves the comments API with no auth', async () => {

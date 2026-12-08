@@ -1,13 +1,12 @@
-// The Hono server: reader pages through Veneer, the studio behind simple auth, and /health.
-import { Hono } from 'hono';
-import { basicAuth } from 'hono/basic-auth';
-import { bearerAuth } from 'hono/bearer-auth';
-import { some } from 'hono/combine';
+// The Hono server: reader pages through Veneer, the studio behind its sign-in, and /health.
+import { Hono, type MiddlewareHandler } from 'hono';
 import { createVeneer } from '@veneer-ts/hono';
 import type { Render } from '@veneer-ts/ssr';
 import type { Repo } from './data';
 import { createApi } from './api';
 import { createStudio } from './studio';
+import { createStudioAuth } from './studio-auth';
+import { requireSameOrigin } from './same-origin';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
 
@@ -52,8 +51,10 @@ function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
 export interface Env {
   STUDIO_PASSWORD?: string;
   STUDIO_API_TOKEN?: string;
-  /** The salt of the IP hashes of the rate limit (server/api.ts). */
+  /** The salt of the IP hashes of the rate limits (server/api.ts, server/studio-auth.ts). */
   IP_HASH_SALT?: string;
+  /** Signs the studio session cookie. */
+  STUDIO_SESSION_SECRET?: string;
 }
 
 export interface ServerOptions {
@@ -79,8 +80,14 @@ export function createServer({
   env,
   assets,
 }: ServerOptions) {
-  const password = required(env, 'STUDIO_PASSWORD');
-  const token = required(env, 'STUDIO_API_TOKEN');
+  const salt = required(env, 'IP_HASH_SALT');
+  const auth = createStudioAuth({
+    password: required(env, 'STUDIO_PASSWORD'),
+    token: required(env, 'STUDIO_API_TOKEN'),
+    secret: required(env, 'STUDIO_SESSION_SECRET'),
+    store,
+    salt,
+  });
   const veneer = createVeneer({
     render,
     lang: 'en',
@@ -104,22 +111,24 @@ export function createServer({
 
   app.get('/health', (c) => c.json({ ok: true }));
 
-  // The studio: Joe's password (HTTP Basic) in a browser, or the token of the review skill.
-  app.use(
-    '/studio/*',
-    some(
-      bearerAuth({ token }),
-      basicAuth({ username: 'joe', password, realm: 'Studio' }),
-    ),
-  );
-  app.use('/studio', basicAuth({ username: 'joe', password, realm: 'Studio' }));
+  // The studio: nothing behind the sign-in may stay in a cache (Vercel's edge or the browser).
+  const noStore: MiddlewareHandler = async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'no-store');
+  };
+  app.use('/studio', noStore);
+  app.use('/studio/*', noStore);
+  // The sign-in page and the sign-out come before the guard; all else needs a session or the token.
+  app.route('/studio', auth.routes);
+  app.use('/studio', auth.guard);
+  app.use('/studio/*', auth.guard, requireSameOrigin);
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
   // shortcut: a placeholder until the studio editor (WI-6). Moderation is at /studio/comments.
   app.get('/studio', (c) => c.redirect('/studio/comments', 302));
   app.route('/studio', createStudio({ store }));
 
   // Comments and cafe suggestions of the readers (JSON).
-  app.route('/api', createApi({ store, salt: required(env, 'IP_HASH_SALT') }));
+  app.route('/api', createApi({ store, salt }));
 
   // The reader pages. The old site's stop URLs (/coffee/<slug>/) stay the same. A page of an
   // id that the tour does not have answers 404 (the app shows its not-found page).

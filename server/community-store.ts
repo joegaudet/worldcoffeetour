@@ -2,7 +2,7 @@
 import { neon } from '@neondatabase/serverless';
 
 export type CommentState = 'pending' | 'approved' | 'removed';
-export type RateKind = 'comment' | 'suggestion';
+export type RateKind = 'comment' | 'suggestion' | 'login';
 
 export interface PublicComment {
   id: string;
