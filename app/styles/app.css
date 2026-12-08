@@ -872,11 +872,11 @@ kbd {
   padding-inline: 0.6rem;
 }
 
+/* Years and marks share the center line of the mode switch; a taller mark grows both ways. */
 .dock-timeline {
-  align-items: flex-end;
+  align-items: center;
   gap: 3px;
   height: 2.1rem;
-  padding-bottom: 0.25rem;
 }
 
 .dock-tick {
