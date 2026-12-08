@@ -1,6 +1,6 @@
 {
   "extends": "@ember/app-tsconfig",
-  "include": ["app", "client", "tests", "types", "server", "scripts"],
+  "include": ["app", "client", "studio", "tests", "types", "server", "scripts"],
   "compilerOptions": {
     "allowJs": true,
     "paths": {

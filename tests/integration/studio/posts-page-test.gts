@@ -1,0 +1,122 @@
+import { module, test } from 'qunit';
+import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
+import { render } from '@ember/test-helpers';
+import { ember } from '@harnessed-ts/ember';
+import PostsPage from '../../../studio/posts-page';
+import type { StudioPostList } from '../../../studio/types';
+import { StudioPostsHarness } from 'worldcoffeetour/tests/harnesses/studio-posts.harness';
+
+const LIST: StudioPostList = {
+  counts: { all: 2, draft: 1, published: 1, archived: 0 },
+  posts: [
+    {
+      id: 'b',
+      slug: 'b',
+      title: 'Fitting that the first stop on the  in Valpo happened to be',
+      caption: 'Fitting that…',
+      status: 'draft',
+      rating: null,
+      visited: '2025-09-12',
+      cafe: 'Cup of joe at analog',
+      city: null,
+      country: null,
+      photos: 7,
+      cover: null,
+      hasStory: false,
+      pinned: false,
+      needs: ['title', 'cafe', 'rating'],
+    },
+    {
+      id: 'a',
+      slug: 'a',
+      title: 'WIP Coffee',
+      caption: 'A good cup',
+      status: 'published',
+      rating: '5',
+      visited: '2025-08-29',
+      cafe: 'WIP Coffee',
+      city: 'Valparaíso',
+      country: 'Chile',
+      photos: 1,
+      cover: null,
+      hasStory: false,
+      pinned: true,
+      needs: ['story'],
+    },
+  ],
+};
+
+module('Integration | Studio | posts page', function (hooks) {
+  setupRenderingTest(hooks);
+
+  test('it shows the posts in a grid, with the place, the rating and what each still needs', async function () {
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    const grid = page.grid();
+    await grid.rowCount.should.equal(2);
+    await grid.cell(0, 'Title').text.should.contain('Valpo');
+    await grid
+      .cell(0, 'Place')
+      .text.should.equal('Cup of joe at analog · no pin yet');
+    await grid.cell(0, 'Needs').text.should.match(/^title\s+cafe\s+rating$/);
+    await grid.cell(0, 'Status').text.should.equal('Draft');
+    await grid.cell(1, 'Place').text.should.equal('Valparaíso, Chile');
+    await grid.cell(1, 'Rating').text.should.equal('5');
+  });
+
+  test('the status buttons show the counts, and a click asks for that status', async function (assert) {
+    const picked: string[] = [];
+    const onStatus = (s: string) => picked.push(s);
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{onStatus}}
+          @onSearch={{noop}}
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    await page.statuses.should.deep.equal([
+      { label: 'All 2', on: true },
+      { label: 'Drafts 1', on: false },
+      { label: 'Published 1', on: false },
+      { label: 'Archived 0', on: false },
+    ]);
+    await page.pickStatus(/^Drafts/);
+    assert.deepEqual(picked, ['draft']);
+  });
+
+  test('the search box asks for the words', async function (assert) {
+    const searched: string[] = [];
+    const onSearch = (q: string) => searched.push(q);
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{onSearch}}
+        />
+      </template>,
+    );
+    await new StudioPostsHarness(ember()).search('valpo');
+    assert.strictEqual(searched.at(-1), 'valpo');
+  });
+});

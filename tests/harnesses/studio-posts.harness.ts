@@ -1,0 +1,46 @@
+import {
+  ComponentHarness,
+  createQuery,
+  role,
+  testId,
+} from '@harnessed-ts/core';
+import type { Query, Selector } from '@harnessed-ts/core';
+import { GridHarness } from '@ember-lattice/test-support';
+import { host } from './host';
+
+/** The posts page of the studio (studio/posts-page.gts). */
+export const StudioPostsHarness = host(
+  testId('studio-posts'),
+  class StudioPostsHarness extends ComponentHarness {
+    #q(selector: Selector, scope: Selector[] = []): Query {
+      return createQuery(this._env, [...this._scope, ...scope], selector);
+    }
+
+    /** The posts grid (Lattice). */
+    grid(): GridHarness {
+      return GridHarness.named(this._env, 'Posts', this._scope);
+    }
+
+    /** The status choices (radios of a Joinery toggle group), as "Label count", and which is on. */
+    async statuses(): Promise<{ label: string; on: boolean }[]> {
+      const out = [];
+      for (const b of await this.#q(role('radio'), [
+        testId('studio-status'),
+      ]).all())
+        out.push({
+          label: (await b.text()).replace(/\s+/g, ' ').trim(),
+          on: (await b.attribute('aria-checked')) === 'true',
+        });
+      return out;
+    }
+
+    async pickStatus(name: RegExp): Promise<void> {
+      await this.#q(role('radio', { name }), [testId('studio-status')]).click();
+    }
+
+    async search(words: string): Promise<void> {
+      await this.#q(role('searchbox', { name: 'Search posts' })).fill(words);
+    }
+  },
+);
+export type StudioPostsHarness = InstanceType<typeof StudioPostsHarness>;

@@ -9,6 +9,8 @@ import { createStudioAuth } from './studio-auth';
 import * as simpleWebAuthn from '@simplewebauthn/server';
 import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
+import { memoryPosts, type PostsStore } from './posts-store';
+import { createStudioApi } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
 
@@ -37,6 +39,17 @@ export const SHARE_META = [
 ].join('');
 
 const TOUR_TTL_MS = 60_000;
+
+/** The page of the studio app: the theme, the styles and the app script, and an empty body. */
+function studioShell(assets: ServerOptions['assets']): string {
+  const styles = (assets?.styles ?? [])
+    .map((href) => `<link rel="stylesheet" href="${href}">`)
+    .join('');
+  const scripts = (assets?.scripts ?? [])
+    .map((src) => `<script type="module" src="${src}"></script>`)
+    .join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}</head><body>${scripts}</body></html>`;
+}
 
 /** True when the tour has the page of this path. */
 function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
@@ -68,6 +81,8 @@ export interface ServerOptions {
   passkeys?: PasskeyStore;
   /** The WebAuthn checks. Default: @simplewebauthn/server. */
   webauthn?: WebAuthn;
+  /** The posts of the studio. Default: none, in memory. */
+  posts?: PostsStore;
   env: Env;
   /** Tags of the browser build, from the Vite manifest. */
   assets?: { styles?: string[]; scripts?: string[]; head?: string };
@@ -85,6 +100,7 @@ export function createServer({
   store,
   passkeys = memoryPasskeys(),
   webauthn = simpleWebAuthn,
+  posts = memoryPosts([]),
   env,
   assets,
 }: ServerOptions) {
@@ -141,9 +157,12 @@ export function createServer({
   app.use('/studio/*', auth.guard);
   app.route('/studio', passkeySignIn.manage);
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
-  // shortcut: a placeholder until the studio editor (WI-6). Moderation is at /studio/comments.
-  app.get('/studio', (c) => c.redirect('/studio/comments', 302));
+  app.route('/studio/api', createStudioApi({ posts }));
   app.route('/studio', createStudio({ store }));
+  // The other studio pages are the Ember app, in the browser only: no server render, no tour.
+  const shell = studioShell(assets);
+  app.get('/studio', (c) => c.html(shell));
+  app.get('/studio/*', (c) => c.html(shell));
 
   // Comments and cafe suggestions of the readers (JSON).
   app.route('/api', createApi({ store, salt }));
