@@ -8,12 +8,51 @@ importers:
 
   .:
     dependencies:
+      '@cfworker/json-schema':
+        specifier: ^4.1.8
+        version: 4.1.8
+      '@dovetail-ts/core':
+        specifier: 1.1.1
+        version: 1.1.1(@real-enums/core@2.3.1)
+      '@dovetail-ts/crdt':
+        specifier: 1.1.1
+        version: 1.1.1
+      '@dovetail-ts/crdt-yjs':
+        specifier: 1.1.1
+        version: 1.1.1
+      '@dovetail-ts/ember':
+        specifier: 1.1.1
+        version: 1.1.1(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.1)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/starter-kit@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@warp-drive/core@5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))(yjs@13.6.33)
+      '@dovetail-ts/server':
+        specifier: 1.1.1
+        version: 1.1.1
+      '@ember-formwright/ember':
+        specifier: 4.2.0
+        version: 4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-formwright/json-schema':
+        specifier: 4.2.0
+        version: 4.2.0(@babel/core@7.29.17)(@ember-formwright/ember@4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1)))(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/core':
+        specifier: 1.2.0
+        version: 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/ember':
+        specifier: 1.2.0
+        version: 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/theme':
+        specifier: 1.2.0
+        version: 1.2.0(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1)))
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@meridian-ts/core':
+        specifier: 1.2.0
+        version: 1.2.0
       '@meridian-ts/ember':
         specifier: 1.2.0
         version: 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))(maplibre-gl@6.21.0)
+      '@meridian-ts/photon':
+        specifier: 1.2.0
+        version: 1.2.0
       '@neondatabase/serverless':
         specifier: ^1.2.2
         version: 1.2.2
@@ -26,6 +65,33 @@ importers:
       '@scribe-ts/palette':
         specifier: 1.0.0
         version: 1.0.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@simplewebauthn/browser':
+        specifier: 14.0.0
+        version: 14.0.0
+      '@simplewebauthn/server':
+        specifier: 14.1.0
+        version: 14.1.0
+      '@tiptap/core':
+        specifier: 3.35.2
+        version: 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/extension-collaboration':
+        specifier: 3.35.2
+        version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
+      '@tiptap/extension-collaboration-caret':
+        specifier: 3.35.2
+        version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))
+      '@tiptap/markdown':
+        specifier: 3.35.2
+        version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/pm':
+        specifier: 3.35.2
+        version: 3.35.2
+      '@tiptap/starter-kit':
+        specifier: 3.35.2
+        version: 3.35.2
+      '@tiptap/y-tiptap':
+        specifier: ^3.3.2
+        version: 3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@vercel/blob':
         specifier: ^2.9.0
         version: 2.9.0
@@ -35,6 +101,12 @@ importers:
       maplibre-gl:
         specifier: ^6.21.0
         version: 6.21.0
+      micromark:
+        specifier: 4.0.3
+        version: 4.0.3
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
     devDependencies:
       '@babel/core':
         specifier: ^7.29.13
@@ -57,9 +129,15 @@ importers:
       '@babel/runtime':
         specifier: ^7.29.13
         version: 7.29.17
+      '@dovetail-ts/test-support':
+        specifier: 1.1.1
+        version: 1.1.1(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@ember-joinery/ember':
         specifier: 1.1.0
         version: 1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/test-support':
+        specifier: 1.2.0
+        version: 1.2.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@glimmer/component@2.2.1)(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(ember-source@7.4.2(@glimmer/component@2.2.1))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@ember/app-tsconfig':
         specifier: ^2.1.0
         version: 2.1.0
@@ -902,6 +980,9 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
+  '@cfworker/json-schema@4.1.8':
+    resolution: {integrity: sha512-VwbbNDbsYFimYnp9xSdm37HwWj8EAomlWWdPB37wzxUF6CREMB5jXvJB2+/EwLiOVmbyotefzWekLWCwVhMM8Q==}
+
   '@cnakazawa/watch@1.0.4':
     resolution: {integrity: sha512-v9kIhKwjeZThiWrLmj0y17CWoyddASLj9O2yvbZkbvw/N3rWOYy9zkV66ursAoVr0mV15bL8g0c4QZUE6cdDoQ==}
     engines: {node: '>=0.1.95'}
@@ -979,8 +1060,98 @@ packages:
     peerDependencies:
       postcss-selector-parser: ^7.1.1
 
+  '@dovetail-ts/core@1.1.1':
+    resolution: {integrity: sha512-EQsxJNfxeYV0L6Ez1Lub0HHbrFSaNK1qwkzg+iSRqOvoZPPNI+F0Zib61tEyv3h/fkZz6P7gNqncVqL76Ho5mw==}
+    engines: {node: '>=22.12.0'}
+
+  '@dovetail-ts/crdt-yjs@1.1.1':
+    resolution: {integrity: sha512-01KiMio29GsGu3+2tqCbR9W2TVwvE8yhUxLi9Lzmk0ydiAHAHgYedMs1yegCjRLZoCLwD4PHNRFq/2VhbDaPYA==}
+    engines: {node: '>=22.12.0'}
+
+  '@dovetail-ts/crdt@1.1.1':
+    resolution: {integrity: sha512-zy4Hnub1Hmrx4BnFG2vvwoot1MP/VtPtVn5/KJ21T5YoCiHc8SgQV632WyExIkR1kEjSnPJD7OXm3Vdd/UD1XA==}
+    engines: {node: '>=22.12.0'}
+
+  '@dovetail-ts/ember@1.1.1':
+    resolution: {integrity: sha512-0752XFU/7F+FGmWacgMTv8E3dTuUGvXbEpZhsXosax5HXkWIn7Yx1cyxszs5PldQuXDuqsYw1jKIBFeppSEB+w==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@glimmer/component': '>= 2.0.0'
+      '@tiptap/core': ^3.35.1
+      '@tiptap/extension-collaboration': ^3.35.1
+      '@tiptap/extension-collaboration-caret': ^3.35.1
+      '@tiptap/pm': ^3.35.1
+      '@tiptap/starter-kit': ^3.35.1
+      '@tiptap/y-tiptap': ^3.3.1
+      ember-source: '>= 6.12.0'
+      yjs: ^13.6.33
+
+  '@dovetail-ts/protocol@1.1.1':
+    resolution: {integrity: sha512-4rPUoX4v10gVr3qOFNwRGCgCa9gnArt/KVAQA/k1C43KnpY3GXLnDWLbDHU9rikPUlwOt8+Ri3e5T0lo3aABlg==}
+    engines: {node: '>=22.12.0'}
+
+  '@dovetail-ts/server@1.1.1':
+    resolution: {integrity: sha512-msVryyu02O5rbZ6UWtF5mEzSLzPTpfcRalHdhM7LsTVHFPdRDdq0klaiY9lDhh8jGKKD8gfvDZfnj1r7jM/Gxg==}
+    engines: {node: '>=22.12.0'}
+
+  '@dovetail-ts/test-support@1.1.1':
+    resolution: {integrity: sha512-I7dBJIytVM/vucNqSSqSj2ZRQao1tHIBoQcteumx3CHHw3QKK0HEOdurzzKhZYfeJVX1PFYm3bS88eazfKCxCw==}
+    engines: {node: '>=22.12.0'}
+
+  '@dovetail-ts/tiptap@1.1.1':
+    resolution: {integrity: sha512-yN08C0lCI6JxsjwAYfYrEnN2SXxxxEdBSLfxERt1eGWHh6/oqOgJRUYzboGagI+P7iQQRMDLvU5FLIJRQSFVDg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@dovetail-ts/crdt-loro': 1.1.1
+      '@dovetail-ts/crdt-yjs': 1.1.1
+      '@tiptap/core': ^3.0.0
+      '@tiptap/extension-collaboration': ^3.35.1
+      '@tiptap/extension-collaboration-caret': ^3.35.1
+      '@tiptap/pm': ^3.0.0
+      '@tiptap/y-tiptap': ^3.3.1
+      loro-crdt: ^1.19.1
+      loro-prosemirror: ^0.4.4
+      yjs: ^13.6.33
+    peerDependenciesMeta:
+      '@dovetail-ts/crdt-loro':
+        optional: true
+      '@dovetail-ts/crdt-yjs':
+        optional: true
+      '@tiptap/extension-collaboration':
+        optional: true
+      '@tiptap/extension-collaboration-caret':
+        optional: true
+      '@tiptap/y-tiptap':
+        optional: true
+      loro-crdt:
+        optional: true
+      loro-prosemirror:
+        optional: true
+      yjs:
+        optional: true
+
+  '@dovetail-ts/warp-drive@1.1.1':
+    resolution: {integrity: sha512-/RUKiABZqoq0sE5KiBp7pLyvmaxRYBoZB0aH8L+U1cn0ZkMMG6IC6e7FxDZLd8ZIebgokKpAzvBsqV2qq7G1tg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@warp-drive/core': ^5.8.0
+
   '@ember-data/rfc395-data@0.0.4':
     resolution: {integrity: sha512-tGRdvgC9/QMQSuSuJV45xoyhI0Pzjm7A9o/MVVA3HakXIImJbbzx/k/6dO9CUEQXIyS2y0fW6C1XaYOG7rY0FQ==}
+
+  '@ember-formwright/ember@4.2.0':
+    resolution: {integrity: sha512-9/tLqouAxw2fHlt2lKsWUHCbG8Ns+1q2ptj531weURkMGqLRCNw/9nr57yzPWU+Glw9Bdnphja+N7qi925jglQ==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@glimmer/component': '>= 2.0.0'
+      ember-source: '>= 6.12.0'
+
+  '@ember-formwright/json-schema@4.2.0':
+    resolution: {integrity: sha512-CNqSVSoa7uhEaUylraIIL/vIYwIImSQi+7WXt6Chvx2Jaw0hocV4PoKdsm3SffEOq9n9zy27Q0u9DOg7+KkMXQ==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@ember-formwright/ember': ^4.2.0
+      ember-source: '>= 6.12.0'
 
   '@ember-joinery/ember@1.1.0':
     resolution: {integrity: sha512-LtXtS0kk2oTUQ24/cadSURt/8JM1LFC43NYHKtxcFUlEM3iBzgAjS6ME7G4FOB0AgGUd0aewez9cqOxNspdN8Q==}
@@ -991,6 +1162,51 @@ packages:
 
   '@ember-joinery/primitives@1.1.0':
     resolution: {integrity: sha512-k+ZNaN/66S5S0XO4amYTb0l7g4Slsyc2vuCB+lz1NaCK3hYXj16xDi/JykGjmWqvrYycmKSFDzYy+H22DmoAbQ==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@glimmer/component': '>= 2.0.0'
+      ember-source: '>= 6.12.0'
+
+  '@ember-lattice/core@1.2.0':
+    resolution: {integrity: sha512-t7TBn2aQhhRLWys3KnE5caIA/rHz0hvqN88gAjYWal6v3xWXCMlv/1TOjyF+eNzPLZzpm2+4RlX0CgmplL26Kg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@glimmer/component': '>= 2.0.0'
+      ember-source: '>= 6.12.0'
+
+  '@ember-lattice/data@1.2.0':
+    resolution: {integrity: sha512-k6BEhmrUU278+b21AXHgTOMNFKJSGNIdC7cUwn4AqyktgWUgZtGY52y5EMES9ny7ALTgsZ77w1nXW0KyeHRQYg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@glimmer/component': '>= 2.0.0'
+      ember-source: '>= 6.12.0'
+
+  '@ember-lattice/ember@1.2.0':
+    resolution: {integrity: sha512-SMYhQpbEsr4slZSteI+0ZJEMQ79e8snic37kB8DKeHG1mpJhaBqKWGHoHjK9OgL7oI/DW5OyL6unkqZmmNMXiA==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@glimmer/component': '>= 2.0.0'
+      ember-source: '>= 6.12.0'
+
+  '@ember-lattice/protocol@1.2.0':
+    resolution: {integrity: sha512-q+4Ld7B6UxWrsU1vLhYmduDWWZ/2tJLHu7vv3of4XDn/nn5OWcRU2f8ghpfqHsJSuoZA0SDcfBNp2WfLYDwu1w==}
+    engines: {node: '>=22.12.0'}
+
+  '@ember-lattice/test-support@1.2.0':
+    resolution: {integrity: sha512-sA7702rx5fkOm1UJHRF+4C829RlB83FC1+Lwejfp/f7RSEOfy3by3MKifUPVIDe8HkbOdmOurvE+P4yT3AbBSQ==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@glimmer/component': '>= 2.0.0'
+      ember-source: '>= 6.12.0'
+
+  '@ember-lattice/theme@1.2.0':
+    resolution: {integrity: sha512-HF8U6f92RE55vvLroUhuFpuiMo7nfaCUL5yvnoJiUdOkBaPHruz4l0MbN2n7oI7wzInol4IkNZ+aBvmdvyqVcA==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@ember-joinery/ember': '>= 1.0.1'
+
+  '@ember-lattice/virtual@1.2.0':
+    resolution: {integrity: sha512-5N6Fm204UjVg/NfNCcX0Io/qXQeM7abyhgF3OucT+IybNNsPEG/OuVmU3fUYHcKrIqZe6ZIquE0w5J9wynyqIg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@glimmer/component': '>= 2.0.0'
@@ -1211,6 +1427,23 @@ packages:
       typescript:
         optional: true
 
+  '@harnessed-ts/dom@0.11.0':
+    resolution: {integrity: sha512-O8DiiniUzOYGcju7RvIsl3DFPnv+/8PkHyTB2koelcrf8kVJE2ZwbnVul6wR/FDl/mVCb7uVsWBMpQ0VD0jHDg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@mswjs/interceptors': '>=0.39'
+      '@testing-library/dom': '>=10'
+      '@testing-library/user-event': '>=14'
+      '@types/bun': '>=1.2'
+      vitest: '>=2'
+    peerDependenciesMeta:
+      '@mswjs/interceptors':
+        optional: true
+      '@types/bun':
+        optional: true
+      vitest:
+        optional: true
+
   '@harnessed-ts/ember@0.11.0':
     resolution: {integrity: sha512-dvsQZPiwEkKz0XOs6Ih3HqkHmlkWx7RPfmnM9B7ZEkzYUk7Wnj1JPeDf1uIKNpJvqAl4Ub9LXavjworatMtCQA==}
     engines: {node: '>=22.12.0'}
@@ -1252,6 +1485,9 @@ packages:
   '@harnessed-ts/should@0.11.0':
     resolution: {integrity: sha512-F9xM/sCBP368d99DGfo0nqyWm1yCc7ju2FeK46LVt3dxu9gLvto1xnDvIoppItBnaz8JYdoJRiG3am39viH1PA==}
     engines: {node: '>=22.12.0'}
+
+  '@hexagon/base64@1.1.28':
+    resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -1460,6 +1696,9 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
+  '@levischuck/tiny-cbor@0.2.13':
+    resolution: {integrity: sha512-cGi6gJbe8/gC11KLNeBSUlq6jyuPTO4xQWka+8xn3m3JROdW062nu/x156z/7N4TnhMMBKSNOOpNw7++prLr5Q==}
+
   '@lint-todo/utils@13.1.1':
     resolution: {integrity: sha512-F5z53uvRIF4dYfFfJP3a2Cqg+4P1dgJchJsFnsZE0eZp0LK8X7g2J0CsJHRgns+skpXOlM7n5vFGwkWCWj8qJg==}
     engines: {node: 12.* || >= 14}
@@ -1504,6 +1743,21 @@ packages:
       '@glimmer/component': '>= 2.0.0'
       ember-source: '>= 5.12.0'
       maplibre-gl: '>= 5.0.0'
+
+  '@meridian-ts/photon@1.2.0':
+    resolution: {integrity: sha512-mq9aZeLk/7hH9zsMK/RVkrelQ8KrFF456ZmnqcVS882NR0olLt2MZAwC9HKq3Rlehg96Ux4XdWzIYdwYuTiEbA==}
+    engines: {node: '>=22.12.0'}
+
+  '@millwork-ts/core@1.1.1':
+    resolution: {integrity: sha512-R8XQdYx0n7fSHGzZhJjNMCtg7Yk4eiysvKjWyNqFApKwgQLoEExd7NSWFxT4FhOve5ORuBVKd0mW6B28tVpRug==}
+    engines: {node: '>=22.12.0'}
+
+  '@millwork-ts/warp-drive@1.1.1':
+    resolution: {integrity: sha512-09Be1z81Z2EL2hdW3CR/AIok6EHfkqvFiRFcRNx4P28yMcDr5YmRP4FMbHukxiu431REZD7J6+pOs+i0pZ976g==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@millwork-ts/core': ^1.1.1
+      '@warp-drive/core': ^5.8.0
 
   '@napi-rs/wasm-runtime@1.2.7':
     resolution: {integrity: sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ==}
@@ -1667,6 +1921,65 @@ packages:
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
+
+  '@peculiar/asn1-android@2.11.1':
+    resolution: {integrity: sha512-AuUBRDNdWrgtnuJGXARa0Xdtq6OAD8GqezDQz6Qka7kyynMo9fzkcrtpBEHuX984uEB570BrhMZfJfkUDfpQfw==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-asym-key@2.11.1':
+    resolution: {integrity: sha512-YtXR0FbDtjHuNGvWXD4HFE7th5xYwG67O+ApDH/FZsjj5MOrWHzDvqwZ1vm6uFUJtMAkUDcF6VMPGOJ5gnLyUA==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-cms@2.11.1':
+    resolution: {integrity: sha512-Bk+oatE62dW0Tzzpfk6vdQxfGGEfvuGdWgmijnKjcv7HqZCJISs85z4zw2uDArrk+R1Oel1wts/BBl7HHrtAcA==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-csr@2.11.1':
+    resolution: {integrity: sha512-KVfbXaKng8886/tOPG55t5K1XkTkGbR4amjIJzytXWobFU5nZgw/sKnSpa1hxP17nUSsrOF/7Mt9WUYeyLsi6Q==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-ecc@2.11.1':
+    resolution: {integrity: sha512-7MSNji77fQa/oN3WAfwagMy8EoJFg50sW4hZ1dtr0zU1BSugit0I2DGpIdPhvkNplopQhz5bogxpn1077eaamA==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-pfx@2.11.1':
+    resolution: {integrity: sha512-2SN2z8qkc2hk/GgTYA8RN54wtsCDZShg9gI2Mq1vLhdj1adcv5fhTbiEmExZUaAMqlizxiEpULQDfHM5iYtn1g==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-pkcs8@2.11.1':
+    resolution: {integrity: sha512-HqsSrnpQghRp9SM9QSmR6fa4z/BNktnKq7928+oq4qF0VAnuHZ4cyePKvcxh9fP4taBCP/WHNItlVNsYaQm2qw==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-pkcs9@2.11.1':
+    resolution: {integrity: sha512-OHFkTg8D2zYafILqFE4KPbqX8srpvd3diGDc2h2cduumawc765mOHGcuFMGvLWlL2bbCMWMmMSCtlXptsOuiPA==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-rsa@2.11.1':
+    resolution: {integrity: sha512-6KwKGjulF489CpidZqkogNgLj6oGzgC4BL2FClM8PuJQ4t5NqT4q4a6A4vrSxBIBhMnL8hGYkLOpbVw0Vq38Tw==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-schema@2.11.1':
+    resolution: {integrity: sha512-jaU9OaCcbZUdyXx9hMETZB9xoNmxTGjOGFqd3cOwKFkpKnyKd9WxF3uqj4PvX4cyOMP9bSdHg5YyML2qtx/d/g==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-x509-attr@2.11.1':
+    resolution: {integrity: sha512-n7RKFrbTzt8pGBlZ90kmKEn1qsLTTyw7lrvHMK0xsA42kQugPk/GXYpNbEcl7DkkdVsU/one5UX7KQPfxLj8vQ==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-x509-post-quantum@2.11.1':
+    resolution: {integrity: sha512-yD/pxCQ97nzwF7MGAW4kRd1WVLiMPhD39HxOnAr38DfGFwbpVhPnMbq+r6WX0XUrxn4w8ulsTdUafwVl46igLA==}
+    engines: {node: '>=14'}
+
+  '@peculiar/asn1-x509@2.11.1':
+    resolution: {integrity: sha512-SXU4/X6B3FquqQAN6ARI0bFDUV7+L1WlvPEPMKzEMkstd2D7UyM0r93fv241+OjdhqAKYGx5MvV3gzZMAp0APA==}
+    engines: {node: '>=14'}
+
+  '@peculiar/utils@2.0.3':
+    resolution: {integrity: sha512-+oL3HPFRIZ1St2K50lWCXiioIgSoxzz7R1J3uF6neO2yl1sgmpgY6XXJH4BdpoDkMWznQTeYF6oWNDZLCdQ4eQ==}
+
+  '@peculiar/x509@2.2.0':
+    resolution: {integrity: sha512-adpW58ySPQMOUPv8pTKT3RIyCFqfUFt8X05ukPdtkQToXDVr8dMtxuenik1yx8tNFTbpApWsM/Hi5SzlIx48+Q==}
+    engines: {node: '>=20.0.0'}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -1846,6 +2159,17 @@ packages:
   '@simple-dom/interface@1.4.0':
     resolution: {integrity: sha512-l5qumKFWU0S+4ZzMaLXFU8tQZsicHEMEyAxI5kDFGhJsRqDwe0a7/iPA/GdxlGyDKseQQAgIz5kzU7eXTrlSpA==}
 
+  '@simplewebauthn/browser@14.0.0':
+    resolution: {integrity: sha512-1odWVqeEBTl7lJ9zMKLEsmTlnyrDO5iRcTvfMKKk1WThUnp/i8JJdffdj2icP+tty159s4PgwE3BiMoEW9NFow==}
+
+  '@simplewebauthn/server@14.1.0':
+    resolution: {integrity: sha512-HPRRBR4Vzr45+RVvbmf6JuCfGdYYcSs4Pnnnp9YSY2IABa4JKnG+wxybczoB7rmdLCOMS/mbBa2ZL/Bcz58UlA==}
+    engines: {node: '>=22.0.0'}
+
+  '@sindresorhus/is@7.2.0':
+    resolution: {integrity: sha512-P1Cz1dWaFfR4IR+U13mqqiGsLFf1KbayybWwdd2vfctdV6hDpUkgCY0nKOLLTMSoRd/jJNjtbqzf13K8DCCXQw==}
+    engines: {node: '>=18'}
+
   '@sindresorhus/is@8.1.0':
     resolution: {integrity: sha512-2SX/1jW6CIMAiebvVv5ZInoCEuWQmMyBoJXXGC6Vjakjp/fpxP5eHs7/V6WKuPEIbuK06+VpjH+vjLQhr98rDQ==}
     engines: {node: '>=22'}
@@ -1856,6 +2180,9 @@ packages:
 
   '@socket.io/component-emitter@3.1.2':
     resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
+
+  '@standard-schema/spec@1.1.0':
+    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
   '@switchyard-ts/core@0.3.0':
     resolution: {integrity: sha512-TWnFjhCMKkSZu4RIfXBC/JO5rCq+/ZoaehusVemArBIV4IXP5T+L6UWD01FZh72oHUpKV2dUIiZRLR0o/8u5jA==}
@@ -1907,6 +2234,163 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
+  '@tiptap/core@3.35.2':
+    resolution: {integrity: sha512-6Fndv0Pz1pEMneVUzwtf+RpwrU+6YzjR9Ic7JOdSJzHsI+Q6LJwT7Q/hTvkmYdYQLr9FnG4F4VSUO7Gznqalqw==}
+    peerDependencies:
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-blockquote@3.35.2':
+    resolution: {integrity: sha512-Uq8DcuI6qfTxY/6TAIa4KmuyXJYnRvi1pth29SvKzvtp/3rzG7N+6rKX/QMeJ23Tt5uxbCw8d01/isd38i6+0A==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-bold@3.35.2':
+    resolution: {integrity: sha512-8rdYAdbIdG4PG0XlIidE55DahtFwQ+CXb3G4CEekxG0LE9+kalqqeZS25BLsp9PJFgZ9U/O3vTR8A1UdMjsZLA==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-bullet-list@3.35.2':
+    resolution: {integrity: sha512-up+q1GAVw7BXYTC6gAytTld3l/6VUfJnnoIFDzeE+Z816uHaesif/ip3wzVFCt6iBRMSSPBY8hA7D65KDUnxGw==}
+    peerDependencies:
+      '@tiptap/extension-list': 3.35.2
+
+  '@tiptap/extension-code-block@3.35.2':
+    resolution: {integrity: sha512-IysBUh8QUlRrY2cTDXTo6EEn4CjrNxtEirv/zTiP2hKi3c43mxCh5IYrkqRWdbs3w5K+xQBy/VS7azvU7qJcgA==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-code@3.35.2':
+    resolution: {integrity: sha512-Sho3xUIXIisthI5IoGG03HaX1x0yHhKw4VjM5xW7CWogOWqrHA+2WKBSckgB9VT5nE93NCfeJINGfNrorg0iaA==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-collaboration-caret@3.35.2':
+    resolution: {integrity: sha512-gNzp9iudbuqCJmeiE7c6AYFFBeuL0vGARh+6ZRAAeCzcZZBqzQkOWvEPXn7Ko1oVC1l3JfAgsp3xIc3N5jUSMA==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+      '@tiptap/y-tiptap': ^3.0.7
+
+  '@tiptap/extension-collaboration@3.35.2':
+    resolution: {integrity: sha512-LOhyiWTujljqX1XN4YUibioJjNmEicNsvoZ8N5MlmnNCmW7hF9mFLsOgz/O0ABtbbDEERT835gJgUqqQgn6Okg==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+      '@tiptap/y-tiptap': ^3.0.7
+      yjs: ^13
+
+  '@tiptap/extension-document@3.35.2':
+    resolution: {integrity: sha512-6AcnXLNrpYuW/xe3JBlbznfnEO8T2gkmkFXm8e8v2MLFIgfE6f8IoRJ0/LGTU7HhePKdlTIdzENSZ1Q1qhjKyg==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-dropcursor@3.35.2':
+    resolution: {integrity: sha512-+hk7fREsNa5I3Hxu+F5c+cXlA9iogONk+rNa2w0q7Qha+R0uDgd9VHzWXeqaB+516HF0mKLuY0XzudNXC/THKA==}
+    peerDependencies:
+      '@tiptap/extensions': 3.35.2
+
+  '@tiptap/extension-gapcursor@3.35.2':
+    resolution: {integrity: sha512-VQqd6DDnhWeg3o+5yCJzVwFB8yEyqTjOTnr3Ma+CacF8YmsDFFMFQkpujcXCy2LL3YvirmW32lYbAnBC5g30sQ==}
+    peerDependencies:
+      '@tiptap/extensions': 3.35.2
+
+  '@tiptap/extension-hard-break@3.35.2':
+    resolution: {integrity: sha512-73LTy2KobM9sMRESmjX98y8roCmNhLtQ6K7wc9Hr6vIsUx3eiUY8IN2KvCuiuDbIMHVzsvlyI8ikwOX12arcbA==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-heading@3.35.2':
+    resolution: {integrity: sha512-8d1vlvYWFb70bEI0udMKUYMpo3HDoJhXLHgYXUCrfGSdP6IJWJGYHf6VCgSZR5qwFOks4BD8qQ2U7m9qoCNiUg==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-horizontal-rule@3.35.2':
+    resolution: {integrity: sha512-/MdHcSstsVQssg5PMm+DowEoak/fFx5+H6SJag8QBIvdpoXj1qo4lfaA0dXBtKanxkPrUwij+HVSzRSQXwxxeQ==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-italic@3.35.2':
+    resolution: {integrity: sha512-YwYqP23v/5+vwvIqWndu50RiU/ICBSuR0J+UAi+U8PxthqVXxOgDwF4Bq6DoyfnRrP8ijHSD79ph7NgQ5NX1KQ==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-link@3.35.2':
+    resolution: {integrity: sha512-3IL7lo1GBskwsoSyyAFDXLnAEYrbwnWgi3w+J/5h6hpXYgGXk4Pp+um5qLf4zJSfKZFKeF48iEvA7FhFO6pRtQ==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-list-item@3.35.2':
+    resolution: {integrity: sha512-KCi3ltV/YEtwp3AFVm/zdCXjm+GmCKIq51IQQ+U8X3WpsCFeUiswUcxYzMQ8xchlGHA1pXFbAj1ezZ/AFF+LkQ==}
+    peerDependencies:
+      '@tiptap/extension-list': 3.35.2
+
+  '@tiptap/extension-list-keymap@3.35.2':
+    resolution: {integrity: sha512-wSwgSPxeXvVaHbF/MNplMVgbHCqompW6/Gs491NoNGnKheTf1fE3KUjWN5yoK5YaGOvsnhjXQFJPo7yjVrP5KQ==}
+    peerDependencies:
+      '@tiptap/extension-list': 3.35.2
+
+  '@tiptap/extension-list@3.35.2':
+    resolution: {integrity: sha512-QRHRHt3/DedhIgH03r1u66P6FbW80Ok7mDLDBfVvTMG/WHdtJcns5F0pCfkp1mhS6djBjpMBunWT2B/x5/zXUw==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-ordered-list@3.35.2':
+    resolution: {integrity: sha512-oq7ZPEepVvuSxCjdgguYRWcIQhIPjaDeLqv/jPQTOOF1Ko+HtRfQevs+4mL9+Afcjs0foNYiMEbb/yYlERRs7A==}
+    peerDependencies:
+      '@tiptap/extension-list': 3.35.2
+
+  '@tiptap/extension-paragraph@3.35.2':
+    resolution: {integrity: sha512-vV8LbapkldJUcDeqhZ3j1J5hcjqwZC3QWh2dkRDY3EWWIQ1E/AxIy/P3egSl4/bUL4NGH2hgpf+lbtAPxTBxug==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-strike@3.35.2':
+    resolution: {integrity: sha512-lDdhjOIUuCEYbSEZp6O0IbqI7N0HXTlY4ttFCB93u8z1hEBdyv0AF0UIJ9YDYHecpgxT5g80nEdcpr4hF9vp1w==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-text@3.35.2':
+    resolution: {integrity: sha512-b9aehUvpjOidl0OmzIMmoGQt1NSEBCtfHE553b6t19Z0WWUI5UGhUyeVz7FSqK02w446nb+e5V9ukA4fd1QXew==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extension-underline@3.35.2':
+    resolution: {integrity: sha512-/3p6AKKRhUR2fm5QgfrdqQr9JlZXtelMmsa4LOLWue3HvHV41hHoffryTwgNvBD+e5C1tecOsJmYkSqK4+ptvQ==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+
+  '@tiptap/extensions@3.35.2':
+    resolution: {integrity: sha512-0xxjrKEPoSA6O7vzeSYQ8Li/+fephjdDDrtU9jj5OglcWx9MSk9fx6YlCeVE993C1Cj0RAtangP/eWrlwyYnRg==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/markdown@3.35.2':
+    resolution: {integrity: sha512-SVkICp9iYMAU3nnpIQwAkbdrUH7frj2b8TCOXlAW1BkY3lYkWwrSKMixNYrFtrXjhAsjKtBHcAm1P6tFGSEZyQ==}
+    peerDependencies:
+      '@tiptap/core': 3.35.2
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/pm@3.35.2':
+    resolution: {integrity: sha512-7lCaZ79YKAOeRpIiVu6gboTNRsV3AMmD5y7z1WAwmudd7rup0bK7lo+gkRh5IBz1/MCRr8QLBlop5QllpKZ6Pw==}
+
+  '@tiptap/starter-kit@3.35.2':
+    resolution: {integrity: sha512-sz/S0n/R5/C/+KEFjTKpUyxDcYFlkdCkWpVGsoLYooeBeeRdh4OSmW6eK6X8CGuB/FkmhecKncJUYGkNha3EMQ==}
+
+  '@tiptap/y-tiptap@3.3.2':
+    resolution: {integrity: sha512-OF9nvOp/9lD1SlIOQO83bC5M6rmOUYpB7p+GYpO5SCYMj+ojTL8GPaRpfArZ/B3RPrTmq6cOCOx8Wo8vpb8eRg==}
+    peerDependencies:
+      prosemirror-model: ^1.7.1
+      prosemirror-state: ^1.2.3
+      prosemirror-view: ^1.9.10
+      y-protocols: ^1.0.1
+      yjs: ^13.6.13
+
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
@@ -1921,6 +2405,9 @@ packages:
 
   '@types/cors@2.8.19':
     resolution: {integrity: sha512-mFNylyeyqN93lfe/9CSxOGREz8cpzAhH+E93xJ4xWQf62V8sQ/24reV2nyzUWM6H6Xji+GGHpkbLe7pVoUEskg==}
+
+  '@types/debug@4.1.13':
+    resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
@@ -1945,6 +2432,9 @@ packages:
 
   '@types/minimatch@3.0.5':
     resolution: {integrity: sha512-Klz949h02Gz2uZCMGwDUSDS1YBlTdDDgbWHi+81l29tQALUtvz4rAYi5uoVhE5Lagoq6DeqAUlbrHvW/mXDgdQ==}
+
+  '@types/ms@2.1.0':
+    resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
 
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
@@ -2238,6 +2728,10 @@ packages:
 
   array-equal@1.0.2:
     resolution: {integrity: sha512-gUHx76KtnhEgB3HOuFYiCm3FIdEs6ocM2asHvNTkfu/Y09qQVrrVVaOKENmS2KkSaGoxgXNqC+ZVtR/n0MOkSA==}
+
+  asn1js@3.1.0:
+    resolution: {integrity: sha512-HWYi1THkOqguCiO+vwj09ZkQFD2kKEsejYHAYCtX0D80WVdoDnvRc9IukXX/jeb0T9NRWJnRtqwdbHltnFjwXA==}
+    engines: {node: '>=12.0.0'}
 
   assert-never@1.4.0:
     resolution: {integrity: sha512-5oJg84os6NMQNl27T9LnZkvvqzvAnHu03ShCnoj6bsJwS7L8AO4lf+C/XjK/nvzEqQB744moC6V128RucQd1jA==}
@@ -2594,6 +3088,9 @@ packages:
   chalk@5.6.2:
     resolution: {integrity: sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA==}
     engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
+
+  character-entities@2.0.2:
+    resolution: {integrity: sha512-shx7oQ0Awen/BRIdkjkvz54PnEEI/EjwXDSIZp86/KKdbafHh1Df/RYGBhn4hbe2+uKC9FnT5UCEdyPz3ai9hQ==}
 
   chardet@0.7.0:
     resolution: {integrity: sha512-mT8iDcrh03qDGRRmoA2hmBJnxpllMR+0/0qlzjqZES6NdiWDcZkCNAk4rPFZ9Q85r27unkiNNg8ZOiwZXBHwcA==}
@@ -2977,6 +3474,9 @@ packages:
   decimal.js@10.6.0:
     resolution: {integrity: sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==}
 
+  decode-named-character-reference@1.3.0:
+    resolution: {integrity: sha512-GtpQYB283KrPp6nRw50q3U9/VfOutZOe103qlN7BPP6Ad27xYnOIWv4lPzo8HCAL+mMZofJ9KEy30fq6MfaK6Q==}
+
   decorator-transforms@2.4.0:
     resolution: {integrity: sha512-IB+0RqnJpuS7ndH4dVY5dfWTZsrCzN3avWFdjSiET0uT2U24jKywjpVEK97TflnZkZgiSRfmeqc1WfS+1CI23w==}
     peerDependencies:
@@ -3027,6 +3527,9 @@ packages:
   detect-newline@4.0.1:
     resolution: {integrity: sha512-qE3Veg1YXzGHQhlA6jzebZN2qVf6NX+A7m7qlhCGG30dJixrAQhYOsJjsnBjJkCSmuOPpCk30145fr8FV0bzog==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
+
+  devlop@1.1.0:
+    resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
   diff@8.0.4:
     resolution: {integrity: sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==}
@@ -3457,6 +3960,10 @@ packages:
   extract-stack@2.0.0:
     resolution: {integrity: sha512-AEo4zm+TenK7zQorGK1f9mJ8L14hnTDi2ZQPR+Mub1NX8zimka1mXpV5LpH8x9HoUmFSHZCfLHqWvp0Y4FxxzQ==}
     engines: {node: '>=8'}
+
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -3933,6 +4440,9 @@ packages:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
 
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
+
   ignore@5.3.2:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
     engines: {node: '>= 4'}
@@ -4096,6 +4606,9 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
+  isomorphic.js@0.2.5:
+    resolution: {integrity: sha512-PIeMbHqMt4DnUP3MA/Flc0HElYjMXArsw1qwJZcm9sqR8mq3l8NYizFMty0pWwE/tzIGH3EKK5+jes5mAr85yw==}
+
   istextorbinary@2.1.0:
     resolution: {integrity: sha512-kT1g2zxZ5Tdabtpp9VSdOzW9lb6LXImyWbzbQeTxoRtHhurC9Ej9Wckngr2+uepPL09ky/mJHmN9jeJPML5t6A==}
     engines: {node: '>=0.12'}
@@ -4224,6 +4737,11 @@ packages:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
 
+  lib0@0.2.120:
+    resolution: {integrity: sha512-/a2eRImR8sZbmMVKe2we1/KukDQkuPyPf8yol6epvCu2PH6hurjcRI3mdGFFAi0uGoRJGyns99JquZgxwW1tQg==}
+    engines: {node: '>=16'}
+    hasBin: true
+
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -4304,6 +4822,9 @@ packages:
   linkify-it@5.0.2:
     resolution: {integrity: sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==}
 
+  linkifyjs@4.4.0:
+    resolution: {integrity: sha512-InTexvtbai+2c+dEVGcc6O6P2DMVIiwD9a/i4zFroazOIYLOS6FSVmAJ7kFeumnCMx6/gQqNAkbUvgMubV4+MA==}
+
   livereload-js@3.4.1:
     resolution: {integrity: sha512-5MP0uUeVCec89ZbNOT/i97Mc+q3SxXmiUGhRFOTmhrGPn//uWVQdCvcLJDy64MSBR5MidFdOR7B9viumoavy6g==}
 
@@ -4381,6 +4902,11 @@ packages:
     resolution: {integrity: sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg==}
     hasBin: true
 
+  marked@17.0.6:
+    resolution: {integrity: sha512-gB0gkNafnonOw0obSTEGZTT86IuhILt2Wfx0mWH/1Au83kybTayroZ/V6nS25mN7u8ASy+5fMhgB3XPNrOZdmA==}
+    engines: {node: '>= 20'}
+    hasBin: true
+
   matcher-collection@1.1.2:
     resolution: {integrity: sha512-YQ/teqaOIIfUHedRam08PB3NK7Mjct6BvzRnJmpGDm8uFXpNr1sbY4yuflI5JcEs6COpYA0FpRQhSDBf1tT95g==}
 
@@ -4436,6 +4962,69 @@ packages:
   merge2@1.4.1:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
     engines: {node: '>= 8'}
+
+  micromark-core-commonmark@2.0.4:
+    resolution: {integrity: sha512-wxEeE8v8XVvOrxn1TZj74qYhAtTQsSqufHVS3uNVyT1MupXxhyaHk8/9xDNPh9BmL77QNDgWTkZ3RsYHB2ry7w==}
+
+  micromark-factory-destination@2.0.1:
+    resolution: {integrity: sha512-Xe6rDdJlkmbFRExpTOmRj9N3MaWmbAgdpSrBQvCFqhezUn4AHqJHbaEnfbVYYiexVSs//tqOdY/DxhjdCiJnIA==}
+
+  micromark-factory-label@2.0.1:
+    resolution: {integrity: sha512-VFMekyQExqIW7xIChcXn4ok29YE3rnuyveW3wZQWWqF4Nv9Wk5rgJ99KzPvHjkmPXF93FXIbBp6YdW3t71/7Vg==}
+
+  micromark-factory-space@2.1.0:
+    resolution: {integrity: sha512-fS8hnLIjnjvdQIj39Geug8wWsR0HrYZ43KShKxNfwT7t2LOHo/LbWZEzEaSOjwtjdCsjoE6syHhonEzW0zv0+Q==}
+
+  micromark-factory-title@2.0.1:
+    resolution: {integrity: sha512-5bZ+3CjhAd9eChYTHsjy6TGxpOFSKgKKJPJxr293jTbfry2KDoWkhBb6TcPVB4NmzaPhMs1Frm9AZH7OD4Cjzw==}
+
+  micromark-factory-whitespace@2.0.1:
+    resolution: {integrity: sha512-Ob0nuZ3PKt/n0hORHyvoD9uZhr+Za8sFoP+OnMcnWK5lngSzALgQYKMr9RJVOWLqQYuyn6ulqGWSXdwf6F80lQ==}
+
+  micromark-util-character@2.1.1:
+    resolution: {integrity: sha512-wv8tdUTJ3thSFFFJKtpYKOYiGP2+v96Hvk4Tu8KpCAsTMs6yi+nVmGh1syvSCsaxz45J6Jbw+9DD6g97+NV67Q==}
+
+  micromark-util-chunked@2.0.1:
+    resolution: {integrity: sha512-QUNFEOPELfmvv+4xiNg2sRYeS/P84pTW0TCgP5zc9FpXetHY0ab7SxKyAQCNCc1eK0459uoLI1y5oO5Vc1dbhA==}
+
+  micromark-util-classify-character@2.0.1:
+    resolution: {integrity: sha512-K0kHzM6afW/MbeWYWLjoHQv1sgg2Q9EccHEDzSkxiP/EaagNzCm7T/WMKZ3rjMbvIpvBiZgwR3dKMygtA4mG1Q==}
+
+  micromark-util-combine-extensions@2.0.1:
+    resolution: {integrity: sha512-OnAnH8Ujmy59JcyZw8JSbK9cGpdVY44NKgSM7E9Eh7DiLS2E9RNQf0dONaGDzEG9yjEl5hcqeIsj4hfRkLH/Bg==}
+
+  micromark-util-decode-numeric-character-reference@2.0.2:
+    resolution: {integrity: sha512-ccUbYk6CwVdkmCQMyr64dXz42EfHGkPQlBj5p7YVGzq8I7CtjXZJrubAYezf7Rp+bjPseiROqe7G6foFd+lEuw==}
+
+  micromark-util-edit-map@1.0.0:
+    resolution: {integrity: sha512-Pa2ljlsEL6sVwFaYeyrOLSYbQt73JvGbPOYFq+9AElXiSnfI5Q4465RRZ1sHv7lDjDOnGRDDaqPXqClqWK/q1Q==}
+
+  micromark-util-encode@2.0.1:
+    resolution: {integrity: sha512-c3cVx2y4KqUnwopcO9b/SCdo2O67LwJJ/UyqGfbigahfegL9myoEFoDYZgkT7f36T0bLrM9hZTAaAyH+PCAXjw==}
+
+  micromark-util-html-tag-name@2.0.1:
+    resolution: {integrity: sha512-2cNEiYDhCWKI+Gs9T0Tiysk136SnR13hhO8yW6BGNyhOC4qYFnwF1nKfD3HFAIXA5c45RrIG1ub11GiXeYd1xA==}
+
+  micromark-util-normalize-identifier@2.0.1:
+    resolution: {integrity: sha512-sxPqmo70LyARJs0w2UclACPUUEqltCkJ6PhKdMIDuJ3gSf/Q+/GIe3WKl0Ijb/GyH9lOpUkRAO2wp0GVkLvS9Q==}
+
+  micromark-util-resolve-all@2.0.1:
+    resolution: {integrity: sha512-VdQyxFWFT2/FGJgwQnJYbe1jjQoNTS4RjglmSjTUlpUMa95Htx9NHeYW4rGDJzbjvCsl9eLjMQwGeElsqmzcHg==}
+
+  micromark-util-sanitize-uri@2.0.1:
+    resolution: {integrity: sha512-9N9IomZ/YuGGZZmQec1MbgxtlgougxTodVwDzzEouPKo3qFWvymFHWcnDi2vzV1ff6kas9ucW+o3yzJK9YB1AQ==}
+
+  micromark-util-subtokenize@2.1.0:
+    resolution: {integrity: sha512-XQLu552iSctvnEcgXw6+Sx75GflAPNED1qx7eBJ+wydBb2KCbRZe+NwvIEEMM83uml1+2WSXpBAcp9IUCgCYWA==}
+
+  micromark-util-symbol@2.0.1:
+    resolution: {integrity: sha512-vs5t8Apaud9N28kgCrRUdEed4UJ+wWNvicHLPxCa9ENlYuAY31M0ETy5y1vA33YoNPDFTghEbnh6efaE8h4x0Q==}
+
+  micromark-util-types@2.0.3:
+    resolution: {integrity: sha512-oxB2Ik03hI0gv+VNn9tnh1t1YEe9MDPptViAEgfdf3YQHsn0pzGTgCdlSCJXcwhqm8phaEuM7zeEu3QQzVBrPg==}
+
+  micromark@4.0.3:
+    resolution: {integrity: sha512-oGYfQzHSG5dOMovQcJ3fyTmZlWAWpi0XA0sJwJs+i6OT88o1+Jtw/8z0CmdowSLxGhhFK89rQ/oXph/wN02PNw==}
 
   micromatch@4.0.8:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
@@ -4654,6 +5243,9 @@ packages:
   ora@3.4.0:
     resolution: {integrity: sha512-eNwHudNbO1folBP3JsZ19v9azXWtQZjICdr3Q0TDPIaeBQ3mXLrh54wM+er0+hSp+dWKf+Z8KM58CYzEyIYxYg==}
     engines: {node: '>=6'}
+
+  orderedmap@2.1.1:
+    resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
 
   os-locale@6.0.2:
     resolution: {integrity: sha512-qIb8bzRqaN/vVqEYZ7lTAg6PonskO7xOmM7OClD28F6eFa4s5XGe4bGpHUHMoCHbNNuR0pDYFeSLiW5bnjWXIA==}
@@ -4882,6 +5474,45 @@ packages:
   proper-lockfile@4.1.2:
     resolution: {integrity: sha512-TjNPblN4BwAWMXU8s9AEz4JmQxnD1NNL7bNOY/AKUzyamc379FWASUhc/K1pL2noVb+XmZKLL68cjzLsiOAMaA==}
 
+  prosemirror-changeset@2.4.7:
+    resolution: {integrity: sha512-wuLDAOplnfuxc6Xo9AOiRdyIol3ccFS3Ys9jv+1u8osnqdMjgmK8BljtT77wDB0m/c7qVN3AOg5Tu0fo7bsfYg==}
+
+  prosemirror-commands@1.7.2:
+    resolution: {integrity: sha512-q6Q6szxqdu9Xd6EcdKsqXghu5nQdZTpB4Q9yd04WRc7/jt763e/rT60Owh0L1GYY+T46o5rD+9lEN36dZS43tw==}
+
+  prosemirror-dropcursor@1.8.4:
+    resolution: {integrity: sha512-VmKxhcA6a+h5oPSYmfF1ZNeQqPbyYaIxqZsKqeYCyTlPtrjUgNaHL3P8vVaO19oqAV0zuaM/axkowZHrB1P3Tg==}
+
+  prosemirror-gapcursor@1.4.1:
+    resolution: {integrity: sha512-pMdYaEnjNMSwl11yjEGtgTmLkR08m/Vl+Jj443167p9eB3HVQKhYCc4gmHVDsLPODfZfjr/MmirsdyZziXbQKw==}
+
+  prosemirror-history@1.5.3:
+    resolution: {integrity: sha512-eVxyydMxDLDud1kfuLjv6TgNeu0gsjoSSZC88gRlZezUblmfhOjPPBI2Xe26619EwlO/0vdeeyio7DQTXj8GrA==}
+
+  prosemirror-inputrules@1.7.0:
+    resolution: {integrity: sha512-8osbijqTD9BtFWbtWbrJ47zvwwiC4/+Y993VzCKRYjPw3jK+CixvRlFu7UgT6mExqPnu12WOh+IF9l6921vqhA==}
+
+  prosemirror-keymap@1.2.3:
+    resolution: {integrity: sha512-4HucRlpiLd1IPQQXNqeo81BGtkY8Ai5smHhKW9jjPKRc2wQIxksg7Hl1tTI2IfT2B/LgX6bfYvXxEpJl7aKYKw==}
+
+  prosemirror-model@1.25.13:
+    resolution: {integrity: sha512-MlDMWGjYXaYOeCiO17jcybntCOzPnN+97U0809ke2QsgPtxW3n5/sD6ZKyJONUgMw1iP93ohZTjeKjnRJ7L6kQ==}
+
+  prosemirror-schema-list@1.6.1:
+    resolution: {integrity: sha512-QiL/QjgCWr+3Mhukm48E5d3XCC8lVEIanixGkXbWKUyxCUGy4ntVffFapmMwQ4vxhZw+8i7117W2N6FSyqyWfA==}
+
+  prosemirror-state@1.4.4:
+    resolution: {integrity: sha512-6jiYHH2CIGbCfnxdHbXZ12gySFY/fz/ulZE333G6bPqIZ4F+TXo9ifiR86nAHpWnfoNjOb3o5ESi7J8Uz1jXHw==}
+
+  prosemirror-tables@1.8.5:
+    resolution: {integrity: sha512-V/0cDCsHKHe/tfWkeCmthNUcEp1IVO3p6vwN8XtwE9PZQLAZJigbw3QoraAdfJPir4NKJtNvOB8oYGKRl+t0Dw==}
+
+  prosemirror-transform@1.12.8:
+    resolution: {integrity: sha512-OmqKxAqqZzJlkTqxV3VSd/6puAHDEpM3brVPGWDj5O4Ji+VTA+zFIN93nVfyzCY9aRppUj/ZI74pZqzSHa2XEg==}
+
+  prosemirror-view@1.44.2:
+    resolution: {integrity: sha512-/B9Yi/DNOcJG88PA0h1tw+xf5GFjzdpEUcmufhjLeVMP5fgnGYDH4Kn3kAMbnOuSSNV5kiGZACPO8f+X2xX2RA==}
+
   protocol-buffers-schema@3.6.1:
     resolution: {integrity: sha512-VG2K63Igkiv9p76tk1lilczEK1cT+kCjKtkdhw1dQZV3k3IXJbd3o6Ho8b9zJZaHSnT2hKe4I+ObmX9w6m5SmQ==}
 
@@ -4899,6 +5530,13 @@ packages:
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
+
+  pvtsutils@1.3.6:
+    resolution: {integrity: sha512-PLgQXQ6H2FWCaeRak8vvk1GW462lMxB5s3Jm673N82zI4vqtVUPuZdffdZbPDFRoU8kAhItWFtPCWiPpp4/EDg==}
+
+  pvutils@1.2.0:
+    resolution: {integrity: sha512-BbubeCEyTuQjVMakvJQ/Sxbc93F2pwmbsxONT/ZRrwU7Ua38d8unYTwXpTVLAKJ4BDuH9IGztCjQcd/N/39Dvg==}
+    engines: {node: '>=16.0.0'}
 
   qified@0.10.1:
     resolution: {integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==}
@@ -4961,6 +5599,9 @@ packages:
 
   redeyed@1.0.1:
     resolution: {integrity: sha512-8eEWsNCkV2rvwKLS1Cvp5agNjMhwRe2um+y32B2+3LqOzg4C9BBPs6vzAfV16Ivb8B9HPNKIqd8OrdBws8kNlQ==}
+
+  reflect-metadata@0.2.2:
+    resolution: {integrity: sha512-urBwgfrvVP/eAyXx4hluJivBKzuEbSQs9rKWCrCkbSxNv8mxPcUZKeuoF3Uy4mJl3Lwprp6yy5/39VWigZ4K6Q==}
 
   regenerate-unicode-properties@10.3.0:
     resolution: {integrity: sha512-9ns8odR8e9q3otKeHj3DE80jZYKg6zVeZKE+zQmRKXFoVUcuiTGeO6iusDhPRoIQQPVPRvH+SfBhrTud4eczuw==}
@@ -5078,6 +5719,9 @@ packages:
     resolution: {integrity: sha512-p2rq4bfBmF0M6yaR8+A89fbkBQynZI2fxUW4G07eq9kpctAkpo7q5BZ4X4Mo4XZ7HHROu33cX9PeopUFN6u+2Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  rope-sequence@1.3.4:
+    resolution: {integrity: sha512-UT5EDe2cu2E/6O4igUr5PSFs23nvvukicWHx6GnOPlHAiiYbzNuCRQCuiUdHJQcqKalLKlrYJnjY0ySGsXNQXQ==}
 
   route-recognizer@0.3.4:
     resolution: {integrity: sha512-2+MhsfPhvauN1O8KaXpXAOfR/fwe8dnUXVM+xw7yt40lJRfPVQxV6yryZm0cgRvAj5fMF/mdRZbL2ptwbs5i2g==}
@@ -5559,6 +6203,10 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
+  tsyringe@4.10.0:
+    resolution: {integrity: sha512-axr3IdNuVIxnaK5XGEUFTu3YmAQ6lllgrvqfEoR16g/HGnYY/6We4oWENtAnzK6/LpJ2ur9PAb80RBt7/U4ugw==}
+    engines: {node: '>= 6.0.0'}
+
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
     engines: {node: '>= 0.8.0'}
@@ -5832,6 +6480,9 @@ packages:
   vscode-uri@3.2.0:
     resolution: {integrity: sha512-m2gXo3bn0G1kT9InzMf07fTbqMbGtyckj3bH5ktLO+1Ssv+yiATZ4dhwaQv9UZWxJh6E9IFGnQyjgWVDWVBDrg==}
 
+  w3c-keyname@2.2.8:
+    resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
+
   w3c-xmlserializer@5.0.0:
     resolution: {integrity: sha512-o8qghlI8NZHU1lLPrpi2+Uq7abh4GGPpYANlalzWxyWteJOCsr/P+oPBA49TOLu5FTZO4d3F9MnWJfiMo4BkmA==}
     engines: {node: '>=18'}
@@ -5968,6 +6619,12 @@ packages:
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
+  y-protocols@1.0.7:
+    resolution: {integrity: sha512-YSVsLoXxO67J6eE/nV4AtFtT3QEotZf5sK5BHxFBXso7VDUT3Tx07IfA6hsu5Q5OmBdMkQVmFZ9QOA7fikWvnw==}
+    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
+    peerDependencies:
+      yjs: ^13.0.0
+
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
     engines: {node: '>=10'}
@@ -5997,6 +6654,10 @@ packages:
   yargs@17.7.2:
     resolution: {integrity: sha512-7dSzzRQ++CKnNI/krKnYRV7JKKPUXMEh61soaHKg9mrWEhzFWhFnxPxGl+69cD1Ou63C13NUPCnmIcrvqCuM6w==}
     engines: {node: '>=12'}
+
+  yjs@13.6.33:
+    resolution: {integrity: sha512-q/UYvr1gOk4XII+Cu1CW2dINjYqJJFifTzogEaIARznrvX7uOlHsdTEXcnOBMuIsrCGEEKdNxi74kyMLZlKVfw==}
+    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
 
   yocto-queue@0.1.0:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
@@ -6879,6 +7540,8 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
+  '@cfworker/json-schema@4.1.8': {}
+
   '@cnakazawa/watch@1.0.4':
     dependencies:
       exec-sh: 0.3.6
@@ -6932,7 +7595,148 @@ snapshots:
     dependencies:
       postcss-selector-parser: 7.2.1
 
+  '@dovetail-ts/core@1.1.1(@real-enums/core@2.3.1)':
+    dependencies:
+      '@dovetail-ts/crdt': 1.1.1
+      '@dovetail-ts/protocol': 1.1.1
+      '@switchyard-ts/core': 0.5.0(@real-enums/core@2.3.1)
+      idb: 8.0.4
+    transitivePeerDependencies:
+      - '@real-enums/core'
+
+  '@dovetail-ts/crdt-yjs@1.1.1':
+    dependencies:
+      '@dovetail-ts/crdt': 1.1.1
+      y-protocols: 1.0.7(yjs@13.6.33)
+      yjs: 13.6.33
+
+  '@dovetail-ts/crdt@1.1.1': {}
+
+  '@dovetail-ts/ember@1.1.1(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.1)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/starter-kit@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@warp-drive/core@5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))(yjs@13.6.33)':
+    dependencies:
+      '@dovetail-ts/core': 1.1.1(@real-enums/core@2.3.1)
+      '@dovetail-ts/crdt': 1.1.1
+      '@dovetail-ts/crdt-yjs': 1.1.1
+      '@dovetail-ts/protocol': 1.1.1
+      '@dovetail-ts/tiptap': 1.1.1(@dovetail-ts/crdt-yjs@1.1.1)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
+      '@dovetail-ts/warp-drive': 1.1.1(@real-enums/core@2.3.1)(@warp-drive/core@5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2))
+      '@ember-joinery/ember': 1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember/test-waiters': 4.1.2
+      '@embroider/addon-shim': 1.11.0
+      '@glimmer/component': 2.2.1
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/extension-collaboration': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
+      '@tiptap/extension-collaboration-caret': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))
+      '@tiptap/pm': 3.35.2
+      '@tiptap/starter-kit': 3.35.2
+      '@tiptap/y-tiptap': 3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-modifier: 4.3.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+      yjs: 13.6.33
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@dovetail-ts/crdt-loro'
+      - '@glint/template'
+      - '@real-enums/core'
+      - '@switchyard-ts/graph'
+      - '@warp-drive/core'
+      - ember-resources
+      - loro-crdt
+      - loro-prosemirror
+      - supports-color
+
+  '@dovetail-ts/protocol@1.1.1': {}
+
+  '@dovetail-ts/server@1.1.1':
+    dependencies:
+      '@dovetail-ts/protocol': 1.1.1
+      '@hono/node-server': 2.1.11(hono@4.13.23)
+      hono: 4.13.23
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@dovetail-ts/test-support@1.1.1(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
+    dependencies:
+      '@dovetail-ts/protocol': 1.1.1
+      '@harnessed-ts/core': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(typescript@6.0.3)
+      '@harnessed-ts/dom': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@harnessed-ts/should': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(typescript@6.0.3)
+      fake-indexeddb: 6.2.9
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@babel/plugin-proposal-decorators'
+      - '@babel/plugin-syntax-jsx'
+      - '@babel/plugin-transform-class-static-block'
+      - '@babel/plugin-transform-typescript'
+      - '@mswjs/interceptors'
+      - '@testing-library/dom'
+      - '@testing-library/user-event'
+      - '@types/bun'
+      - esbuild
+      - graphql
+      - typescript
+      - vitest
+
+  '@dovetail-ts/tiptap@1.1.1(@dovetail-ts/crdt-yjs@1.1.1)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)':
+    dependencies:
+      '@dovetail-ts/crdt': 1.1.1
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+    optionalDependencies:
+      '@dovetail-ts/crdt-yjs': 1.1.1
+      '@tiptap/extension-collaboration': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
+      '@tiptap/extension-collaboration-caret': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))
+      '@tiptap/y-tiptap': 3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+      yjs: 13.6.33
+
+  '@dovetail-ts/warp-drive@1.1.1(@real-enums/core@2.3.1)(@warp-drive/core@5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2))':
+    dependencies:
+      '@dovetail-ts/core': 1.1.1(@real-enums/core@2.3.1)
+      '@dovetail-ts/protocol': 1.1.1
+      '@millwork-ts/core': 1.1.1
+      '@millwork-ts/warp-drive': 1.1.1(@millwork-ts/core@1.1.1)(@warp-drive/core@5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2))
+      '@warp-drive/core': 5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2)
+    transitivePeerDependencies:
+      - '@real-enums/core'
+
   '@ember-data/rfc395-data@0.0.4': {}
+
+  '@ember-formwright/ember@4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+    dependencies:
+      '@ember/test-waiters': 4.1.2
+      '@embroider/addon-shim': 1.11.0
+      '@glimmer/component': 2.2.1
+      '@real-enums/core': 2.3.1
+      '@sindresorhus/is': 8.1.0
+      '@standard-schema/spec': 1.1.0
+      '@switchyard-ts/core': 0.5.0(@real-enums/core@2.3.1)
+      '@switchyard-ts/ember': 0.5.0(@babel/core@7.29.17)(@switchyard-ts/core@0.5.0(@real-enums/core@2.3.1))(ember-source@7.4.2(@glimmer/component@2.2.1))
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-modifier: 4.3.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@switchyard-ts/graph'
+      - ember-resources
+
+  '@ember-formwright/json-schema@4.2.0(@babel/core@7.29.17)(@ember-formwright/ember@4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1)))(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+    dependencies:
+      '@cfworker/json-schema': 4.1.8
+      '@ember-formwright/ember': 4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@embroider/addon-shim': 1.11.0
+      '@embroider/macros': 1.21.4(@babel/core@7.29.17)(@glint/template@1.11.2)
+      '@sindresorhus/is': 8.1.0
+      '@standard-schema/spec': 1.1.0
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-modifier: 4.3.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@glint/template'
+      - supports-color
 
   '@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))':
     dependencies:
@@ -6969,6 +7773,98 @@ snapshots:
       - '@glint/template'
       - '@switchyard-ts/graph'
       - ember-resources
+      - supports-color
+
+  '@ember-lattice/core@1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+    dependencies:
+      '@embroider/addon-shim': 1.11.0
+      '@embroider/macros': 1.21.4(@babel/core@7.29.17)(@glint/template@1.11.2)
+      '@glimmer/component': 2.2.1
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@glint/template'
+      - supports-color
+
+  '@ember-lattice/data@1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.1)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+    dependencies:
+      '@ember-lattice/core': 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/protocol': 1.2.0
+      '@embroider/addon-shim': 1.11.0
+      '@glimmer/component': 2.2.1
+      '@sindresorhus/is': 7.2.0
+      '@switchyard-ts/core': 0.5.0(@real-enums/core@2.3.1)
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@glint/template'
+      - '@real-enums/core'
+      - supports-color
+
+  '@ember-lattice/ember@1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.1)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+    dependencies:
+      '@ember-joinery/primitives': 1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/core': 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/data': 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-lattice/virtual': 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember/test-waiters': 4.1.2
+      '@embroider/addon-shim': 1.11.0
+      '@embroider/macros': 1.21.4(@babel/core@7.29.17)(@glint/template@1.11.2)
+      '@glimmer/component': 2.2.1
+      '@sindresorhus/is': 7.2.0
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-modifier: 4.3.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@glint/template'
+      - '@real-enums/core'
+      - '@switchyard-ts/graph'
+      - ember-resources
+      - supports-color
+
+  '@ember-lattice/protocol@1.2.0': {}
+
+  '@ember-lattice/test-support@1.2.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@glimmer/component@2.2.1)(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(ember-source@7.4.2(@glimmer/component@2.2.1))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
+    dependencies:
+      '@embroider/addon-shim': 1.11.0
+      '@glimmer/component': 2.2.1
+      '@harnessed-ts/core': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(typescript@6.0.3)
+      '@harnessed-ts/dom': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@babel/plugin-proposal-decorators'
+      - '@babel/plugin-syntax-jsx'
+      - '@babel/plugin-transform-class-static-block'
+      - '@babel/plugin-transform-typescript'
+      - '@mswjs/interceptors'
+      - '@testing-library/dom'
+      - '@testing-library/user-event'
+      - '@types/bun'
+      - esbuild
+      - graphql
+      - typescript
+      - vitest
+
+  '@ember-lattice/theme@1.2.0(@ember-joinery/ember@1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1)))':
+    dependencies:
+      '@ember-joinery/ember': 1.1.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+
+  '@ember-lattice/virtual@1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+    dependencies:
+      '@embroider/addon-shim': 1.11.0
+      '@embroider/macros': 1.21.4(@babel/core@7.29.17)(@glint/template@1.11.2)
+      '@glimmer/component': 2.2.1
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-modifier: 4.3.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@glint/template'
       - supports-color
 
   '@ember-tooling/blueprint-blueprint@0.3.0': {}
@@ -7402,6 +8298,25 @@ snapshots:
       '@babel/plugin-transform-typescript': 7.29.17(@babel/core@7.29.17)
       typescript: 6.0.3
 
+  '@harnessed-ts/dom@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@testing-library/dom@10.4.2)(@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
+    dependencies:
+      '@harnessed-ts/core': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(typescript@6.0.3)
+      '@harnessed-ts/mock': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@harnessed-ts/resolve': 0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@testing-library/dom@10.4.2)(typescript@6.0.3)
+      '@testing-library/dom': 10.4.2
+      '@testing-library/user-event': 14.6.14(@testing-library/dom@10.4.2)
+    optionalDependencies:
+      vitest: 5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@babel/plugin-proposal-decorators'
+      - '@babel/plugin-syntax-jsx'
+      - '@babel/plugin-transform-class-static-block'
+      - '@babel/plugin-transform-typescript'
+      - esbuild
+      - graphql
+      - typescript
+
   '@harnessed-ts/ember@0.11.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@testing-library/dom@10.4.2)(typescript@6.0.3)(vitest@5.1.2(@types/node@24.19.4)(jsdom@26.1.0)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       '@ember/test-helpers': 5.8.1(@babel/core@7.29.17)
@@ -7475,6 +8390,8 @@ snapshots:
       - '@babel/plugin-transform-typescript'
       - esbuild
       - typescript
+
+  '@hexagon/base64@1.1.28': {}
 
   '@hono/node-server@2.1.11(hono@4.13.23)':
     dependencies:
@@ -7676,6 +8593,8 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
+  '@levischuck/tiny-cbor@0.2.13': {}
+
   '@lint-todo/utils@13.1.1':
     dependencies:
       '@types/eslint': 8.56.12
@@ -7738,6 +8657,22 @@ snapshots:
       maplibre-gl: 6.21.0
     transitivePeerDependencies:
       - '@babel/core'
+
+  '@meridian-ts/photon@1.2.0':
+    dependencies:
+      '@meridian-ts/core': 1.2.0
+
+  '@millwork-ts/core@1.1.1':
+    dependencies:
+      '@sindresorhus/is': 8.1.0
+      '@standard-schema/spec': 1.1.0
+
+  '@millwork-ts/warp-drive@1.1.1(@millwork-ts/core@1.1.1)(@warp-drive/core@5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2))':
+    dependencies:
+      '@embroider/addon-shim': 1.11.0
+      '@millwork-ts/core': 1.1.1
+      '@sindresorhus/is': 8.1.0
+      '@warp-drive/core': 5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2)
 
   '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
     dependencies:
@@ -7833,6 +8768,122 @@ snapshots:
   '@oxc-project/types@0.130.0': {}
 
   '@oxc-project/types@0.160.0': {}
+
+  '@peculiar/asn1-android@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-asym-key@2.11.1':
+    dependencies:
+      '@peculiar/asn1-pkcs8': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-cms@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      '@peculiar/asn1-x509-attr': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-csr@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-ecc@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-pfx@2.11.1':
+    dependencies:
+      '@peculiar/asn1-cms': 2.11.1
+      '@peculiar/asn1-pkcs8': 2.11.1
+      '@peculiar/asn1-rsa': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-pkcs8@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-pkcs9@2.11.1':
+    dependencies:
+      '@peculiar/asn1-cms': 2.11.1
+      '@peculiar/asn1-pfx': 2.11.1
+      '@peculiar/asn1-pkcs8': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      '@peculiar/asn1-x509-attr': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-rsa@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-schema@2.11.1':
+    dependencies:
+      '@peculiar/utils': 2.0.3
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-x509-attr@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-x509-post-quantum@2.11.1':
+    dependencies:
+      '@peculiar/asn1-asym-key': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/asn1-x509@2.11.1':
+    dependencies:
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/utils': 2.0.3
+      asn1js: 3.1.0
+      tslib: 2.9.1
+
+  '@peculiar/utils@2.0.3':
+    dependencies:
+      tslib: 2.9.1
+
+  '@peculiar/x509@2.2.0':
+    dependencies:
+      '@peculiar/asn1-cms': 2.11.1
+      '@peculiar/asn1-csr': 2.11.1
+      '@peculiar/asn1-ecc': 2.11.1
+      '@peculiar/asn1-pkcs9': 2.11.1
+      '@peculiar/asn1-rsa': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      '@peculiar/asn1-x509-post-quantum': 2.11.1
+      pvtsutils: 1.3.6
+      tslib: 2.9.1
+      tsyringe: 4.10.0
 
   '@pkgjs/parseargs@0.11.0':
     optional: true
@@ -7963,11 +9014,30 @@ snapshots:
 
   '@simple-dom/interface@1.4.0': {}
 
+  '@simplewebauthn/browser@14.0.0': {}
+
+  '@simplewebauthn/server@14.1.0':
+    dependencies:
+      '@hexagon/base64': 1.1.28
+      '@levischuck/tiny-cbor': 0.2.13
+      '@peculiar/asn1-android': 2.11.1
+      '@peculiar/asn1-ecc': 2.11.1
+      '@peculiar/asn1-rsa': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      '@peculiar/asn1-x509-post-quantum': 2.11.1
+      '@peculiar/x509': 2.2.0
+      reflect-metadata: 0.2.2
+
+  '@sindresorhus/is@7.2.0': {}
+
   '@sindresorhus/is@8.1.0': {}
 
   '@sindresorhus/merge-streams@4.0.0': {}
 
   '@socket.io/component-emitter@3.1.2': {}
+
+  '@standard-schema/spec@1.1.0': {}
 
   '@switchyard-ts/core@0.3.0(@real-enums/core@2.3.1)':
     dependencies:
@@ -8018,6 +9088,177 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
+  '@tiptap/core@3.35.2(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-blockquote@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-bold@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-bullet-list@3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/extension-list': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-code-block@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-code@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+      '@tiptap/y-tiptap': 3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+
+  '@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+      '@tiptap/y-tiptap': 3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+      yjs: 13.6.33
+
+  '@tiptap/extension-document@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-dropcursor@3.35.2(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/extensions': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-gapcursor@3.35.2(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/extensions': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-hard-break@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-heading@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-horizontal-rule@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-italic@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-link@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+      linkifyjs: 4.4.0
+
+  '@tiptap/extension-list-item@3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/extension-list': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-list-keymap@3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/extension-list': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/extension-ordered-list@3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/extension-list': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-paragraph@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-strike@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-text@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extension-underline@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+
+  '@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/markdown@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+      marked: 17.0.6
+
+  '@tiptap/pm@3.35.2':
+    dependencies:
+      prosemirror-changeset: 2.4.7
+      prosemirror-commands: 1.7.2
+      prosemirror-dropcursor: 1.8.4
+      prosemirror-gapcursor: 1.4.1
+      prosemirror-history: 1.5.3
+      prosemirror-inputrules: 1.7.0
+      prosemirror-keymap: 1.2.3
+      prosemirror-model: 1.25.13
+      prosemirror-schema-list: 1.6.1
+      prosemirror-state: 1.4.4
+      prosemirror-tables: 1.8.5
+      prosemirror-transform: 1.12.8
+      prosemirror-view: 1.44.2
+
+  '@tiptap/starter-kit@3.35.2':
+    dependencies:
+      '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/extension-blockquote': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/extension-bold': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-bullet-list': 3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))
+      '@tiptap/extension-code': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-code-block': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/extension-document': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-dropcursor': 3.35.2(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))
+      '@tiptap/extension-gapcursor': 3.35.2(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))
+      '@tiptap/extension-hard-break': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-heading': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-horizontal-rule': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/extension-italic': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-link': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/extension-list': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/extension-list-item': 3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))
+      '@tiptap/extension-list-keymap': 3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))
+      '@tiptap/extension-ordered-list': 3.35.2(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))
+      '@tiptap/extension-paragraph': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-strike': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-text': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extension-underline': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/extensions': 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/pm': 3.35.2
+
+  '@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
+    dependencies:
+      lib0: 0.2.120
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+      prosemirror-view: 1.44.2
+      y-protocols: 1.0.7(yjs@13.6.33)
+      yjs: 13.6.33
+
   '@tybys/wasm-util@0.10.5':
     dependencies:
       tslib: 2.9.1
@@ -8035,6 +9276,10 @@ snapshots:
   '@types/cors@2.8.19':
     dependencies:
       '@types/node': 24.19.4
+
+  '@types/debug@4.1.13':
+    dependencies:
+      '@types/ms': 2.1.0
 
   '@types/deep-eql@4.0.2': {}
 
@@ -8054,6 +9299,8 @@ snapshots:
   '@types/json-schema@7.0.15': {}
 
   '@types/minimatch@3.0.5': {}
+
+  '@types/ms@2.1.0': {}
 
   '@types/node@24.19.4':
     dependencies:
@@ -8485,6 +9732,12 @@ snapshots:
       dequal: 2.0.3
 
   array-equal@1.0.2: {}
+
+  asn1js@3.1.0:
+    dependencies:
+      pvtsutils: 1.3.6
+      pvutils: 1.2.0
+      tslib: 2.9.1
 
   assert-never@1.4.0: {}
 
@@ -9057,6 +10310,8 @@ snapshots:
 
   chalk@5.6.2: {}
 
+  character-entities@2.0.2: {}
+
   chardet@0.7.0: {}
 
   chardet@2.2.0: {}
@@ -9272,6 +10527,10 @@ snapshots:
 
   decimal.js@10.6.0: {}
 
+  decode-named-character-reference@1.3.0:
+    dependencies:
+      character-entities: 2.0.2
+
   decorator-transforms@2.4.0(@babel/core@7.29.17):
     dependencies:
       '@babel/core': 7.29.17
@@ -9306,6 +10565,10 @@ snapshots:
   detect-libc@2.1.2: {}
 
   detect-newline@4.0.1: {}
+
+  devlop@1.1.0:
+    dependencies:
+      dequal: 2.0.3
 
   diff@8.0.4: {}
 
@@ -10030,6 +11293,8 @@ snapshots:
 
   extract-stack@2.0.0: {}
 
+  fake-indexeddb@6.2.9: {}
+
   fast-deep-equal@3.1.3: {}
 
   fast-glob@3.3.3:
@@ -10592,6 +11857,8 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
+  idb@8.0.4: {}
+
   ignore@5.3.2: {}
 
   ignore@7.0.17: {}
@@ -10713,6 +11980,8 @@ snapshots:
   isbinaryfile@5.0.7: {}
 
   isexe@2.0.0: {}
+
+  isomorphic.js@0.2.5: {}
 
   istextorbinary@2.1.0:
     dependencies:
@@ -10877,6 +12146,10 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
+  lib0@0.2.120:
+    dependencies:
+      isomorphic.js: 0.2.5
+
   lightningcss-android-arm64@1.33.0:
     optional: true
 
@@ -10931,6 +12204,8 @@ snapshots:
   linkify-it@5.0.2:
     dependencies:
       uc.micro: 2.1.0
+
+  linkifyjs@4.4.0: {}
 
   livereload-js@3.4.1: {}
 
@@ -11033,6 +12308,8 @@ snapshots:
       punycode.js: 2.3.1
       uc.micro: 2.1.0
 
+  marked@17.0.6: {}
+
   matcher-collection@1.1.2:
     dependencies:
       minimatch: 3.1.5
@@ -11079,6 +12356,138 @@ snapshots:
       - supports-color
 
   merge2@1.4.1: {}
+
+  micromark-core-commonmark@2.0.4:
+    dependencies:
+      decode-named-character-reference: 1.3.0
+      devlop: 1.1.0
+      micromark-factory-destination: 2.0.1
+      micromark-factory-label: 2.0.1
+      micromark-factory-space: 2.1.0
+      micromark-factory-title: 2.0.1
+      micromark-factory-whitespace: 2.0.1
+      micromark-util-character: 2.1.1
+      micromark-util-chunked: 2.0.1
+      micromark-util-classify-character: 2.0.1
+      micromark-util-edit-map: 1.0.0
+      micromark-util-html-tag-name: 2.0.1
+      micromark-util-normalize-identifier: 2.0.1
+      micromark-util-resolve-all: 2.0.1
+      micromark-util-subtokenize: 2.1.0
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-factory-destination@2.0.1:
+    dependencies:
+      micromark-util-character: 2.1.1
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-factory-label@2.0.1:
+    dependencies:
+      devlop: 1.1.0
+      micromark-util-character: 2.1.1
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-factory-space@2.1.0:
+    dependencies:
+      micromark-util-character: 2.1.1
+      micromark-util-types: 2.0.3
+
+  micromark-factory-title@2.0.1:
+    dependencies:
+      micromark-factory-space: 2.1.0
+      micromark-util-character: 2.1.1
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-factory-whitespace@2.0.1:
+    dependencies:
+      micromark-factory-space: 2.1.0
+      micromark-util-character: 2.1.1
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-util-character@2.1.1:
+    dependencies:
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-util-chunked@2.0.1:
+    dependencies:
+      micromark-util-symbol: 2.0.1
+
+  micromark-util-classify-character@2.0.1:
+    dependencies:
+      micromark-util-character: 2.1.1
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-util-combine-extensions@2.0.1:
+    dependencies:
+      micromark-util-chunked: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-util-decode-numeric-character-reference@2.0.2:
+    dependencies:
+      micromark-util-symbol: 2.0.1
+
+  micromark-util-edit-map@1.0.0:
+    dependencies:
+      micromark-util-types: 2.0.3
+
+  micromark-util-encode@2.0.1: {}
+
+  micromark-util-html-tag-name@2.0.1: {}
+
+  micromark-util-normalize-identifier@2.0.1:
+    dependencies:
+      micromark-util-symbol: 2.0.1
+
+  micromark-util-resolve-all@2.0.1:
+    dependencies:
+      micromark-util-types: 2.0.3
+
+  micromark-util-sanitize-uri@2.0.1:
+    dependencies:
+      micromark-util-character: 2.1.1
+      micromark-util-encode: 2.0.1
+      micromark-util-symbol: 2.0.1
+
+  micromark-util-subtokenize@2.1.0:
+    dependencies:
+      devlop: 1.1.0
+      micromark-util-chunked: 2.0.1
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-util-symbol@2.0.1: {}
+
+  micromark-util-types@2.0.3: {}
+
+  micromark@4.0.3:
+    dependencies:
+      '@types/debug': 4.1.13
+      debug: 4.4.3
+      decode-named-character-reference: 1.3.0
+      devlop: 1.1.0
+      micromark-core-commonmark: 2.0.4
+      micromark-factory-space: 2.1.0
+      micromark-util-character: 2.1.1
+      micromark-util-chunked: 2.0.1
+      micromark-util-combine-extensions: 2.0.1
+      micromark-util-decode-numeric-character-reference: 2.0.2
+      micromark-util-edit-map: 1.0.0
+      micromark-util-encode: 2.0.1
+      micromark-util-normalize-identifier: 2.0.1
+      micromark-util-resolve-all: 2.0.1
+      micromark-util-sanitize-uri: 2.0.1
+      micromark-util-subtokenize: 2.1.0
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+    transitivePeerDependencies:
+      - supports-color
 
   micromatch@4.0.8:
     dependencies:
@@ -11265,6 +12674,8 @@ snapshots:
       log-symbols: 2.2.0
       strip-ansi: 5.2.0
       wcwidth: 1.0.1
+
+  orderedmap@2.1.1: {}
 
   os-locale@6.0.2:
     dependencies:
@@ -11474,6 +12885,80 @@ snapshots:
       retry: 0.12.0
       signal-exit: 3.0.7
 
+  prosemirror-changeset@2.4.7:
+    dependencies:
+      prosemirror-transform: 1.12.8
+
+  prosemirror-commands@1.7.2:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+
+  prosemirror-dropcursor@1.8.4:
+    dependencies:
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+      prosemirror-view: 1.44.2
+
+  prosemirror-gapcursor@1.4.1:
+    dependencies:
+      prosemirror-keymap: 1.2.3
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-view: 1.44.2
+
+  prosemirror-history@1.5.3:
+    dependencies:
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+      prosemirror-view: 1.44.2
+      rope-sequence: 1.3.4
+
+  prosemirror-inputrules@1.7.0:
+    dependencies:
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+
+  prosemirror-keymap@1.2.3:
+    dependencies:
+      prosemirror-state: 1.4.4
+      w3c-keyname: 2.2.8
+
+  prosemirror-model@1.25.13:
+    dependencies:
+      orderedmap: 2.1.1
+
+  prosemirror-schema-list@1.6.1:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+
+  prosemirror-state@1.4.4:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-transform: 1.12.8
+      prosemirror-view: 1.44.2
+
+  prosemirror-tables@1.8.5:
+    dependencies:
+      prosemirror-keymap: 1.2.3
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+      prosemirror-view: 1.44.2
+
+  prosemirror-transform@1.12.8:
+    dependencies:
+      prosemirror-model: 1.25.13
+
+  prosemirror-view@1.44.2:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.8
+
   protocol-buffers-schema@3.6.1: {}
 
   proxy-addr@2.0.8:
@@ -11489,6 +12974,12 @@ snapshots:
   punycode.js@2.3.1: {}
 
   punycode@2.3.1: {}
+
+  pvtsutils@1.3.6:
+    dependencies:
+      tslib: 2.9.1
+
+  pvutils@1.2.0: {}
 
   qified@0.10.1:
     dependencies:
@@ -11562,6 +13053,8 @@ snapshots:
   redeyed@1.0.1:
     dependencies:
       esprima: 3.0.0
+
+  reflect-metadata@0.2.2: {}
 
   regenerate-unicode-properties@10.3.0:
     dependencies:
@@ -11691,6 +13184,8 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.3.4
       '@rolldown/binding-win32-arm64-msvc': 1.3.4
       '@rolldown/binding-win32-x64-msvc': 1.3.4
+
+  rope-sequence@1.3.4: {}
 
   route-recognizer@0.3.4: {}
 
@@ -12324,6 +13819,10 @@ snapshots:
 
   tslib@2.9.1: {}
 
+  tsyringe@4.10.0:
+    dependencies:
+      tslib: 1.14.1
+
   type-check@0.4.0:
     dependencies:
       prelude-ls: 1.2.1
@@ -12529,6 +14028,8 @@ snapshots:
 
   vscode-uri@3.2.0: {}
 
+  w3c-keyname@2.2.8: {}
+
   w3c-xmlserializer@5.0.0:
     dependencies:
       xml-name-validator: 5.0.0
@@ -12658,6 +14159,11 @@ snapshots:
 
   xmlchars@2.2.0: {}
 
+  y-protocols@1.0.7(yjs@13.6.33):
+    dependencies:
+      lib0: 0.2.120
+      yjs: 13.6.33
+
   y18n@5.0.8: {}
 
   yallist@3.1.1: {}
@@ -12684,6 +14190,10 @@ snapshots:
       string-width: 4.2.3
       y18n: 5.0.8
       yargs-parser: 21.1.1
+
+  yjs@13.6.33:
+    dependencies:
+      lib0: 0.2.120
 
   yocto-queue@0.1.0: {}
 

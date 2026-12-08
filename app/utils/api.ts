@@ -12,6 +12,7 @@ export async function api<T>(
   store: Store,
   url: string,
   body?: unknown,
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE' = 'POST',
 ): Promise<ApiAnswer<T>> {
   try {
     const result = await store.requestManager.request<T>({
@@ -20,7 +21,7 @@ export async function api<T>(
       // WarpDrive refuses `body: null`: a GET has no body key.
       ...(body === undefined
         ? { method: 'GET' as const }
-        : { method: 'POST' as const, body: JSON.stringify(body) }),
+        : { method, body: JSON.stringify(body) }),
       cacheOptions: { [SkipCache]: true },
     });
     return { status: result.response?.status ?? 200, data: result.content };

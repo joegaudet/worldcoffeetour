@@ -1,0 +1,77 @@
+import {
+  ComponentHarness,
+  createQuery,
+  role,
+  testId,
+} from '@harnessed-ts/core';
+import type { Query, Selector } from '@harnessed-ts/core';
+import { host } from './host';
+
+/** The post page of the studio (studio/post-page.gts). */
+export const StudioPostHarness = host(
+  testId('studio-post'),
+  class StudioPostHarness extends ComponentHarness {
+    #q(selector: Selector, scope: Selector[] = []): Query {
+      return createQuery(this._env, [...this._scope, ...scope], selector);
+    }
+
+    async heading(): Promise<string> {
+      return (await this.#q(role('heading', { level: 1 })).text()).trim();
+    }
+
+    async status(): Promise<string> {
+      return (await this.#q(testId('post-status')).text()).trim();
+    }
+
+    /** The names of what the post still needs. */
+    async needs(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [testId('post-needs')]).texts()
+      ).map((t) => t.trim());
+    }
+
+    async value(label: string): Promise<string> {
+      return this.#q(role('textbox', { name: label })).inputValue();
+    }
+
+    async fill(label: string, text: string): Promise<void> {
+      await this.#q(role('textbox', { name: label })).fill(text);
+    }
+
+    async clickSave(): Promise<void> {
+      await this.#q(role('button', { name: 'Save' })).click();
+    }
+
+    /** The names of the status buttons (Publish, Unpublish, Archive, Restore as draft). */
+    async actions(): Promise<string[]> {
+      return (
+        await this.#q(role('button'), [testId('post-actions')]).texts()
+      ).map((t) => t.trim());
+    }
+
+    async isEnabled(action: string): Promise<boolean> {
+      const button = this.#q(role('button', { name: action }), [
+        testId('post-actions'),
+      ]);
+      return (await button.attribute('disabled')) === null;
+    }
+
+    async act(action: string): Promise<void> {
+      await this.#q(role('button', { name: action }), [
+        testId('post-actions'),
+      ]).click();
+    }
+
+    /** The result of the last save or status change. */
+    async message(): Promise<string> {
+      return (await this.#q(role('status')).text()).trim();
+    }
+
+    async siteLink(): Promise<string | null> {
+      return this.#q(role('link', { name: /View on the site/ })).attribute(
+        'href',
+      );
+    }
+  },
+);
+export type StudioPostHarness = InstanceType<typeof StudioPostHarness>;

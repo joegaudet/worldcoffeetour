@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worldcoffeetour.com/schema/post.json",
+  "title": "Post",
+  "description": "The fields of a post that the studio edits. The studio form and the server API both check this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "slug", "visited_on"],
+  "properties": {
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "slug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "x-formwright": {
+        "hint": "The address of the post: /coffee/<slug>. It cannot change after the first publish."
+      }
+    },
+    "visited_on": {
+      "type": "string",
+      "format": "date",
+      "x-formwright": { "label": "Visited on" }
+    },
+    "rating": { "enum": ["1", "2", "3", "4", "5", "5+"] },
+    "caption": {
+      "type": "string",
+      "maxLength": 2200,
+      "x-formwright": {
+        "multiline": true,
+        "hint": "The Instagram caption, also on the post card."
+      }
+    },
+    "story": {
+      "type": "string",
+      "maxLength": 20000,
+      "x-formwright": {
+        "hint": "The long story of the post page, in Markdown."
+      }
+    },
+    "tasting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "drink": { "type": "string", "maxLength": 120 },
+        "brew_method": {
+          "type": "string",
+          "maxLength": 60,
+          "x-formwright": { "label": "Brew method" }
+        },
+        "beans": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 500 }
+      }
+    }
+  }
+}

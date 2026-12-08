@@ -1,0 +1,397 @@
+/*
+ * The studio app (studio/). It loads with the studio chunk only, after Joinery and Lattice.
+ * Joinery lays out the shell by data attributes.
+ */
+[data-jn-app-shell-sidebar] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1rem;
+  border-inline-end: 1px solid var(--border);
+}
+
+.studio-brand {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+.studio-nav {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-nav a {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+.studio-nav a:hover,
+.studio-nav a.active {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+
+.studio-signout {
+  margin-top: auto;
+}
+
+.studio-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100dvh;
+  padding: 1.25rem 1.5rem;
+  box-sizing: border-box;
+}
+
+.studio-posts-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+.studio-posts-head h1 {
+  margin: 0 auto 0 0;
+}
+
+.studio-search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  font: inherit;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--background);
+  color: inherit;
+}
+
+/* The grid scrolls inside this box, so it can render only the rows in view. */
+.studio-grid {
+  flex: 1;
+  min-height: 0;
+}
+
+.studio-grid .lt-grid {
+  height: 100%;
+}
+
+.studio-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+/* Formwright's theme, in the colors of the site (light and dark come from data-theme). */
+[data-jn-app-shell] {
+  --fw-font: var(--font-sans);
+  --fw-radius: var(--radius);
+  --fw-border: var(--border);
+  --fw-border-focus: var(--ring);
+  --fw-bg: var(--background);
+  --fw-fg: var(--foreground);
+  --fw-muted: var(--muted-foreground);
+  --fw-accent: var(--primary);
+  --fw-accent-fg: var(--primary-foreground);
+  --fw-error: var(--destructive);
+
+  /* Meridian's theme (the map search). */
+  --meridian-font: var(--font-sans);
+  --meridian-surface: var(--background);
+  --meridian-text: var(--foreground);
+  --meridian-muted: var(--muted-foreground);
+  --meridian-border: var(--border);
+  --meridian-accent: var(--primary);
+  --meridian-accent-surface: var(--accent);
+  --meridian-danger: var(--destructive);
+  --meridian-radius: var(--radius);
+}
+
+.studio-post {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 72rem;
+  padding: 1.25rem 1.5rem 3rem;
+}
+
+.studio-post-head {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.studio-post-head h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+}
+
+.studio-back {
+  width: fit-content;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.studio-post-meta,
+.studio-needs,
+.studio-post-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-hint,
+.studio-message {
+  margin: 0;
+}
+
+.studio-message:empty {
+  display: none;
+}
+
+.studio-post-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 2rem;
+  align-items: start;
+}
+
+.studio-post-side {
+  display: grid;
+  gap: 1.5rem;
+  position: sticky;
+  top: 1rem;
+}
+
+.studio-post-side h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.studio-post-side p {
+  margin: 0;
+}
+
+.story-editor {
+  align-self: stretch;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.story-editor [data-test-dovetail-editor-content] {
+  min-block-size: 14rem;
+  line-height: 1.6;
+}
+
+/* The cafe of a post, in the side panel. */
+.cafe-picker {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.cafe-picker-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.cafe-picker-search,
+.cafe-coords input {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+
+.cafe-picker-results {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cafe-picker-results button {
+  inline-size: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cafe-picker-results button:hover,
+.cafe-picker-results button:focus-visible {
+  background: var(--accent);
+}
+
+/* The cafe page: the map is wider than the side panel of a post. */
+.studio-post-body:has(.cafe-pin) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+
+.cafe-map {
+  block-size: 26rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.cafe-pin-remove {
+  justify-self: start;
+}
+
+.cafe-coords {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+/* The photos of a post, in the side panel. */
+.studio-photo-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-photo {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.studio-photo img {
+  inline-size: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: calc(var(--radius) * 0.75);
+}
+
+.studio-photo input,
+.studio-upload input {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.studio-photo input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.studio-photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.studio-photo-tool {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.studio-photo-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.studio-upload {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+/* The Instagram sync, above the posts list. */
+.instagram-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1rem 1.5rem 0;
+}
+
+/* A phone: the navigation goes over the page, and the grid scrolls sideways. */
+@media (width < 720px) {
+  [data-jn-app-shell] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "sidebar" "main";
+  }
+
+  [data-jn-app-shell-sidebar] {
+    position: static;
+    max-height: none;
+    flex-flow: row wrap;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .studio-nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .studio-signout {
+    margin: 0 0 0 auto;
+  }
+
+  .studio-posts {
+    height: auto;
+    min-height: 70dvh;
+    padding: 1rem;
+  }
+
+  .studio-grid {
+    height: 70dvh;
+  }
+
+  .studio-post {
+    padding: 1rem;
+  }
+
+  .studio-post-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-post-side {
+    position: static;
+  }
+
+  .studio-post-body:has(.cafe-pin) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cafe-map {
+    block-size: 20rem;
+  }
+}

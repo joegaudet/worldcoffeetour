@@ -13,6 +13,7 @@ const stop = (over: Partial<TourStop>): TourStop => ({
   lat: 35.6,
   lng: 139.7,
   ig: null,
+  storyHtml: null,
   photos: [],
   ...over,
 });

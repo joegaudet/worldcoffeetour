@@ -1,0 +1,257 @@
+import { module, test } from 'qunit';
+import type ApplicationInstance from '@ember/application/instance';
+import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
+import { render, settled } from '@ember/test-helpers';
+import { ember } from '@harnessed-ts/ember';
+import PostPage from '../../../studio/post-page';
+import type { PostResult, StudioPostDetail } from '../../../studio/types';
+import type { PostFields, PostStatus } from '../../../server/posts-store';
+import { StudioPostHarness } from 'worldcoffeetour/tests/harnesses/studio-post.harness';
+
+const draft = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
+  id: 'ig',
+  slug: 'ig-dgl8',
+  status: 'draft',
+  title: 'Fitting that the first stop',
+  caption: 'Fitting that the first stop on the #worldcoffeetour',
+  story: null,
+  rating: null,
+  visited_on: '2025-09-12',
+  tasting: null,
+  published_at: null,
+  cafe: {
+    id: 'c-ig',
+    name: 'Fitting that the first stop',
+    city: null,
+    country: null,
+    pinned: false,
+  },
+  photos: [],
+  needs: ['title', 'cafe', 'rating'],
+  ...over,
+});
+
+const complete = draft({
+  title: 'Cafe del Callejón',
+  rating: '5',
+  cafe: {
+    id: 'c-callejon',
+    name: 'Cafe del Callejón',
+    city: 'Valparaíso',
+    country: 'Chile',
+    pinned: true,
+  },
+  needs: ['story'],
+});
+
+const noCafes = () => Promise.resolve([]);
+const noCafe = () =>
+  Promise.resolve<PostResult>({ ok: false, message: 'No cafe change here.' });
+
+module('Integration | Studio | post page', function (hooks) {
+  setupRenderingTest(hooks);
+  hooks.beforeEach(function () {
+    // The cafe panel links to the cafe page.
+    (this.owner as ApplicationInstance).setupRouter();
+  });
+
+  test('it shows the post, its status and what it still needs', async function (assert) {
+    const post = draft();
+    const noSave = () => Promise.resolve<PostResult>({ ok: true, post });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{noSave}}
+          @onStatus={{noSave}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    await page.heading.should.equal('Fitting that the first stop');
+    await page.status.should.equal('Draft');
+    await page.needs.should.deep.equal(['title', 'cafe', 'rating']);
+    assert.strictEqual(
+      await page.value('Title'),
+      'Fitting that the first stop',
+    );
+    assert.strictEqual(await page.value('Slug'), 'ig-dgl8');
+  });
+
+  test('Save sends only the fields of the schema, and shows the saved post', async function (assert) {
+    const saved: PostFields[] = [];
+    const save = (fields: PostFields) => {
+      saved.push(fields);
+      return Promise.resolve<PostResult>({
+        ok: true,
+        post: { ...draft(), title: fields.title, needs: ['cafe', 'rating'] },
+      });
+    };
+    const post = draft();
+    const noStatus = () => Promise.resolve<PostResult>({ ok: true, post });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{save}}
+          @onStatus={{noStatus}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    await page.fill('Title', 'Cafe del Callejón');
+    await page.clickSave();
+    await settled();
+    assert.deepEqual(saved, [
+      {
+        title: 'Cafe del Callejón',
+        slug: 'ig-dgl8',
+        visited_on: '2025-09-12',
+        caption: 'Fitting that the first stop on the #worldcoffeetour',
+      },
+    ]);
+    await page.heading.should.equal('Cafe del Callejón');
+    await page.needs.should.deep.equal(['cafe', 'rating']);
+    await page.message.should.equal('Saved.');
+  });
+
+  test('it shows the error of a save that the server refuses', async function () {
+    const post = draft();
+    const refuse = () =>
+      Promise.resolve<PostResult>({
+        ok: false,
+        message: 'Another post has the slug "x".',
+      });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{refuse}}
+          @onStatus={{refuse}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    await page.clickSave();
+    await page.message.should.equal('Another post has the slug "x".');
+  });
+
+  test('a draft that needs a title, a cafe or a rating cannot be published', async function (assert) {
+    const post = draft();
+    const ok = () => Promise.resolve<PostResult>({ ok: true, post });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{ok}}
+          @onStatus={{ok}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    await page.actions.should.deep.equal(['Publish']);
+    assert.false(await page.isEnabled('Publish'));
+  });
+
+  test('Publish publishes a complete draft, and then offers Unpublish, Archive and the site link', async function (assert) {
+    const asked: PostStatus[] = [];
+    const setStatus = (to: PostStatus) => {
+      asked.push(to);
+      return Promise.resolve<PostResult>({
+        ok: true,
+        post: {
+          ...complete,
+          status: to,
+          published_at: '2026-12-08T06:00:00.000Z',
+        },
+      });
+    };
+    const ok = () => Promise.resolve<PostResult>({ ok: true, post: complete });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{complete}}
+          @onSave={{ok}}
+          @onStatus={{setStatus}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    assert.true(await page.isEnabled('Publish'));
+    await page.act('Publish');
+    await settled();
+    assert.deepEqual(asked, ['published']);
+    await page.status.should.equal('Published');
+    await page.actions.should.deep.equal(['Unpublish', 'Archive']);
+    await page.siteLink.should.equal('/coffee/ig-dgl8/');
+    await page.message.should.equal('Published.');
+  });
+
+  test('it warns before the tab closes with changes that are not saved', async function (assert) {
+    const post = draft();
+    const save = () => Promise.resolve<PostResult>({ ok: true, post });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{save}}
+          @onStatus={{save}}
+        />
+      </template>,
+    );
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    assert.false(leave(), 'no warning with no change');
+    const page = new StudioPostHarness(ember());
+    await page.fill('Title', 'Cafe del Callejón');
+    assert.true(leave(), 'a warning after a change');
+    await page.clickSave();
+    await settled();
+    assert.false(leave(), 'no warning after the save');
+  });
+});

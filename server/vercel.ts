@@ -4,11 +4,41 @@ import { render } from '../app/ssr';
 import { createServer } from './app';
 import { neonRepo } from './data';
 import { neonStore } from './community-store';
+import { neonPasskeys } from './passkey-store';
+import { neonPosts } from './posts-store';
+import { blobFiles } from './blob-files';
+import { composioSource, neonLedger, syncInstagram } from './ig-sync';
+
+const db = process.env.DATABASE_URL ?? '';
+const files = blobFiles(process.env.BLOB_READ_WRITE_TOKEN ?? '');
+const posts = neonPosts(db);
+const { COMPOSIO_API_KEY, COMPOSIO_USER_ID, COMPOSIO_INSTAGRAM_ACCOUNT } =
+  process.env;
+// Instagram through Composio, when the server has its settings.
+const instagram =
+  COMPOSIO_API_KEY && COMPOSIO_USER_ID && COMPOSIO_INSTAGRAM_ACCOUNT
+    ? () =>
+        syncInstagram({
+          source: composioSource({
+            apiKey: COMPOSIO_API_KEY,
+            userId: COMPOSIO_USER_ID,
+            accountId: COMPOSIO_INSTAGRAM_ACCOUNT,
+            igUserId: process.env.INSTAGRAM_USER_ID ?? 'me',
+          }),
+          ledger: neonLedger(db),
+          posts,
+          copy: (source, pathname) => files.copy(source, pathname),
+        })
+    : undefined;
 
 const app = createServer({
   render,
   repo: neonRepo(process.env.DATABASE_URL ?? ''),
   store: neonStore(process.env.DATABASE_URL ?? ''),
+  passkeys: neonPasskeys(process.env.DATABASE_URL ?? ''),
+  posts,
+  files,
+  ...(instagram ? { instagram } : {}),
   env: process.env,
   assets: {
     styles: ['/scribe-palette.css', '/app.css'],

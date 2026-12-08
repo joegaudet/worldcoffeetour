@@ -14,6 +14,7 @@ export const STOPS: TourStop[] = [
     lat: -33.04,
     lng: -71.62,
     ig: null,
+    storyHtml: null,
     photos: ['https://example.com/wip.jpg'],
   },
   {
@@ -28,6 +29,7 @@ export const STOPS: TourStop[] = [
     lat: 35.67,
     lng: 139.7,
     ig: null,
+    storyHtml: null,
     photos: [],
   },
   {
@@ -42,6 +44,7 @@ export const STOPS: TourStop[] = [
     lat: 35.68,
     lng: 139.76,
     ig: null,
+    storyHtml: null,
     photos: [],
   },
 ];

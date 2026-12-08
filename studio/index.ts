@@ -1,0 +1,15 @@
+// The studio's Workbench components, in one module that only the studio routes load with
+// import(): the reader pages do not load them (vite.client.config.mjs keeps the chunk apart).
+import '@ember-joinery/ember/joinery.css';
+import '@ember-lattice/theme/lattice.css';
+import '@ember-formwright/ember/theme.css';
+import '@meridian-ts/ember/theme.css';
+import './studio.css';
+
+export { default as CafePage } from './cafe-page';
+export { default as InstagramCheck } from './instagram-check';
+export { default as PostPage } from './post-page';
+export { default as PostsPage } from './posts-page';
+export { default as StoryEditor } from './story-editor';
+export { default as StudioShell } from './studio-shell';
+export { uploadPhoto } from './upload';

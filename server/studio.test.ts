@@ -58,19 +58,6 @@ describe('GET /comments', () => {
 });
 
 describe('POST /comments/:id/:action', () => {
-  it('answers 403 when the Origin header is missing', async () => {
-    const { act, pending, store } = await setup();
-    expect((await act(pending.id, 'approve', {})).status).toBe(403);
-    expect(store.comments[0]?.state).toBe('pending');
-  });
-
-  it('answers 403 to a cross-site Origin', async () => {
-    const { act, pending, store } = await setup();
-    const res = await act(pending.id, 'remove', { origin: 'https://evil.io' });
-    expect(res.status).toBe(403);
-    expect(store.comments[0]?.state).toBe('pending');
-  });
-
   it('approves on the same origin and redirects with 303', async () => {
     const { act, pending, store } = await setup();
     const res = await act(pending.id, 'approve', { origin });

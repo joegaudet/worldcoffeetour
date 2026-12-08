@@ -1,0 +1,316 @@
+import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
+import { fn } from '@ember/helper';
+import { on } from '@ember/modifier';
+import { LinkTo } from '@ember/routing';
+import { service } from '@ember/service';
+import { registerDestructor } from '@ember/destroyable';
+import type RouterService from '@ember/routing/router-service';
+import type Transition from '@ember/routing/transition';
+import { modifier } from 'ember-modifier';
+import type Owner from '@ember/owner';
+import { Badge, Button } from '@ember-joinery/ember';
+import { SchemaForm } from '@ember-formwright/json-schema';
+import postSchema from '../app/schema/post.json';
+import type {
+  CafeSummary,
+  PostFields,
+  PostStatus,
+} from '../server/posts-store';
+import CafePicker from './cafe-picker';
+import PhotosPanel, { photoProblem } from './photos-panel';
+import StoryEditor from './story-editor';
+import { STATUS_LABEL } from './posts-page';
+import type { PostResult, StudioPostDetail } from './types';
+
+interface Signature {
+  Args: {
+    post: StudioPostDetail;
+    onSave: (fields: PostFields) => Promise<PostResult>;
+    onStatus: (to: PostStatus) => Promise<PostResult>;
+    onSearchCafes: (q: string) => Promise<CafeSummary[]>;
+    /** Gives the post this cafe, or none. */
+    onCafe: (cafeId: string | null) => Promise<PostResult>;
+    /** Makes a cafe with this name and gives it to the post. */
+    onNewCafe: (name: string) => Promise<PostResult>;
+    onUploadPhoto: (file: File) => Promise<PostResult>;
+    onPhotoCaption: (id: string, caption: string) => Promise<PostResult>;
+    onPhotoOrder: (ids: string[]) => Promise<PostResult>;
+    onRemovePhoto: (id: string) => Promise<PostResult>;
+  };
+}
+
+/** The status buttons of each status: the label and the status that it asks for. */
+const ACTIONS: Record<PostStatus, { label: string; to: PostStatus }[]> = {
+  draft: [{ label: 'Publish', to: 'published' }],
+  published: [
+    { label: 'Unpublish', to: 'draft' },
+    { label: 'Archive', to: 'archived' },
+  ],
+  archived: [{ label: 'Restore as draft', to: 'draft' }],
+};
+const DONE: Record<PostStatus, string> = {
+  draft: 'Moved to the drafts.',
+  published: 'Published.',
+  archived: 'Archived.',
+};
+/** Without these, a post cannot be on the globe (server/studio-api.ts). */
+const BLOCKERS = ['title', 'cafe', 'rating'];
+
+type Model = Record<string, unknown>;
+
+const isPublish = (to: PostStatus) => to === 'published';
+const LEAVE = 'This post has changes that are not saved. Leave the page?';
+
+/** The form model of a post: the fields of app/schema/post.json. */
+const modelOf = (post: StudioPostDetail): Model => ({
+  title: post.title,
+  slug: post.slug,
+  visited_on: post.visited_on,
+  caption: post.caption,
+  // The JSON Schema check refuses a key with no value: an unset field has no key.
+  ...(post.rating ? { rating: post.rating } : {}),
+  ...(post.story ? { story: post.story } : {}),
+  ...(post.tasting ? { tasting: { ...post.tasting } } : {}),
+});
+
+/** The fields to save. A rating, a story or a tasting that was never set stays out. */
+export function fieldsOf(model: Model): PostFields {
+  const text = (key: string) =>
+    typeof model[key] === 'string' ? model[key] : undefined;
+  const tasting = Object.fromEntries(
+    Object.entries(
+      (model['tasting'] as Record<string, unknown> | undefined) ?? {},
+    ).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && entry[1] !== '',
+    ),
+  );
+  const rating = text('rating');
+  const story = text('story');
+  return {
+    title: text('title') ?? '',
+    slug: text('slug') ?? '',
+    visited_on: text('visited_on') ?? '',
+    ...(rating ? { rating } : {}),
+    caption: text('caption') ?? '',
+    ...(story === undefined ? {} : { story }),
+    ...(Object.keys(tasting).length ? { tasting } : {}),
+  };
+}
+
+/** One post in the studio: the form, the story in the Dovetail editor, and the status. */
+export default class PostPage extends Component<Signature> {
+  @service declare router: RouterService;
+  @tracked post: StudioPostDetail;
+  /** The state of the Formwright form: it knows if a field changed since the last save. */
+  form: { state: { isDirty: boolean } } | undefined;
+  @tracked model: Model;
+  @tracked message = '';
+  @tracked busy = false;
+
+  constructor(owner: Owner, args: Signature['Args']) {
+    super(owner, args);
+    this.post = args.post;
+    this.model = modelOf(args.post);
+    // A change that is not saved: the browser asks before a reload or a close of the tab, and
+    // the page asks before a route change.
+    const unload = (event: BeforeUnloadEvent) => {
+      if (this.dirty) event.preventDefault();
+    };
+    const routeChange = (transition: Transition) => {
+      if (this.dirty && !transition.isAborted && !window.confirm(LEAVE))
+        transition.abort();
+    };
+    window.addEventListener('beforeunload', unload);
+    this.router.on('routeWillChange', routeChange);
+    registerDestructor(this, () => {
+      window.removeEventListener('beforeunload', unload);
+      this.router.off('routeWillChange', routeChange);
+    });
+  }
+
+  get dirty(): boolean {
+    return !this.busy && (this.form?.state.isDirty ?? false);
+  }
+
+  keepForm = modifier((_element: Element, [form]: [unknown]) => {
+    this.form = form as PostPage['form'];
+  });
+
+  get statusLabel() {
+    return STATUS_LABEL[this.post.status];
+  }
+
+  get actions() {
+    return ACTIONS[this.post.status];
+  }
+
+  get blocked(): boolean {
+    return this.post.needs.some((n) => BLOCKERS.includes(n));
+  }
+
+  /** The address of the post on the site, after its first publish. */
+  get siteUrl(): string | null {
+    return this.post.status === 'published'
+      ? `/coffee/${this.post.slug}/`
+      : null;
+  }
+
+  isBlocked = (to: PostStatus) => to === 'published' && this.blocked;
+
+  #show(result: PostResult, done: string) {
+    if (result.ok) {
+      this.post = result.post;
+      this.model = modelOf(result.post);
+      this.message = done;
+    } else {
+      this.message = result.message;
+    }
+  }
+
+  submit = async (model: object) => {
+    this.busy = true;
+    try {
+      this.#show(await this.args.onSave(fieldsOf(model as Model)), 'Saved.');
+    } finally {
+      this.busy = false;
+    }
+  };
+
+  /**
+   * A cafe or photo change saves at once. It keeps the form as it is: its changes are not saved
+   * yet.
+   */
+  #apply = async (result: Promise<PostResult>, done: string) => {
+    const answer = await result;
+    if (answer.ok) this.post = answer.post;
+    this.message = answer.ok ? done : answer.message;
+  };
+
+  pickCafe = (id: string | null) =>
+    this.#apply(
+      this.args.onCafe(id),
+      id ? 'The post has a new cafe.' : 'The post has no cafe now.',
+    );
+
+  newCafe = (name: string) =>
+    this.#apply(
+      this.args.onNewCafe(name),
+      'Cafe added. Edit the cafe to put it on the map.',
+    );
+
+  orderPhotos = (ids: string[]) =>
+    this.#apply(this.args.onPhotoOrder(ids), 'The photos have a new order.');
+
+  captionPhoto = (id: string, caption: string) =>
+    this.#apply(this.args.onPhotoCaption(id, caption), 'Caption saved.');
+
+  removePhoto = (id: string) =>
+    this.#apply(this.args.onRemovePhoto(id), 'Photo deleted.');
+
+  /** Uploads the photos one at a time. A refused file does not stop the others. */
+  uploadPhotos = async (files: File[]) => {
+    const problems: string[] = [];
+    const good: File[] = [];
+    for (const file of files) {
+      const problem = photoProblem(file);
+      if (problem) problems.push(problem);
+      else good.push(file);
+    }
+    let added = 0;
+    for (const file of good) {
+      this.message = `Uploading ${file.name} (${added + 1} of ${good.length})…`;
+      const answer = await this.args.onUploadPhoto(file);
+      if (answer.ok) {
+        this.post = answer.post;
+        added++;
+      } else problems.push(`${file.name}: ${answer.message}`);
+    }
+    this.message = [
+      ...(added ? [`Added ${added} of ${files.length} photos.`] : []),
+      ...problems,
+    ].join(' ');
+  };
+
+  change = async (to: PostStatus) => {
+    this.busy = true;
+    try {
+      this.#show(await this.args.onStatus(to), DONE[to]);
+    } finally {
+      this.busy = false;
+    }
+  };
+
+  <template>
+    <article class="studio-post" data-testid="studio-post">
+      <header class="studio-post-head">
+        <LinkTo @route="studio.index" class="studio-back">← Posts</LinkTo>
+        <h1 class="display">{{this.post.title}}</h1>
+        <p class="studio-post-meta">
+          <Badge
+            @variant="outline"
+            data-testid="post-status"
+          >{{this.statusLabel}}</Badge>
+          {{#if this.siteUrl}}
+            <a
+              href={{this.siteUrl}}
+              target="_blank"
+              rel="noopener noreferrer"
+            >View on the site ↗</a>
+          {{/if}}
+        </p>
+        <ul class="studio-needs" data-testid="post-needs" aria-label="Needs">
+          {{#each this.post.needs as |need|}}
+            <li><Badge @variant="secondary">{{need}}</Badge></li>
+          {{/each}}
+        </ul>
+        <div class="studio-post-actions" data-testid="post-actions">
+          {{#each this.actions as |a|}}
+            <Button
+              @variant={{if (isPublish a.to) "default" "outline"}}
+              disabled={{if this.busy true (this.isBlocked a.to)}}
+              {{on "click" (fn this.change a.to)}}
+            >{{a.label}}</Button>
+          {{/each}}
+        </div>
+        {{#if this.blocked}}
+          <p class="muted studio-hint">To publish, give the post a title, a
+            rating, and a cafe with a pin, a city, a country and a continent.</p>
+        {{/if}}
+        <p role="status" class="studio-message">{{this.message}}</p>
+      </header>
+
+      <div class="studio-post-body">
+        <SchemaForm
+          @schema={{postSchema}}
+          @model={{this.model}}
+          @submitText="Save"
+          @onSubmit={{this.submit}}
+          @disabled={{this.busy}}
+          class="studio-form"
+          as |s form|
+        >
+          <s.Field @for="story" @label="Story" @control={{StoryEditor}} />
+          <span hidden {{this.keepForm form}}></span>
+        </SchemaForm>
+
+        <aside class="studio-post-side">
+          <CafePicker
+            @cafe={{this.post.cafe}}
+            @onSearch={{@onSearchCafes}}
+            @onPick={{this.pickCafe}}
+            @onNew={{this.newCafe}}
+          />
+          <PhotosPanel
+            @photos={{this.post.photos}}
+            @onOrder={{this.orderPhotos}}
+            @onCaption={{this.captionPhoto}}
+            @onRemove={{this.removePhoto}}
+            @onUpload={{this.uploadPhotos}}
+          />
+        </aside>
+      </div>
+    </article>
+  </template>
+}

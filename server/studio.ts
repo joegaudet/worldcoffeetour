@@ -1,6 +1,6 @@
 // The studio page of the comments: Joe approves or removes reader comments and reads the suggestions.
-// The mount in app.ts puts HTTP Basic auth in front of these routes.
-import { Hono, type Context } from 'hono';
+// The mount in app.ts puts the studio sign-in (server/studio-auth.ts) in front of these routes.
+import { Hono } from 'hono';
 import { html } from 'hono/html';
 import type {
   CommunityStore,
@@ -14,18 +14,6 @@ export interface StudioOptions {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATES = { approve: 'approved', remove: 'removed' } as const;
-
-/**
- * The browser keeps the Basic auth credentials, so a form on an other site can post here.
- * Accept a change only when the Origin header is this site.
- */
-function sameOrigin(c: Context) {
-  const url = new URL(c.req.url);
-  // Vercel ends TLS before the function, so the request URL is http. The proxy sends the real scheme.
-  const proto = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim();
-  const expected = proto ? `${proto}://${url.host}` : url.origin;
-  return c.req.header('origin') === expected;
-}
 
 const when = (iso: string) => iso.slice(0, 16).replace('T', ' ');
 
@@ -109,8 +97,6 @@ export function createStudio({ store }: StudioOptions) {
   });
 
   app.post('/comments/:id/:action{approve|remove}', async (c) => {
-    if (!sameOrigin(c))
-      return c.text('Forbidden: the origin is not this site.', 403);
     const id = c.req.param('id');
     const action = c.req.param('action') as keyof typeof STATES;
     if (!UUID.test(id) || !(await store.setCommentState(id, STATES[action])))

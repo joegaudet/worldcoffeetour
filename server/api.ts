@@ -1,7 +1,7 @@
 // The public JSON API: reader comments and cafe suggestions, with a honeypot and a rate limit.
-import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import type { CommunityStore, RateKind } from './community-store';
+import { ipHash as hashIp } from './ip-hash';
 
 export interface ApiOptions {
   store: CommunityStore;
@@ -39,15 +39,7 @@ export function createApi({ store, salt }: ApiOptions) {
       () => ({}),
     );
 
-  const ipHash = (c: Context) => {
-    const ip =
-      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
-      c.req.header('x-real-ip')?.trim() ||
-      'unknown';
-    return createHash('sha256')
-      .update(salt + ip)
-      .digest('hex');
-  };
+  const ipHash = (c: Context) => hashIp(c, salt);
 
   /** Gives a 429 response when the IP is over the limit, else records the hit and gives null. */
   const limit = async (c: Context, hash: string, kind: RateKind) => {

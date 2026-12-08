@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worldcoffeetour.com/schema/cafe.json",
+  "title": "Cafe",
+  "description": "A cafe of the tour. The name and the city find the cafe: the same pair updates it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "instagram": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "website": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "address": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "neighbourhood": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "city": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "country": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "continent": {
+      "type": "string",
+      "oneOf": [
+        {
+          "const": "Africa",
+          "title": "Africa"
+        },
+        {
+          "const": "Antarctica",
+          "title": "Antarctica"
+        },
+        {
+          "const": "Asia",
+          "title": "Asia"
+        },
+        {
+          "const": "Europe",
+          "title": "Europe"
+        },
+        {
+          "const": "North America",
+          "title": "North America"
+        },
+        {
+          "const": "Oceania",
+          "title": "Oceania"
+        },
+        {
+          "const": "South America",
+          "title": "South America"
+        }
+      ]
+    },
+    "lat": {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "lng": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    }
+  }
+}

@@ -1060,6 +1060,22 @@ body.has-sheet .dock {
   white-space: pre-line;
 }
 
+/* The long story is HTML from Markdown: its paragraphs make the breaks. */
+.sheet-story-long {
+  white-space: normal;
+}
+
+.sheet-story-long > :first-child {
+  margin-top: 0;
+}
+
+.sheet-story-long h2,
+.sheet-story-long h3 {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  margin: 1.4em 0 0.4em;
+}
+
 .tile {
   background: var(--card);
   border: 1px solid var(--border);
@@ -1888,4 +1904,37 @@ body.has-sheet .dock {
   .host-card p {
     font-size: 0.82rem;
   }
+}
+
+/* The studio sign-in page (server/studio-auth.ts). */
+.sign-in {
+  max-width: 22rem;
+  margin: 12vh auto;
+  padding: 2rem;
+  display: grid;
+  gap: 1rem;
+  border-radius: calc(var(--radius) * 2.5);
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-line);
+}
+
+.sign-in label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.sign-in-input {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: calc(var(--radius) * 1.25);
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: inherit;
+}
+
+.sign-in .error {
+  margin: 0;
+  color: var(--destructive);
 }

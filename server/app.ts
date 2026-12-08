@@ -1,13 +1,18 @@
-// The Hono server: reader pages through Veneer, the studio behind simple auth, and /health.
-import { Hono } from 'hono';
-import { basicAuth } from 'hono/basic-auth';
-import { bearerAuth } from 'hono/bearer-auth';
-import { some } from 'hono/combine';
+// The Hono server: reader pages through Veneer, the studio behind its sign-in, and /health.
+import { Hono, type MiddlewareHandler } from 'hono';
 import { createVeneer } from '@veneer-ts/hono';
 import type { Render } from '@veneer-ts/ssr';
 import type { Repo } from './data';
 import { createApi } from './api';
 import { createStudio } from './studio';
+import { createStudioAuth, same } from './studio-auth';
+import * as simpleWebAuthn from '@simplewebauthn/server';
+import { createPasskeys, type WebAuthn } from './passkeys';
+import { memoryPasskeys, type PasskeyStore } from './passkey-store';
+import { memoryPosts, type PostsStore } from './posts-store';
+import type { PhotoFiles } from './blob-files';
+import { NO_INSTAGRAM, type SyncResult } from './ig-sync';
+import { createStudioApi } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
 
@@ -37,6 +42,17 @@ export const SHARE_META = [
 
 const TOUR_TTL_MS = 60_000;
 
+/** The page of the studio app: the theme, the styles and the app script, and an empty body. */
+function studioShell(assets: ServerOptions['assets']): string {
+  const styles = (assets?.styles ?? [])
+    .map((href) => `<link rel="stylesheet" href="${href}">`)
+    .join('');
+  const scripts = (assets?.scripts ?? [])
+    .map((src) => `<script type="module" src="${src}"></script>`)
+    .join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}</head><body>${scripts}</body></html>`;
+}
+
 /** True when the tour has the page of this path. */
 function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
   const [, kind, id = '', rest] =
@@ -52,8 +68,12 @@ function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
 export interface Env {
   STUDIO_PASSWORD?: string;
   STUDIO_API_TOKEN?: string;
-  /** The salt of the IP hashes of the rate limit (server/api.ts). */
+  /** The salt of the IP hashes of the rate limits (server/api.ts, server/studio-auth.ts). */
   IP_HASH_SALT?: string;
+  /** Signs the studio session cookie. */
+  STUDIO_SESSION_SECRET?: string;
+  /** Vercel sends it to the cron routes (Authorization: Bearer). */
+  CRON_SECRET?: string;
 }
 
 export interface ServerOptions {
@@ -61,6 +81,16 @@ export interface ServerOptions {
   repo: Repo;
   /** Comments and suggestions. */
   store: CommunityStore;
+  /** The passkeys of the studio sign-in. Default: none, in memory. */
+  passkeys?: PasskeyStore;
+  /** The WebAuthn checks. Default: @simplewebauthn/server. */
+  webauthn?: WebAuthn;
+  /** The posts of the studio. Default: none, in memory. */
+  posts?: PostsStore;
+  /** The Blob store of the studio photos. Default: none. */
+  files?: PhotoFiles;
+  /** Runs the Instagram sync (server/ig-sync.ts). Default: none, not set up. */
+  instagram?: () => Promise<SyncResult>;
   env: Env;
   /** Tags of the browser build, from the Vite manifest. */
   assets?: { styles?: string[]; scripts?: string[]; head?: string };
@@ -76,11 +106,30 @@ export function createServer({
   render,
   repo,
   store,
+  passkeys = memoryPasskeys(),
+  webauthn = simpleWebAuthn,
+  posts = memoryPosts([]),
+  files,
+  instagram,
   env,
   assets,
 }: ServerOptions) {
-  const password = required(env, 'STUDIO_PASSWORD');
-  const token = required(env, 'STUDIO_API_TOKEN');
+  const salt = required(env, 'IP_HASH_SALT');
+  const auth = createStudioAuth({
+    password: required(env, 'STUDIO_PASSWORD'),
+    token: required(env, 'STUDIO_API_TOKEN'),
+    secret: required(env, 'STUDIO_SESSION_SECRET'),
+    store,
+    salt,
+  });
+  const passkeySignIn = createPasskeys({
+    keys: passkeys,
+    webauthn,
+    secret: required(env, 'STUDIO_SESSION_SECRET'),
+    store,
+    salt,
+    startSession: auth.startSession,
+  });
   const veneer = createVeneer({
     render,
     lang: 'en',
@@ -104,22 +153,48 @@ export function createServer({
 
   app.get('/health', (c) => c.json({ ok: true }));
 
-  // The studio: Joe's password (HTTP Basic) in a browser, or the token of the review skill.
-  app.use(
-    '/studio/*',
-    some(
-      bearerAuth({ token }),
-      basicAuth({ username: 'joe', password, realm: 'Studio' }),
-    ),
-  );
-  app.use('/studio', basicAuth({ username: 'joe', password, realm: 'Studio' }));
+  // The studio: nothing behind the sign-in may stay in a cache (Vercel's edge or the browser).
+  const noStore: MiddlewareHandler = async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'no-store');
+  };
+  app.use('/studio', noStore);
+  app.use('/studio/*', noStore);
+  // The sign-in page and the sign-out come before the guard; all else needs a session or the token.
+  app.route('/studio', auth.routes);
+  app.route('/studio', passkeySignIn.signIn);
+  app.use('/studio', auth.guard);
+  app.use('/studio/*', auth.guard);
+  app.route('/studio', passkeySignIn.manage);
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
-  // shortcut: a placeholder until the studio editor (WI-6). Moderation is at /studio/comments.
-  app.get('/studio', (c) => c.redirect('/studio/comments', 302));
+  app.route(
+    '/studio/api',
+    createStudioApi({
+      posts,
+      files,
+      instagram,
+      onChange: () => (cached = null),
+    }),
+  );
   app.route('/studio', createStudio({ store }));
+  // The other studio pages are the Ember app, in the browser only: no server render, no tour.
+  const shell = studioShell(assets);
+  app.get('/studio', (c) => c.html(shell));
+  app.get('/studio/*', (c) => c.html(shell));
+
+  // The daily Instagram sync (the crons of scripts/build.mjs). Vercel sends the cron secret.
+  app.get('/api/cron/instagram', async (c) => {
+    const header = c.req.header('authorization') ?? '';
+    if (!env.CRON_SECRET || !same(header, `Bearer ${env.CRON_SECRET}`))
+      return c.json({ error: 'No.' }, 401);
+    if (!instagram) return c.json({ error: NO_INSTAGRAM }, 503);
+    const result = await instagram();
+    if (result.added.length) cached = null;
+    return c.json(result);
+  });
 
   // Comments and cafe suggestions of the readers (JSON).
-  app.route('/api', createApi({ store, salt: required(env, 'IP_HASH_SALT') }));
+  app.route('/api', createApi({ store, salt }));
 
   // The reader pages. The old site's stop URLs (/coffee/<slug>/) stay the same. A page of an
   // id that the tour does not have answers 404 (the app shows its not-found page).

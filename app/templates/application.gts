@@ -4,17 +4,26 @@ import TourGlobe from 'worldcoffeetour/components/tour-globe';
 import TourDock from 'worldcoffeetour/components/tour-dock';
 import SiteNotice from 'worldcoffeetour/components/site-notice';
 import ClientOnly from 'worldcoffeetour/components/client-only';
+import type { TOC } from '@ember/component/template-only';
+import type ApplicationController from 'worldcoffeetour/controllers/application';
 import SitePalette from 'worldcoffeetour/components/site-palette';
 
-<template>
-  {{pageTitle "World Coffee Tour"}}
-  <SiteHeader />
-  <main id="main" class="site-main">
-    {{outlet}}
-  </main>
-  <TourDock />
-  {{! After the main content in the DOM, so the keyboard reaches the page first. Fixed behind it. }}
-  <TourGlobe />
-  <SiteNotice />
-  <ClientOnly><SitePalette /></ClientOnly>
-</template>
+const Application: TOC<{ Args: { controller: ApplicationController } }> =
+  <template>
+    {{pageTitle "World Coffee Tour"}}
+    {{#if @controller.studio}}
+      {{outlet}}
+    {{else}}
+      <SiteHeader />
+      <main id="main" class="site-main">
+        {{outlet}}
+      </main>
+      <TourDock />
+      {{! After the main content in the DOM, so the keyboard reaches the page first. Fixed behind it. }}
+      <TourGlobe />
+      <SiteNotice />
+      <ClientOnly><SitePalette /></ClientOnly>
+    {{/if}}
+  </template>;
+
+export default Application;
