@@ -28,8 +28,12 @@ export const TourDockHarness = host(
     #chips(): Query {
       return this.#in([testId(STRIP.Regions)], role('link'));
     }
-    #ticks(): Query {
+    /** The month marks: one button for each month with stops. */
+    #marks(): Query {
       return this.#in([testId(STRIP.Timeline)], role('button'));
+    }
+    #timeline(id: string): Query {
+      return this.#in([testId(STRIP.Timeline)], testId(id));
     }
 
     /** The pressed mode. */
@@ -68,19 +72,59 @@ export const TourDockHarness = host(
       return null;
     }
 
-    /** The slug of each timeline mark, oldest first. */
-    async tickSlugs(): Promise<string[]> {
-      return this.#ticks().map(
-        async (tick) => (await tick.attribute('data-slug')) ?? '',
+    /** The month of each timeline mark (YYYY-MM), oldest first. */
+    async months(): Promise<string[]> {
+      return this.#marks().map(
+        async (mark) => (await mark.attribute('data-month')) ?? '',
       );
     }
 
-    /** The slug of the mark of the stop in view. */
-    async currentTick(): Promise<string | null> {
-      for (const tick of await this.#ticks().all())
-        if ((await tick.attribute('aria-current')) === 'true')
-          return tick.attribute('data-slug');
+    /** The month of the stop in view. */
+    async currentMonth(): Promise<string | null> {
+      for (const mark of await this.#marks().all())
+        if ((await mark.attribute('aria-current')) === 'true')
+          return mark.attribute('data-month');
       return null;
+    }
+
+    /** The height of each mark, in whole CSS pixels, oldest first. */
+    async markHeights(): Promise<number[]> {
+      return this.#marks().map(async (mark) =>
+        Math.round((await mark.boundingBox()).height),
+      );
+    }
+
+    /** The count of dots: the months with no stop. */
+    async dots(): Promise<number> {
+      return this.#timeline('dock-dot').count();
+    }
+
+    /** The marks of the gaps of whole years with no stop, for example "8 yrs". */
+    async gaps(): Promise<string[]> {
+      return (await this.#timeline('dock-gap').texts()).map(squash);
+    }
+
+    /** Clicks the mark of a month, by its name ("January 2024"). */
+    async pickMonth(name: string): Promise<void> {
+      await this.#month(name).click();
+    }
+
+    /** Puts the pointer on the mark of a month, by its name. */
+    async hoverMonth(name: string): Promise<void> {
+      await this.#month(name).hover();
+    }
+
+    #month(name: string): Query {
+      return this.#in(
+        [testId(STRIP.Timeline)],
+        role('button', { name: new RegExp(`^${name}`) }),
+      );
+    }
+
+    /** The label above the dock that names the month under the pointer; null when none shows. */
+    async readout(): Promise<string | null> {
+      const label = this.#in([], testId('dock-readout'));
+      return (await label.isAbsent()) ? null : squash(await label.text());
     }
 
     /** The "+N" chip when the strip has no room for every place, else null. */
@@ -110,16 +154,14 @@ export const TourDockHarness = host(
       ).map(squash);
     }
 
-    /** The most that a year or a mark is off the strip's center line, in whole CSS pixels. */
+    /** The most that a year, a mark or a dot is off the strip's center line, in whole CSS pixels. */
     async centerDrift(): Promise<number> {
       const strip = await this.#strip('Timeline').boundingBox();
       const line = strip.y + strip.height / 2;
       const items = [
-        ...(await this.#ticks().all()),
-        ...(await this.#in(
-          [testId(STRIP.Timeline)],
-          testId('dock-year'),
-        ).all()),
+        ...(await this.#marks().all()),
+        ...(await this.#timeline('dock-year').all()),
+        ...(await this.#timeline('dock-dot').all()),
       ];
       let drift = 0;
       for (const item of items) {
@@ -130,7 +172,7 @@ export const TourDockHarness = host(
     }
 
     async years(): Promise<number> {
-      return this.#in([testId(STRIP.Timeline)], testId('dock-year')).count();
+      return this.#timeline('dock-year').count();
     }
   },
 );

@@ -872,55 +872,108 @@ kbd {
   padding-inline: 0.6rem;
 }
 
-/* Years and marks share the center line of the mode switch; a taller mark grows both ways. */
+/* The timeline: a histogram by month on the center line of the mode switch. A month with
+   stops is a mark from a 7px dot (1 stop) to the strip's height (the busiest month); a
+   month with no stop is a small dot. */
 .dock-timeline {
+  --strip: 2.75rem;
+
   align-items: center;
-  gap: 3px;
-  height: 2.1rem;
+  gap: 9px;
+  height: var(--strip);
 }
 
-.dock-tick {
+.dock-month {
+  --mark: calc(7px + var(--fill, 0) * (var(--strip) - 13px));
+
   flex: 0 0 auto;
-  width: 6px;
-  height: 14px;
+  width: 7px;
+  height: var(--mark);
   padding: 0;
   border: 0;
-  border-radius: 3px;
-  background: var(--cell);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent-text) 26%, transparent);
   cursor: pointer;
   transition:
     height 0.2s,
-    background 0.2s;
+    width 0.2s,
+    background 0.2s,
+    box-shadow 0.2s;
 }
 
-.dock-timeline.has-set .dock-tick {
+.dock-timeline.has-set .dock-month {
   opacity: 0.4;
 }
 
-.dock-timeline.has-set .dock-tick.in-set {
+.dock-timeline.has-set .dock-month.in-set {
   opacity: 1;
   background: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
-.dock-timeline .dock-tick:hover,
-.dock-timeline .dock-tick:focus-visible {
-  height: 22px;
+.dock-timeline .dock-month:hover,
+.dock-timeline .dock-month:focus-visible {
+  width: 9px;
+  height: calc(var(--mark) + 4px);
   background: var(--accent-text);
   opacity: 1;
 }
 
-.dock-timeline .dock-tick[aria-current] {
-  height: 28px;
+.dock-timeline .dock-month[aria-current] {
   background: var(--primary);
   opacity: 1;
   box-shadow: 0 0 10px rgb(212 165 116 / 70%);
 }
 
+.dock-dot {
+  flex: 0 0 auto;
+  width: 4px;
+  height: 4px;
+  margin-inline: 1.5px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--accent-text) 16%, transparent);
+}
+
 .dock-year {
   flex: 0 0 auto;
-  align-self: center;
-  margin: 0 0.25rem 0 0.55rem;
-  font: 500 0.66rem var(--font-mono);
+  margin: 0 0.1rem 0 0.5rem;
+  font: 500 0.66rem/1 var(--font-mono);
+  color: var(--muted-foreground);
+}
+
+.dock-gap {
+  flex: 0 0 auto;
+  margin-inline: 0.25rem;
+  font: 500 0.62rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+/* The month under the pointer, above the dock. */
+.dock-readout {
+  position: absolute;
+  bottom: calc(100% + 0.6rem);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-line);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dock-readout-title {
+  font-weight: 500;
+  color: var(--accent-text);
+}
+
+.dock-readout-cities {
   color: var(--muted-foreground);
 }
 
