@@ -110,6 +110,25 @@ export const TourDockHarness = host(
       ).map(squash);
     }
 
+    /** The most that a year or a mark is off the strip's center line, in whole CSS pixels. */
+    async centerDrift(): Promise<number> {
+      const strip = await this.#strip('Timeline').boundingBox();
+      const line = strip.y + strip.height / 2;
+      const items = [
+        ...(await this.#ticks().all()),
+        ...(await this.#in(
+          [testId(STRIP.Timeline)],
+          testId('dock-year'),
+        ).all()),
+      ];
+      let drift = 0;
+      for (const item of items) {
+        const box = await item.boundingBox();
+        drift = Math.max(drift, Math.abs(box.y + box.height / 2 - line));
+      }
+      return Math.round(drift);
+    }
+
     async years(): Promise<number> {
       return this.#in([testId(STRIP.Timeline)], testId('dock-year')).count();
     }
