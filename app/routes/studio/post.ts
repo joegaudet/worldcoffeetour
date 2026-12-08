@@ -68,6 +68,41 @@ export default class StudioPostRoute extends Route {
           )
         ).data?.cafes ?? [],
       setCafe,
+      uploadPhoto: async (file: File): Promise<PostResult> => {
+        const ui = this.modelFor(
+          'studio',
+        ) as typeof import('../../../studio/index');
+        try {
+          const photo = await ui.uploadPhoto(id, file);
+          return resultOf(
+            await api<Answer>(this.store, `${url}/photos`, photo),
+          );
+        } catch (error) {
+          return { ok: false, message: (error as Error).message };
+        }
+      },
+      photoCaption: async (photoId: string, caption: string) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/photos/${encodeURIComponent(photoId)}`,
+            { caption },
+            'PATCH',
+          ),
+        ),
+      photoOrder: async (order: string[]) =>
+        resultOf(
+          await api<Answer>(this.store, `${url}/photos`, { order }, 'PATCH'),
+        ),
+      removePhoto: async (photoId: string) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/photos/${encodeURIComponent(photoId)}`,
+            {},
+            'DELETE',
+          ),
+        ),
       newCafe: async (name: string): Promise<PostResult> => {
         const made = await api<{ cafe?: CafeDetail; error?: string }>(
           this.store,

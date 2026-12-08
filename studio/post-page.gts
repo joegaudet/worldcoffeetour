@@ -18,6 +18,7 @@ import type {
   PostStatus,
 } from '../server/posts-store';
 import CafePicker from './cafe-picker';
+import PhotosPanel, { photoProblem } from './photos-panel';
 import StoryEditor from './story-editor';
 import { STATUS_LABEL } from './posts-page';
 import type { PostResult, StudioPostDetail } from './types';
@@ -32,6 +33,10 @@ interface Signature {
     onCafe: (cafeId: string | null) => Promise<PostResult>;
     /** Makes a cafe with this name and gives it to the post. */
     onNewCafe: (name: string) => Promise<PostResult>;
+    onUploadPhoto: (file: File) => Promise<PostResult>;
+    onPhotoCaption: (id: string, caption: string) => Promise<PostResult>;
+    onPhotoOrder: (ids: string[]) => Promise<PostResult>;
+    onRemovePhoto: (id: string) => Promise<PostResult>;
   };
 }
 
@@ -173,24 +178,60 @@ export default class PostPage extends Component<Signature> {
     }
   };
 
-  /** A cafe change saves at once. It keeps the form as it is: its changes are not saved yet. */
-  #cafe = async (result: Promise<PostResult>, done: string) => {
+  /**
+   * A cafe or photo change saves at once. It keeps the form as it is: its changes are not saved
+   * yet.
+   */
+  #apply = async (result: Promise<PostResult>, done: string) => {
     const answer = await result;
     if (answer.ok) this.post = answer.post;
     this.message = answer.ok ? done : answer.message;
   };
 
   pickCafe = (id: string | null) =>
-    this.#cafe(
+    this.#apply(
       this.args.onCafe(id),
       id ? 'The post has a new cafe.' : 'The post has no cafe now.',
     );
 
   newCafe = (name: string) =>
-    this.#cafe(
+    this.#apply(
       this.args.onNewCafe(name),
       'Cafe added. Edit the cafe to put it on the map.',
     );
+
+  orderPhotos = (ids: string[]) =>
+    this.#apply(this.args.onPhotoOrder(ids), 'The photos have a new order.');
+
+  captionPhoto = (id: string, caption: string) =>
+    this.#apply(this.args.onPhotoCaption(id, caption), 'Caption saved.');
+
+  removePhoto = (id: string) =>
+    this.#apply(this.args.onRemovePhoto(id), 'Photo deleted.');
+
+  /** Uploads the photos one at a time. A refused file does not stop the others. */
+  uploadPhotos = async (files: File[]) => {
+    const problems: string[] = [];
+    const good: File[] = [];
+    for (const file of files) {
+      const problem = photoProblem(file);
+      if (problem) problems.push(problem);
+      else good.push(file);
+    }
+    let added = 0;
+    for (const file of good) {
+      this.message = `Uploading ${file.name} (${added + 1} of ${good.length})…`;
+      const answer = await this.args.onUploadPhoto(file);
+      if (answer.ok) {
+        this.post = answer.post;
+        added++;
+      } else problems.push(`${file.name}: ${answer.message}`);
+    }
+    this.message = [
+      ...(added ? [`Added ${added} of ${files.length} photos.`] : []),
+      ...problems,
+    ].join(' ');
+  };
 
   change = async (to: PostStatus) => {
     this.busy = true;
@@ -261,20 +302,13 @@ export default class PostPage extends Component<Signature> {
             @onPick={{this.pickCafe}}
             @onNew={{this.newCafe}}
           />
-          <section>
-            <h2>Photos</h2>
-            <div class="studio-photos">
-              {{#each this.post.photos as |photo|}}
-                <img
-                  src={{photo.url}}
-                  alt={{if photo.caption photo.caption ""}}
-                  loading="lazy"
-                />
-              {{else}}
-                <p class="muted">No photos.</p>
-              {{/each}}
-            </div>
-          </section>
+          <PhotosPanel
+            @photos={{this.post.photos}}
+            @onOrder={{this.orderPhotos}}
+            @onCaption={{this.captionPhoto}}
+            @onRemove={{this.removePhoto}}
+            @onUpload={{this.uploadPhotos}}
+          />
         </aside>
       </div>
     </article>

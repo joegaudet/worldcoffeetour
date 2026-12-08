@@ -125,7 +125,24 @@ export interface PostDetail {
   /** The date of the first publish (ISO 8601), or null. */
   published_at: string | null;
   cafe: CafeSummary | null;
-  photos: { url: string; caption: string | null }[];
+  photos: PhotoDetail[];
+}
+
+/** One photo of a post, in order. */
+export interface PhotoDetail {
+  id: string;
+  url: string;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+/** A photo that the browser uploaded to Blob. */
+export interface NewPhoto {
+  url: string;
+  width: number | null;
+  height: number | null;
+  caption: string | null;
 }
 
 /** A write gave a slug that another post has. */
@@ -155,6 +172,21 @@ export interface PostsStore {
   saveCafe(id: string | null, input: CafeInput): Promise<CafeDetail | null>;
   /** Gives the post a cafe, or none. Null when no post has the id. */
   setCafe(id: string, cafeId: string | null): Promise<PostDetail | null>;
+  /** Adds a photo after the last one. */
+  addPhoto(id: string, photo: NewPhoto): Promise<PostDetail | null>;
+  /** Null when the post has no such photo. */
+  setPhotoCaption(
+    id: string,
+    photoId: string,
+    caption: string | null,
+  ): Promise<PostDetail | null>;
+  /** Puts the photos in this order: the ids of all the photos of the post. */
+  orderPhotos(id: string, order: string[]): Promise<PostDetail | null>;
+  /** Deletes the photo, and gives its URL. Null when the post has no such photo. */
+  removePhoto(
+    id: string,
+    photoId: string,
+  ): Promise<{ post: PostDetail; url: string } | null>;
 }
 
 const plain = (s: string) =>
@@ -212,11 +244,14 @@ const fromRow = (r: PostRow): PostDetail => ({
   published_at: r.status === 'draft' ? null : '2025-01-01T00:00:00.000Z',
   cafe: null,
   photos: Array.from({ length: r.photos }, (_, i) => ({
+    id: `${r.id}-photo-${i + 1}`,
     url:
       i === 0 && r.cover
         ? r.cover
         : `https://blob.example/${r.id}-${i + 1}.jpg`,
     caption: null,
+    width: null,
+    height: null,
   })),
 });
 
@@ -399,6 +434,29 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       const post = find(id);
       if (post) cafeOf.set(id, cafeId);
       return copy(post);
+    },
+    addPhoto(id, photo) {
+      const post = find(id);
+      post?.photos.push({ id: `photo-${++next}`, ...photo });
+      return copy(post);
+    },
+    setPhotoCaption(id, photoId, caption) {
+      const photo = find(id)?.photos.find((p) => p.id === photoId);
+      if (photo) photo.caption = caption;
+      return copy(photo && find(id));
+    },
+    orderPhotos(id, order) {
+      const post = find(id);
+      if (post)
+        post.photos.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      return copy(post);
+    },
+    async removePhoto(id, photoId) {
+      const post = find(id);
+      const photo = post?.photos.find((p) => p.id === photoId);
+      if (!post || !photo) return null;
+      post.photos = post.photos.filter((p) => p !== photo);
+      return { post: (await copy(post))!, url: photo.url };
     },
   };
 }
@@ -587,6 +645,45 @@ export function neonPosts(databaseUrl: string): PostsStore {
       );
       return rows.length ? get(id) : null;
     },
+    async addPhoto(id, photo) {
+      if (!UUID.test(id)) return null;
+      await sql.query(
+        `insert into photos (post_id, position, blob_url, source_url, caption, width, height)
+        select $1, coalesce(max(position), 0) + 1, $2, $2, $3, $4, $5
+        from photos where post_id = $1`,
+        [id, photo.url, photo.caption, photo.width, photo.height],
+      );
+      return get(id);
+    },
+    async setPhotoCaption(id, photoId, caption) {
+      if (!UUID.test(id) || !UUID.test(photoId)) return null;
+      const rows = await sql.query(
+        `update photos set caption = $3 where id = $2 and post_id = $1 returning id`,
+        [id, photoId, caption],
+      );
+      return rows.length ? get(id) : null;
+    },
+    async orderPhotos(id, order) {
+      if (!UUID.test(id) || !order.every((o) => UUID.test(o))) return null;
+      // (post_id, position) is unique at each row: move all out of the way, then in place.
+      await sql.transaction([
+        sql`update photos set position = -position - 1 where post_id = ${id}`,
+        sql`update photos set position = o.n
+          from unnest(${order}::uuid[]) with ordinality as o(id, n)
+          where photos.id = o.id and photos.post_id = ${id}`,
+      ]);
+      return get(id);
+    },
+    async removePhoto(id, photoId) {
+      if (!UUID.test(id) || !UUID.test(photoId)) return null;
+      const rows = await sql.query(
+        `delete from photos where id = $2 and post_id = $1
+        returning coalesce(blob_url, source_url) as url`,
+        [id, photoId],
+      );
+      const post = rows.length ? await get(id) : null;
+      return post ? { post, url: String(rows[0]!['url']) } : null;
+    },
     async setStatus(id, status) {
       if (!UUID.test(id)) return null;
       const rows = await sql.query(
@@ -608,7 +705,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
         to_char(p.published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as published_at,
         c.id as cafe_id, c.name as cafe_name, c.city, c.country, ${PLACED} as pinned,
         coalesce((select json_agg(json_build_object(
-            'url', coalesce(ph.blob_url, ph.source_url), 'caption', ph.caption) order by ph.position)
+            'id', ph.id, 'url', coalesce(ph.blob_url, ph.source_url), 'caption', ph.caption,
+            'width', ph.width, 'height', ph.height) order by ph.position)
           from photos ph where ph.post_id = p.id), '[]') as photos
       from posts p left join cafes c on c.id = p.cafe_id
       where p.id = $1`,

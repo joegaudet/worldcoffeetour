@@ -6,6 +6,7 @@ import { neonRepo } from './data';
 import { neonStore } from './community-store';
 import { neonPasskeys } from './passkey-store';
 import { neonPosts } from './posts-store';
+import { blobFiles } from './blob-files';
 
 const app = createServer({
   render,
@@ -13,6 +14,7 @@ const app = createServer({
   store: neonStore(process.env.DATABASE_URL ?? ''),
   passkeys: neonPasskeys(process.env.DATABASE_URL ?? ''),
   posts: neonPosts(process.env.DATABASE_URL ?? ''),
+  files: blobFiles(process.env.BLOB_READ_WRITE_TOKEN ?? ''),
   env: process.env,
   assets: {
     styles: ['/scribe-palette.css', '/app.css'],

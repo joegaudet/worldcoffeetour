@@ -11,3 +11,4 @@ export { default as PostPage } from './post-page';
 export { default as PostsPage } from './posts-page';
 export { default as StoryEditor } from './story-editor';
 export { default as StudioShell } from './studio-shell';
+export { uploadPhoto } from './upload';

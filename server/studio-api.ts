@@ -5,6 +5,7 @@ import type { Context } from 'hono';
 import { Validator } from '@cfworker/json-schema';
 import postSchema from '../app/schema/post.json';
 import cafeSchema from '../app/schema/cafe.json';
+import { noFiles, type PhotoFiles } from './blob-files';
 import {
   CafeTaken,
   needsOf,
@@ -77,11 +78,25 @@ async function body(c: Context): Promise<Record<string, unknown> | null> {
     : null;
 }
 
+const isSize = (v: unknown) =>
+  v === undefined || v === null || (Number.isInteger(v) && (v as number) > 0);
+
+/** A caption: text, or null when it is empty. Undefined when it is not text. */
+const captionOf = (v: unknown): string | null | undefined =>
+  v === undefined || v === null
+    ? null
+    : typeof v === 'string' && v.length <= 500
+      ? v.trim() || null
+      : undefined;
+
 export function createStudioApi({
   posts,
+  files = noFiles,
   onChange = () => {},
 }: {
   posts: PostsStore;
+  /** The Blob store of the photos. */
+  files?: PhotoFiles;
   /** Called after each write: the reader's tour must load again. */
   onChange?: () => void;
 }) {
@@ -123,6 +138,106 @@ export function createStudioApi({
   app.post('/cafes', (c) => saveCafe(c, null));
   // The form sends all the fields: a field that it leaves out is cleared.
   app.put('/cafes/:id', (c) => saveCafe(c, c.req.param('id')));
+
+  // The upload of a photo: @vercel/blob/client asks for a token for one file in the folder of
+  // the post. Blob checks the type and the size (server/blob-files.ts).
+  app.post('/posts/:id/photos/token', async (c) => {
+    const id = c.req.param('id');
+    const event = await body(c);
+    const pathname = (event?.['payload'] as { pathname?: unknown } | undefined)
+      ?.pathname;
+    const folder = `posts/${id}/`;
+    if (
+      event?.['type'] !== 'blob.generate-client-token' ||
+      typeof pathname !== 'string' ||
+      !pathname.startsWith(folder) ||
+      !/^[A-Za-z0-9][\w-]*(\.[\w-]+)*$/.test(pathname.slice(folder.length))
+    )
+      return c.json({ error: `Upload one file to ${folder}<name>.` }, 400);
+    if (!(await posts.get(id))) return notFound(c);
+    return c.json({ clientToken: await files.token(pathname) });
+  });
+
+  app.post('/posts/:id/photos', async (c) => {
+    const id = c.req.param('id');
+    const input = await body(c);
+    const url = typeof input?.['url'] === 'string' ? input['url'] : '';
+    const caption = captionOf(input?.['caption']);
+    const inFolder =
+      files.host !== '' &&
+      url.startsWith(`https://${files.host}/posts/${id}/`) &&
+      !url.includes('..');
+    if (
+      !inFolder ||
+      !isSize(input?.['width']) ||
+      !isSize(input?.['height']) ||
+      caption === undefined
+    )
+      return c.json(
+        {
+          error:
+            'Give the url of a file in the Blob folder of the post, its width and height, and a caption of 500 characters or fewer.',
+        },
+        400,
+      );
+    const post = await posts.addPhoto(id, {
+      url,
+      width: (input?.['width'] as number | undefined) ?? null,
+      height: (input?.['height'] as number | undefined) ?? null,
+      caption,
+    });
+    if (!post) return notFound(c);
+    onChange();
+    return c.json(show(post), 201);
+  });
+
+  app.patch('/posts/:id/photos', async (c) => {
+    const order = (await body(c))?.['order'];
+    const post = await posts.get(c.req.param('id'));
+    if (!post) return notFound(c);
+    const ids = post.photos.map((p) => p.id);
+    if (
+      !Array.isArray(order) ||
+      order.length !== ids.length ||
+      new Set(order).size !== ids.length ||
+      !order.every((o) => ids.includes(o as string))
+    )
+      return c.json({ error: 'Give the order: each photo id once.' }, 400);
+    const updated = await posts.orderPhotos(post.id, order as string[]);
+    if (!updated) return notFound(c);
+    onChange();
+    return c.json(show(updated));
+  });
+
+  app.patch('/posts/:id/photos/:photoId', async (c) => {
+    const caption = captionOf((await body(c))?.['caption']);
+    if (caption === undefined)
+      return c.json({ error: 'A caption has 500 characters or fewer.' }, 400);
+    const post = await posts.setPhotoCaption(
+      c.req.param('id'),
+      c.req.param('photoId'),
+      caption,
+    );
+    if (!post) return c.json({ error: 'No such photo.' }, 404);
+    onChange();
+    return c.json(show(post));
+  });
+
+  app.delete('/posts/:id/photos/:photoId', async (c) => {
+    const removed = await posts.removePhoto(
+      c.req.param('id'),
+      c.req.param('photoId'),
+    );
+    if (!removed) return c.json({ error: 'No such photo.' }, 404);
+    onChange();
+    // Only a file of the studio store is deleted. A failed delete leaves a file with no photo,
+    // which is better than a photo with no file.
+    if (files.host && removed.url.startsWith(`https://${files.host}/`))
+      await files.remove(removed.url).catch((error: unknown) => {
+        console.error('The Blob delete failed', removed.url, error);
+      });
+    return c.json(show(removed.post));
+  });
 
   app.put('/posts/:id/cafe', async (c) => {
     const cafeId = (await body(c))?.['cafe_id'];

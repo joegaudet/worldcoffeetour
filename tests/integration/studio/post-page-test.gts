@@ -64,6 +64,10 @@ module('Integration | Studio | post page', function (hooks) {
           @onSearchCafes={{noCafes}}
           @onCafe={{noCafe}}
           @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
           @post={{post}}
           @onSave={{noSave}}
           @onStatus={{noSave}}
@@ -98,6 +102,10 @@ module('Integration | Studio | post page', function (hooks) {
           @onSearchCafes={{noCafes}}
           @onCafe={{noCafe}}
           @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
           @post={{post}}
           @onSave={{save}}
           @onStatus={{noStatus}}
@@ -134,6 +142,10 @@ module('Integration | Studio | post page', function (hooks) {
           @onSearchCafes={{noCafes}}
           @onCafe={{noCafe}}
           @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
           @post={{post}}
           @onSave={{refuse}}
           @onStatus={{refuse}}
@@ -154,6 +166,10 @@ module('Integration | Studio | post page', function (hooks) {
           @onSearchCafes={{noCafes}}
           @onCafe={{noCafe}}
           @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
           @post={{post}}
           @onSave={{ok}}
           @onStatus={{ok}}
@@ -185,6 +201,10 @@ module('Integration | Studio | post page', function (hooks) {
           @onSearchCafes={{noCafes}}
           @onCafe={{noCafe}}
           @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
           @post={{complete}}
           @onSave={{ok}}
           @onStatus={{setStatus}}
@@ -211,6 +231,10 @@ module('Integration | Studio | post page', function (hooks) {
           @onSearchCafes={{noCafes}}
           @onCafe={{noCafe}}
           @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
           @post={{post}}
           @onSave={{save}}
           @onStatus={{save}}

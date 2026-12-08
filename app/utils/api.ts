@@ -12,7 +12,7 @@ export async function api<T>(
   store: Store,
   url: string,
   body?: unknown,
-  method: 'POST' | 'PATCH' | 'PUT' = 'POST',
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE' = 'POST',
 ): Promise<ApiAnswer<T>> {
   try {
     const result = await store.requestManager.request<T>({

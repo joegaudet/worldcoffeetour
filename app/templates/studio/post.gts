@@ -16,6 +16,10 @@ const Post: TOC<{
       @onSearchCafes={{m.searchCafes}}
       @onCafe={{m.setCafe}}
       @onNewCafe={{m.newCafe}}
+      @onUploadPhoto={{m.uploadPhoto}}
+      @onPhotoCaption={{m.photoCaption}}
+      @onPhotoOrder={{m.photoOrder}}
+      @onRemovePhoto={{m.removePhoto}}
     />
   {{/each}}
 </template>;

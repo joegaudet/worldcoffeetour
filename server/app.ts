@@ -10,6 +10,7 @@ import * as simpleWebAuthn from '@simplewebauthn/server';
 import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
 import { memoryPosts, type PostsStore } from './posts-store';
+import type { PhotoFiles } from './blob-files';
 import { createStudioApi } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
@@ -83,6 +84,8 @@ export interface ServerOptions {
   webauthn?: WebAuthn;
   /** The posts of the studio. Default: none, in memory. */
   posts?: PostsStore;
+  /** The Blob store of the studio photos. Default: none. */
+  files?: PhotoFiles;
   env: Env;
   /** Tags of the browser build, from the Vite manifest. */
   assets?: { styles?: string[]; scripts?: string[]; head?: string };
@@ -101,6 +104,7 @@ export function createServer({
   passkeys = memoryPasskeys(),
   webauthn = simpleWebAuthn,
   posts = memoryPosts([]),
+  files,
   env,
   assets,
 }: ServerOptions) {
@@ -159,7 +163,7 @@ export function createServer({
   app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
   app.route(
     '/studio/api',
-    createStudioApi({ posts, onChange: () => (cached = null) }),
+    createStudioApi({ posts, files, onChange: () => (cached = null) }),
   );
   app.route('/studio', createStudio({ store }));
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.

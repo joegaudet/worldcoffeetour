@@ -183,19 +183,6 @@
   margin: 0;
 }
 
-.studio-photos {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.35rem;
-}
-
-.studio-photos img {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: calc(var(--radius) * 0.75);
-}
-
 .story-editor {
   align-self: stretch;
   inline-size: 100%;
@@ -274,6 +261,70 @@
 }
 
 .cafe-coords {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+/* The photos of a post, in the side panel. */
+.studio-photo-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-photo {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.studio-photo img {
+  inline-size: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: calc(var(--radius) * 0.75);
+}
+
+.studio-photo input,
+.studio-upload input {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.studio-photo input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.studio-photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.studio-photo-tool {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.studio-photo-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.studio-upload {
   display: grid;
   gap: 0.35rem;
   font-weight: 600;
