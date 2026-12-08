@@ -1,5 +1,7 @@
-/* The studio app (studio/). It loads with the studio chunk only, after Joinery and Lattice. */
-/* Joinery lays out the shell by data attributes. Only studio pages load this file. */
+/*
+ * The studio app (studio/). It loads with the studio chunk only, after Joinery and Lattice.
+ * Joinery lays out the shell by data attributes.
+ */
 [data-jn-app-shell-sidebar] {
   display: flex;
   flex-direction: column;
@@ -90,7 +92,7 @@
 @media (width < 720px) {
   [data-jn-app-shell] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'sidebar' 'main';
+    grid-template-areas: "sidebar" "main";
   }
 
   [data-jn-app-shell-sidebar] {

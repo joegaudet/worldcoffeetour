@@ -5,4 +5,5 @@ import '@ember-lattice/theme/lattice.css';
 import './studio.css';
 
 export { default as PostsPage } from './posts-page';
+export { default as StoryEditor } from './story-editor';
 export { default as StudioShell } from './studio-shell';

@@ -39,6 +39,7 @@
     "@babel/plugin-transform-runtime": "^7.29.7",
     "@babel/plugin-transform-typescript": "^7.29.9",
     "@babel/runtime": "^7.29.13",
+    "@dovetail-ts/test-support": "1.1.1",
     "@ember-joinery/ember": "1.1.0",
     "@ember-lattice/test-support": "1.2.0",
     "@ember/app-tsconfig": "^2.1.0",
@@ -118,6 +119,11 @@
     "node": "24.23.0"
   },
   "dependencies": {
+    "@dovetail-ts/core": "1.1.1",
+    "@dovetail-ts/crdt": "1.1.1",
+    "@dovetail-ts/crdt-yjs": "1.1.1",
+    "@dovetail-ts/ember": "1.1.1",
+    "@dovetail-ts/server": "1.1.1",
     "@ember-formwright/ember": "4.2.0",
     "@ember-formwright/json-schema": "4.2.0",
     "@ember-lattice/core": "1.2.0",
@@ -131,8 +137,16 @@
     "@scribe-ts/palette": "1.0.0",
     "@simplewebauthn/browser": "14.0.0",
     "@simplewebauthn/server": "14.1.0",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-collaboration": "3.35.2",
+    "@tiptap/extension-collaboration-caret": "3.35.2",
+    "@tiptap/markdown": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "@tiptap/y-tiptap": "^3.3.2",
     "@vercel/blob": "^2.9.0",
     "hono": "^4.13.23",
-    "maplibre-gl": "^6.21.0"
+    "maplibre-gl": "^6.21.0",
+    "yjs": "^13.6.33"
   }
 }
