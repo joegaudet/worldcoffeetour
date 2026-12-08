@@ -68,8 +68,8 @@ describe('studio sign-in', () => {
   });
 
   it('refuses a change with no session (no redirect for a POST)', async () => {
-    const res = await setup().app.request('/studio/comments/x/approve', {
-      method: 'POST',
+    const res = await setup().app.request('/studio/api/comments/x', {
+      method: 'PATCH',
       headers: { origin: ORIGIN },
     });
     expect(res.status).toBe(401);
@@ -210,8 +210,8 @@ describe('studio sign-in', () => {
   it('refuses a cookie-authenticated change from another site', async () => {
     const { app, signIn, cookieOf } = setup();
     const cookie = cookieOf(await signIn());
-    const res = await app.request('/studio/comments/x/approve', {
-      method: 'POST',
+    const res = await app.request('/studio/api/comments/x', {
+      method: 'PATCH',
       headers: { cookie, origin: 'https://evil.example' },
     });
     expect(res.status).toBe(403);
@@ -220,8 +220,8 @@ describe('studio sign-in', () => {
   it('refuses a cookie-authenticated change with no Origin header', async () => {
     const { app, signIn, cookieOf } = setup();
     const cookie = cookieOf(await signIn());
-    const res = await app.request('/studio/comments/x/approve', {
-      method: 'POST',
+    const res = await app.request('/studio/api/comments/x', {
+      method: 'PATCH',
       headers: { cookie },
     });
     expect(res.status).toBe(403);
@@ -235,8 +235,8 @@ describe('studio sign-in', () => {
   });
 
   it('lets a script with the bearer token change data with no Origin header (no cookie, so no CSRF)', async () => {
-    const res = await setup().app.request('/studio/comments/x/approve', {
-      method: 'POST',
+    const res = await setup().app.request('/studio/api/comments/x', {
+      method: 'PATCH',
       headers: { authorization: `Bearer ${env.STUDIO_API_TOKEN}` },
     });
     expect(res.status).not.toBe(403);

@@ -7,6 +7,7 @@ import postSchema from '../app/schema/post.json';
 import cafeSchema from '../app/schema/cafe.json';
 import { noFiles, type PhotoFiles } from './blob-files';
 import { NO_INSTAGRAM, type SyncResult } from './ig-sync';
+import { memoryStore, type CommunityStore } from './community-store';
 import {
   CafeTaken,
   needsOf,
@@ -90,12 +91,17 @@ const captionOf = (v: unknown): string | null | undefined =>
       ? v.trim() || null
       : undefined;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function createStudioApi({
   posts,
   files = noFiles,
   instagram,
+  comments = memoryStore(),
   onChange = () => {},
 }: {
+  /** The comments of the readers, and their cafe suggestions. */
+  comments?: CommunityStore;
   /** Runs the Instagram sync. Undefined: not set up. */
   instagram?: () => Promise<SyncResult>;
   posts: PostsStore;
@@ -241,6 +247,32 @@ export function createStudioApi({
         console.error('The Blob delete failed', removed.url, error);
       });
     return c.json(show(removed.post));
+  });
+
+  // The moderation of the readers' comments (studio/comments-page.gts).
+  app.get('/comments', async (c) => {
+    const [pending, approved, suggestions] = await Promise.all([
+      comments.pendingComments(),
+      comments.newestApprovedComments(100),
+      comments.newestSuggestions(100),
+    ]);
+    return c.json({ pending, approved, suggestions });
+  });
+
+  // The badge of the sidebar.
+  app.get('/comments/count', async (c) =>
+    c.json({ pending: (await comments.pendingComments()).length }),
+  );
+
+  app.patch('/comments/:id', async (c) => {
+    const id = c.req.param('id');
+    const state = (await body(c))?.['state'];
+    if (state !== 'approved' && state !== 'removed')
+      return c.json({ error: 'The state must be approved or removed.' }, 400);
+    // The ids are UUIDs: Postgres refuses any other text.
+    if (!UUID.test(id) || !(await comments.setCommentState(id, state)))
+      return c.json({ error: 'No such comment.' }, 404);
+    return c.json({ ok: true });
   });
 
   // The "Check Instagram" button of the studio: the same sync as the daily cron.
