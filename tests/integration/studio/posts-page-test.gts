@@ -239,4 +239,28 @@ module('Integration | Studio | posts page', function (hooks) {
     await page.newPost();
     assert.strictEqual(made, 1);
   });
+
+  test('on a wide screen, each column but the photo can be resized', async function (assert) {
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @layout="table"
+        />
+      </template>,
+    );
+    const handles = document.querySelectorAll(
+      '[data-testid="studio-posts"] [role="separator"]',
+    );
+    assert.strictEqual(
+      handles.length,
+      7,
+      'Title, Place, Visited, Rating, Photos, Needs, Status',
+    );
+  });
 });

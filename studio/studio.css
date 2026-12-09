@@ -108,6 +108,8 @@
 .studio-grid {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .studio-grid .lt-grid {
@@ -1592,4 +1594,24 @@
   .calendar-mark img {
     display: none;
   }
+}
+
+/* The menu as a sheet on a phone (Joinery's mobile sidebar): a near-solid panel over a dark
+   overlay, and larger text, so it reads over the page. */
+.jn-sidebar-mobile.jn-sidebar-mobile {
+  background: color-mix(in srgb, var(--background) 96%, transparent);
+  backdrop-filter: blur(24px) saturate(1.2);
+}
+
+.jn-sheet-overlay.jn-sheet-overlay {
+  background: rgb(0 0 0 / 60%);
+}
+
+.jn-sidebar-mobile .jn-sidebar-menu-button {
+  min-height: 2.75rem;
+  font-size: 1.0625rem;
+}
+
+.jn-sidebar-mobile .jn-sidebar-group-label {
+  font-size: 0.875rem;
 }
