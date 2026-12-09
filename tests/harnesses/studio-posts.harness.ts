@@ -58,7 +58,7 @@ export const StudioPostsHarness = host(
     async actions(): Promise<string[]> {
       return (
         await this.#q(role('button'), [testId('studio-posts-actions')]).texts()
-      ).map((t) => t.trim());
+      ).map((t) => t.replace(/\s+/g, ' ').trim());
     }
 
     async newCapture(): Promise<void> {
@@ -69,11 +69,30 @@ export const StudioPostsHarness = host(
       await this.#q(role('button', { name: 'New post' })).click();
     }
 
+    /** The icon buttons and links of the rows, by their names ("Edit WIP Coffee"). */
+    async rowActions(): Promise<string[]> {
+      const names: string[] = [];
+      for (const b of await this.#q(testId('studio-row-action')).all())
+        names.push(
+          ((await b.attribute('aria-label')) ?? '').replace(/\s+/g, ' '),
+        );
+      return names;
+    }
+
+    /** Taps Archive on a post. */
+    async archive(title: string): Promise<void> {
+      await this.#q(
+        role('button', { name: `Archive ${title.replace(/\s+/g, ' ')}` }),
+      ).click();
+    }
+
     /** The posts that have a Delete button, by the button's name ("Delete WIP Coffee"). */
     async deletable(): Promise<string[]> {
       const names: string[] = [];
-      for (const b of await this.#q(testId('studio-post-delete')).all())
-        names.push((await b.attribute('aria-label')) ?? '');
+      for (const b of await this.#q(testId('studio-row-action')).all()) {
+        const name = (await b.attribute('aria-label')) ?? '';
+        if (name.startsWith('Delete ')) names.push(name);
+      }
       return names;
     }
 

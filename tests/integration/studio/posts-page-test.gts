@@ -105,6 +105,43 @@ module('Integration | Studio | posts page', function (hooks) {
     assert.deepEqual(deleted, ['b']);
   });
 
+  test('each row has icon buttons: Edit and Archive, View for a published post, Delete for a draft', async function (assert) {
+    const archived: string[] = [];
+    const archive = (id: string) => {
+      archived.push(id);
+      return Promise.resolve({ ok: true as const });
+    };
+    const remove = () => Promise.resolve({ ok: true as const });
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onArchive={{archive}}
+          @onDelete={{remove}}
+          @layout="table"
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    const draft = 'Fitting that the first stop on the in Valpo happened to be';
+    await page.rowActions.should.deep.equal([
+      `Edit ${draft}`,
+      `Archive ${draft}`,
+      `Delete ${draft}`,
+      'Edit WIP Coffee',
+      'View WIP Coffee on the site',
+      'Archive WIP Coffee',
+    ]);
+    await page.archive('WIP Coffee');
+    await settled();
+    assert.deepEqual(archived, ['a']);
+  });
+
   test('a card has Delete too, and a refused delete says why', async function (assert) {
     const remove = () =>
       Promise.resolve({ ok: false as const, message: 'Not your post.' });
