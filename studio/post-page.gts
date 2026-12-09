@@ -2,14 +2,14 @@ import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
-import { LinkTo } from '@ember/routing';
 import { service } from '@ember/service';
 import { registerDestructor } from '@ember/destroyable';
 import type RouterService from '@ember/routing/router-service';
 import type Transition from '@ember/routing/transition';
 import { modifier } from 'ember-modifier';
 import type Owner from '@ember/owner';
-import { Badge, Breadcrumb, Button } from '@ember-joinery/ember';
+import { Badge, Button } from '@ember-joinery/ember';
+import StudioCrumbs from './studio-crumbs';
 import { SchemaForm } from '@ember-formwright/json-schema';
 import postSchema from '../app/schema/post.json';
 import type {
@@ -41,6 +41,8 @@ interface Signature {
     onDelete?: () => Promise<{ ok: true } | { ok: false; message: string }>;
   };
 }
+
+const POSTS = [{ label: 'Posts', route: 'studio.index' }];
 
 /** The status buttons of each status: the label and the status that it asks for. */
 const ACTIONS: Record<PostStatus, { label: string; to: PostStatus }[]> = {
@@ -284,17 +286,7 @@ export default class PostPage extends Component<Signature> {
   <template>
     <article class="studio-post" data-testid="studio-post">
       <header class="studio-post-head">
-        <Breadcrumb data-testid="studio-crumbs" as |crumbs|>
-          <crumbs.List>
-            <crumbs.Item>
-              <LinkTo @route="studio.index" {{crumbs.link}}>Posts</LinkTo>
-            </crumbs.Item>
-            <crumbs.Separator />
-            <crumbs.Item>
-              <crumbs.Page>{{this.post.title}}</crumbs.Page>
-            </crumbs.Item>
-          </crumbs.List>
-        </Breadcrumb>
+        <StudioCrumbs @trail={{POSTS}} @page={{this.post.title}} />
         <h1 class="display">{{this.post.title}}</h1>
         <p class="studio-post-meta">
           <Badge

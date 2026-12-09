@@ -51,13 +51,83 @@
   margin-inline-start: auto;
 }
 
-/* The sidebar trigger above the page: it collapses the sidebar, or opens it on a phone. */
+/*
+ * The top bar: the sidebar trigger and the wordmark, then the breadcrumbs of the page. It stays
+ * at the top. On a phone the crumbs are a second row; on a wide screen they join the first.
+ */
 .studio-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding-top: env(safe-area-inset-top, 0);
+  border-bottom: 1px solid var(--glass-line);
+  background: var(--glass-strong);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+
+.studio-topbar-row {
   display: flex;
   align-items: center;
-  height: 2.75rem;
-  padding: 0 0.75rem;
-  box-sizing: border-box;
+  gap: 0.5rem;
+  min-width: 0;
+  height: 3.5rem;
+  padding: 0 0.5rem 0 0.25rem;
+}
+
+.studio-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.studio-wordmark-stamp {
+  flex: none;
+  width: 1.85rem;
+  height: 1.85rem;
+}
+
+.studio-wordmark-name {
+  font: 700 1rem/1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.studio-wordmark-tag {
+  padding: 0.2rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: 999px;
+  color: var(--primary);
+  font: 600 0.625rem/1 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.studio-topbar-crumbs {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--glass-line);
+  white-space: nowrap;
+}
+
+.studio-topbar-crumbs:empty {
+  display: none;
+}
+
+@media (width >= 768px) {
+  .studio-topbar-crumbs {
+    flex: 1 1 auto;
+    padding: 0;
+    border-top: 0;
+  }
 }
 
 /* A studio page in the Joinery Page frame: the header, then the body. */

@@ -57,6 +57,20 @@ export const StudioShellHarness = host(
       return this.#q(testId('studio-signout')).attribute('action');
     }
 
+    /** The wordmark in the top bar. */
+    async brand(): Promise<string> {
+      return (await this.#q(testId('studio-brand')).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    /** The breadcrumbs in the top bar: empty when the page has none. */
+    async crumbs(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [testId('studio-topbar')]).texts()
+      ).map((t) => t.trim());
+    }
+
     /** The text of the page in the shell. */
     async page(): Promise<string> {
       return (await this.#q(testId('studio-page')).text()).trim();
