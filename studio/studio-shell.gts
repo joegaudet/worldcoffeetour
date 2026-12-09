@@ -75,16 +75,6 @@ export default class StudioShell extends Component<Signature> {
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
   @service('studio-rail') declare rail: StudioRailService;
 
-  /** The rail's slot for the actions of the page (studio-rail-actions.gts). */
-  railSlot = modifier((element: HTMLElement) => {
-    void Promise.resolve().then(() => {
-      if (element.isConnected) this.rail.slot = element;
-    });
-    return () => {
-      if (this.rail.slot === element) this.rail.slot = null;
-    };
-  });
-
   /** The crumb row: a page puts its breadcrumbs here (studio-crumbs.gts). */
   crumbSlot = modifier((element: HTMLElement) => {
     // After the render: the page read the slot in this render, so it changes in the next one.
@@ -136,7 +126,8 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
-        class="studio {{if this.rail.on 'has-rail'}}"
+        @toolbar={{this.rail.mode}}
+        class="studio"
         data-testid="studio-shell"
         as |shell|
       >
@@ -283,7 +274,7 @@ export default class StudioShell extends Component<Signature> {
         <shell.Main>
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
-              {{#unless this.rail.on}}
+              {{#unless shell.hasToolbar}}
                 <s.Trigger />
               {{/unless}}
               <a
@@ -299,20 +290,11 @@ export default class StudioShell extends Component<Signature> {
             <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
           </header>
           <div data-testid="studio-page">{{yield}}</div>
-          {{#if this.rail.on}}
-            <aside
-              class="studio-rail"
-              aria-label="Menu and actions"
-              data-testid="studio-rail"
-            >
-              <s.Trigger
-                @icon={{Menu}}
-                @label="Menu"
-                class="studio-rail-menu"
-              />
-              <div class="studio-rail-actions" {{this.railSlot}}></div>
-            </aside>
-          {{/if}}
+          {{! On the iPhone Duo outer screen, Joinery's rail holds the menu; pages add their
+              actions with ShellToolbarItems. }}
+          <shell.Toolbar>
+            <s.Trigger @icon={{Menu}} @label="Menu" class="studio-rail-menu" />
+          </shell.Toolbar>
           {{#if this.rail.debug}}
             <dl class="studio-rail-debug" data-testid="studio-rail-debug">
               {{#each-in this.rail.numbers as |name value|}}

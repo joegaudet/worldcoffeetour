@@ -2,18 +2,11 @@ import Service from '@ember/service';
 import { tracked } from '@glimmer/tracking';
 import { registerDestructor } from '@ember/destroyable';
 import type Owner from '@ember/owner';
+import { isRailInset } from '@ember-joinery/primitives/system-rail';
+import type { ShellToolbarMode } from '@ember-joinery/ember';
 
-/**
- * The iPhone Duo outer screen puts the system controls in a rail at the right. We think
- * Safari gives the rail as a safe area (84 px at the right, 0 at the left), but the device
- * has not confirmed it: `?rail=debug` shows the real numbers.
- * shortcut: a shape of the safe areas, not a device check (WebKit gives none).
- */
-export function isRailInset(left: number, right: number): boolean {
-  return Math.abs(right - left) >= 40;
-}
-
-export type RailMode = 'auto' | 'on' | 'off';
+/** Joinery's AppShell finds the iPhone Duo rail itself (`@toolbar`); this is only the switch. */
+export type RailMode = ShellToolbarMode;
 
 /** The key the device keeps the switch under. */
 export const RAIL_KEY = 'wct-studio-rail';
@@ -39,13 +32,11 @@ export interface RailNumbers {
   [name: string]: string;
 }
 
-/** Whether the studio shows the rail, and where a page puts its actions in it. */
+/** The switch of the studio's rail (`?rail=`), and the readout of `?rail=debug`. */
 export default class StudioRailService extends Service {
-  @tracked on = false;
-  @tracked slot: HTMLElement | null = null;
+  @tracked mode: RailMode = 'auto';
   @tracked debug = false;
   @tracked numbers: RailNumbers = {};
-  mode: RailMode = 'auto';
 
   constructor(owner: Owner) {
     super(owner);
@@ -66,6 +57,7 @@ export default class StudioRailService extends Service {
       // As above.
     }
 
+    if (!this.debug) return;
     // CSS gives the safe areas only through env(), so a hidden element reads them.
     const probe = document.createElement('div');
     probe.setAttribute('aria-hidden', 'true');
@@ -78,23 +70,20 @@ export default class StudioRailService extends Service {
       const s = getComputedStyle(probe);
       const left = parseFloat(s.paddingLeft) || 0;
       const right = parseFloat(s.paddingRight) || 0;
-      const auto = isRailInset(left, right);
-      this.on = this.mode === 'auto' ? auto : this.mode === 'on';
-      if (this.debug)
-        this.numbers = {
-          mode: this.mode,
-          rail: `${this.on} (auto says ${auto})`,
-          window: `${innerWidth} × ${innerHeight}`,
-          client: `${document.documentElement.clientWidth} × ${document.documentElement.clientHeight}`,
-          visual: `${visualViewport?.width ?? '?'} × ${visualViewport?.height ?? '?'}`,
-          screen: `${screen.width} × ${screen.height}`,
-          safe: `top ${s.paddingTop} right ${right} bottom ${s.paddingBottom} left ${left}`,
-          pointer: matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine',
-          app: matchMedia('(display-mode: standalone)').matches
-            ? 'installed'
-            : 'browser',
-          agent: navigator.userAgent,
-        };
+      this.numbers = {
+        mode: this.mode,
+        rail: `auto says ${isRailInset(left, right)}`,
+        window: `${innerWidth} × ${innerHeight}`,
+        client: `${document.documentElement.clientWidth} × ${document.documentElement.clientHeight}`,
+        visual: `${visualViewport?.width ?? '?'} × ${visualViewport?.height ?? '?'}`,
+        screen: `${screen.width} × ${screen.height}`,
+        safe: `top ${s.paddingTop} right ${right} bottom ${s.paddingBottom} left ${left}`,
+        pointer: matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine',
+        app: matchMedia('(display-mode: standalone)').matches
+          ? 'installed'
+          : 'browser',
+        agent: navigator.userAgent,
+      };
     };
     check();
     window.addEventListener('resize', check);
