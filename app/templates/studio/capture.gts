@@ -21,6 +21,7 @@ const Capture: TOC<{
       @onPolish={{m.polish}}
       @onDirect={{m.direct}}
       @onRemoveMedia={{m.removeMedia}}
+      @onDelete={{m.remove}}
       @onSave={{m.save}}
       @onPublish={{m.publish}}
       @onSchedule={{m.schedule}}
