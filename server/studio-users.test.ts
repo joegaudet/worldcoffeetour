@@ -266,7 +266,11 @@ describe('the roles on the studio API', () => {
     };
     expect(made.post.created_by).toMatch(/^user-/);
     expect(made.post).toMatchObject({ source: 'studio' });
-    expect(made.post.can).toEqual({ update: true, publish: true });
+    expect(made.post.can).toEqual({
+      update: true,
+      publish: true,
+      delete: true,
+    });
     const joes = (await (
       await call(joe, 'POST', '/posts', draft('joes'))
     ).json()) as {
@@ -299,7 +303,11 @@ describe('the roles on the studio API', () => {
     ).json()) as {
       post: { can: Record<string, boolean> };
     };
-    expect(shown.post.can).toEqual({ update: false, publish: false });
+    expect(shown.post.can).toEqual({
+      update: false,
+      publish: false,
+      delete: false,
+    });
     // No post, no check: 404 as before.
     expect((await edit('no-such-post')).status).toBe(404);
   });

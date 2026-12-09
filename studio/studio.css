@@ -1409,3 +1409,187 @@
   max-inline-size: 100%;
   overflow-x: auto;
 }
+
+/* The calendar of the posts (studio/calendar-page.gts): a month, Monday first. */
+.calendar-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.75rem;
+}
+
+.calendar-month {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.calendar-arrow,
+.calendar-today {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.calendar-arrow {
+  padding: 0;
+  font-size: 1.3rem;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.calendar-weekday {
+  padding-block: 0.25rem;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+.calendar-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  min-block-size: 4.5rem;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.25);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+}
+
+.calendar-cell.is-blank {
+  border: 0;
+  background: none;
+}
+
+.calendar-cell.is-past {
+  background: var(--background);
+}
+
+.calendar-cell.is-busy {
+  cursor: pointer;
+}
+
+.calendar-cell.is-today {
+  border-color: var(--primary);
+}
+
+.calendar-cell.is-picked {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.calendar-day {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.calendar-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+}
+
+.calendar-mark {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.calendar-mark.is-scheduled {
+  box-sizing: border-box;
+  border: 2px dashed var(--primary);
+  background: transparent;
+}
+
+.calendar-mark img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.calendar-more {
+  font-size: 0.7rem;
+  color: var(--muted-foreground);
+}
+
+.calendar-agenda {
+  margin-block-start: 1rem;
+}
+
+.calendar-agenda h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.calendar-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-post {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--card);
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.calendar-post-thumb {
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: var(--radius);
+  object-fit: cover;
+  background: var(--accent);
+}
+
+.calendar-post-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+}
+
+@media (width <= 640px) {
+  .calendar-cell {
+    min-block-size: 3.25rem;
+    padding: 0.25rem;
+  }
+
+  .calendar-mark {
+    inline-size: 0.6rem;
+    block-size: 0.6rem;
+  }
+
+  .calendar-mark img {
+    display: none;
+  }
+}

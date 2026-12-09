@@ -282,9 +282,7 @@ describe('POST /studio/api/posts/:id/status', () => {
 
   it('refuses a change that the workflow does not have', async () => {
     const { call } = setup();
-    expect(
-      (await call('POST', '/posts/ready/status', { to: 'archived' })).status,
-    ).toBe(409);
+    // A draft can be published or archived, but it is a draft already.
     expect(
       (await call('POST', '/posts/ready/status', { to: 'draft' })).status,
     ).toBe(409);

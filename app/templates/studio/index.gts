@@ -18,6 +18,7 @@ const Posts: TOC<{
     @onSearch={{@controller.search}}
     @onCheckInstagram={{@model.checkInstagram}}
     @onNewCapture={{@model.newCapture}}
+    @onNewPost={{@model.newPost}}
   />
 </template>;
 

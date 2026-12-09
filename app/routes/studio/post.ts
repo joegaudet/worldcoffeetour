@@ -1,5 +1,6 @@
 import Route from '@ember/routing/route';
 import { service } from '@ember/service';
+import type RouterService from '@ember/routing/router-service';
 import type Store from 'worldcoffeetour/services/store';
 import { api } from 'worldcoffeetour/utils/api';
 import type {
@@ -41,6 +42,7 @@ export function resultOf({
 /** One post in the studio editor (server/studio-api.ts). */
 export default class StudioPostRoute extends Route {
   @service declare store: Store;
+  @service declare router: RouterService;
 
   async model({ id }: { id: string }) {
     const url = `/studio/api/posts/${encodeURIComponent(id)}`;
@@ -122,6 +124,22 @@ export default class StudioPostRoute extends Route {
         resultOf(await api<Answer>(this.store, url, fields, 'PATCH')),
       setStatus: async (to: PostStatus) =>
         resultOf(await api<Answer>(this.store, `${url}/status`, { to })),
+      /** Deletes the post, then goes back to the posts. */
+      remove: async (): Promise<
+        { ok: true } | { ok: false; message: string }
+      > => {
+        const { status, data } = await api<{
+          deleted?: string;
+          error?: string;
+        }>(this.store, url, {}, 'DELETE');
+        if (status !== 200 || !data?.deleted)
+          return {
+            ok: false,
+            message: data?.error ?? `The server answered ${status}.`,
+          };
+        void this.router.transitionTo('studio.index');
+        return { ok: true };
+      },
     };
   }
 }

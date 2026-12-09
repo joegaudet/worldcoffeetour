@@ -12,6 +12,7 @@ import {
 } from '@ember-joinery/ember';
 import {
   ChevronsUpDown,
+  CalendarDays,
   FileText,
   Globe,
   KeyRound,
@@ -26,6 +27,12 @@ import type { StudioUser } from '../server/users-store';
 /** The pages of each group, and the kind that the user must read to see a page. */
 const CONTENT = [
   { route: 'studio.index', label: 'Posts', icon: FileText, kind: 'post' },
+  {
+    route: 'studio.calendar',
+    label: 'Calendar',
+    icon: CalendarDays,
+    kind: 'post',
+  },
   { route: 'studio.cafes', label: 'Cafes', icon: Store, kind: 'cafe' },
   {
     route: 'studio.comments',

@@ -38,7 +38,7 @@ const post = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   instagram: { children: [], container: null, media: null, permalink: null },
   created_by: null,
   source: 'studio',
-  can: { update: true, publish: true },
+  can: { update: true, publish: true, delete: true },
   needs: ['title', 'rating'],
   ...over,
 });
@@ -441,7 +441,7 @@ module('Integration | Studio | capture page', function (hooks) {
       rating: '5',
       needs: [],
       photos: [media('a', 'image/jpeg')],
-      can: { update: true, publish: false },
+      can: { update: true, publish: false, delete: true },
     });
     const noPolish = () =>
       Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });

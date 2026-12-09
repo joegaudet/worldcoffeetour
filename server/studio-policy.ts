@@ -34,14 +34,14 @@ export const POLICY: Policy = {
   },
   rules: [
     {
-      // An editor changes a post (its fields, photos, voice takes, cafe and status) and
-      // publishes it when the editor made the post, or when the post is a draft with no author
+      // An editor changes a post (its fields, photos, voice takes, cafe and status), deletes it
+      // and publishes it when the editor made the post, or when the post is a draft with no author
       // that the Instagram sync or the review skill made. An editor can take such a draft. The
       // posts of a removed user go to the owner who removed the user (server/studio-api.ts), so
       // they do not become free.
       name: 'editor-own-post',
       effect: 'allow',
-      permissions: ['post.update', 'post.publish'],
+      permissions: ['post.update', 'post.publish', 'post.delete'],
       when: {
         and: [
           { in: ['editor', { ref: 'principal.roles' }] },
@@ -82,6 +82,7 @@ export const STUDIO_CHECKS: Check[] = (
     ['read', 'post'],
     ['create', 'post'],
     ['update', 'post'],
+    ['delete', 'post'],
     ['read', 'cafe'],
     ['create', 'cafe'],
     ['update', 'cafe'],

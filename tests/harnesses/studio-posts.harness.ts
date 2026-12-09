@@ -65,6 +65,10 @@ export const StudioPostsHarness = host(
       await this.#q(role('button', { name: 'New at a cafe' })).click();
     }
 
+    async newPost(): Promise<void> {
+      await this.#q(role('button', { name: 'New post' })).click();
+    }
+
     async search(words: string): Promise<void> {
       await this.#q(role('searchbox', { name: 'Search posts' })).fill(words);
     }
