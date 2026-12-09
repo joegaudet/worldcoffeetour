@@ -188,6 +188,8 @@ module('Integration | Studio | capture page', function (hooks) {
       </template>,
     );
     const page = new StudioCaptureHarness(ember());
+    await page.stack.should.equal('4 shots');
+    await page.openShots();
     await page.items.should.deep.equal([
       'Photo 1',
       'Clip 2, site only',

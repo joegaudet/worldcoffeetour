@@ -4,7 +4,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
-import { html } from 'hono/html';
+import { html, raw } from 'hono/html';
+import { ICON_LINKS, STUDIO_APP_TAGS } from './head-tags';
 import type { Principal } from '@benchdog-ts/authz';
 import type { CommunityStore } from './community-store';
 import { ipHash } from './ip-hash';
@@ -115,6 +116,7 @@ const page = (next: string, error: boolean) =>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Sign in · Studio</title>
         <link rel="stylesheet" href="/app.css" />
+        ${raw(`${ICON_LINKS}${STUDIO_APP_TAGS}`)}
       </head>
       <body>
         <main>

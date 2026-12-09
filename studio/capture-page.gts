@@ -227,6 +227,18 @@ export default class CapturePage extends Component<Signature> {
     return `${n} ${n === 1 ? 'shot goes' : 'shots go'} to the site only.`;
   }
 
+  get shotCount(): number {
+    return this.post.photos.length + this.uploads.length;
+  }
+
+  get recentShots(): (string | null)[] {
+    return this.items.map((i) => i.src ?? null);
+  }
+
+  get uploadFailed(): boolean {
+    return this.uploads.some((u) => u.failed);
+  }
+
   get cafePlace(): string {
     const c = this.post.cafe;
     if (!c) return 'Tap to find it or add it';
@@ -718,6 +730,9 @@ export default class CapturePage extends Component<Signature> {
           @onPhoto={{this.photo}}
           @onClip={{this.clip}}
           @onFiles={{this.files}}
+          @count={{this.shotCount}}
+          @recent={{this.recentShots}}
+          @failed={{this.uploadFailed}}
         >
           <:top>
             <div class="capture-top">
@@ -738,8 +753,9 @@ export default class CapturePage extends Component<Signature> {
                     }}</strong>
                   <small>{{this.cafePlace}}</small>
                 </span>
+                <span class="capture-count">{{this.stepLabel}}</span>
               </button>
-              <span class="glass-chip capture-count">{{this.stepLabel}}</span>
+
               <LinkTo
                 @route="studio.index"
                 class="glass-chip capture-close"

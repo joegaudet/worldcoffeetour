@@ -51,6 +51,18 @@ export const StudioCaptureHarness = host(
       return text.split('·').pop()!.replace(/\s+/g, ' ').trim();
     }
 
+    /** The name of the stack of shots ("3 shots"). */
+    async stack(): Promise<string> {
+      return (
+        (await this.#q(testId('shot-stack')).attribute('aria-label')) ?? ''
+      );
+    }
+
+    /** Opens the tray of the stack: the shots, and the library. */
+    async openShots(): Promise<void> {
+      await this.#q(testId('shot-stack')).click();
+    }
+
     /** Taps the shutter: a photo. */
     async shoot(): Promise<void> {
       await this.#q(testId('shutter')).click();
