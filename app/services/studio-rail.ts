@@ -4,16 +4,14 @@ import { registerDestructor } from '@ember/destroyable';
 import type Owner from '@ember/owner';
 
 /**
- * The outer screen of the iPhone Duo: about 466 px wide, with the system controls in a rail at
- * the right. Safari lets the page draw under that rail, so the studio puts its menu and the
- * actions of the page there. The screen is short for a phone: Safari shows about 680 px of it,
- * an installed app more. Other phones are more than 1.8 times as tall as they are wide.
- * shortcut: a shape, not a device check (WebKit gives none); revisit when WebKit has one.
+ * The iPhone Duo outer screen puts the system controls in a rail at the right, in portrait and
+ * in landscape. Safari gives the rail as a safe area: `safe-area-inset-right` is 84 px, and
+ * the left inset is 0. Other iPhones have no side insets in portrait, and the same inset at
+ * each side in landscape. So a large inset at one side only is the rail.
+ * shortcut: a shape of the safe areas, not a device check (WebKit gives none).
  */
-export function isRailScreen(width: number, height: number): boolean {
-  return (
-    height > width && width >= 400 && width <= 560 && height / width <= 1.75
-  );
+export function isRailInset(left: number, right: number): boolean {
+  return Math.abs(right - left) >= 40;
 }
 
 /** Whether the studio shows the rail, and where a page puts its actions in it. */
@@ -23,15 +21,27 @@ export default class StudioRailService extends Service {
 
   constructor(owner: Owner) {
     super(owner);
-    if (typeof window === 'undefined') return;
-    // A touch screen only: a narrow desktop window has the same shape.
-    const touch = matchMedia('(pointer: coarse)');
-    const check = () =>
-      (this.on =
-        touch.matches && isRailScreen(window.innerWidth, window.innerHeight));
+    if (typeof document === 'undefined') return;
+    // CSS gives the safe areas only through env(), so a hidden element reads them.
+    const probe = document.createElement('div');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;' +
+      'padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+    document.body.append(probe);
+    const check = () => {
+      const style = getComputedStyle(probe);
+      this.on = isRailInset(
+        parseFloat(style.paddingLeft) || 0,
+        parseFloat(style.paddingRight) || 0,
+      );
+    };
     check();
     window.addEventListener('resize', check);
-    registerDestructor(this, () => window.removeEventListener('resize', check));
+    registerDestructor(this, () => {
+      window.removeEventListener('resize', check);
+      probe.remove();
+    });
   }
 }
 
