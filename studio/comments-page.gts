@@ -2,9 +2,10 @@ import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
-import { Button, Empty, Item, Page, Tabs } from '@ember-joinery/ember';
+import { Button, Empty, Icon, Item, Page, Tabs } from '@ember-joinery/ember';
 import type { StudioComment } from '../server/community-store';
 import type { StudioComments } from './types';
+import { Check, Trash2 } from './icons';
 
 type State = 'approved' | 'removed';
 const day = (iso: string) => iso.slice(0, 10);
@@ -88,13 +89,13 @@ export default class CommentsPage extends Component<{
                     @size="sm"
                     aria-label={{label "Approve" c}}
                     {{on "click" (fn this.set c "approved")}}
-                  >Approve</Button>
+                  ><Icon @icon={{Check}} />Approve</Button>
                   <Button
                     @size="sm"
                     @variant="outline"
                     aria-label={{label "Remove" c}}
                     {{on "click" (fn this.set c "removed")}}
-                  >Remove</Button>
+                  ><Icon @icon={{Trash2}} />Remove</Button>
                 </i.Actions>
               </Item>
             {{else}}
@@ -126,7 +127,7 @@ export default class CommentsPage extends Component<{
                     @variant="outline"
                     aria-label={{label "Remove" c}}
                     {{on "click" (fn this.set c "removed")}}
-                  >Remove</Button>
+                  ><Icon @icon={{Trash2}} />Remove</Button>
                 </i.Actions>
               </Item>
             {{else}}

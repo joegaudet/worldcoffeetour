@@ -27,6 +27,40 @@ html:has(.capture) body {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
+/* An icon in a button of the capture, the calendar or the photos: beside its words, at their size. */
+:is(
+    .pill-button,
+    .text-button,
+    .glass-button,
+    .round-button,
+    .capture-group-button,
+    .capture-quick-button,
+    .capture-close,
+    .calendar-arrow,
+    .calendar-today,
+    .studio-photo-tool
+  )
+  > svg {
+  flex: none;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+}
+
+:is(
+  .pill-button,
+  .text-button,
+  .glass-button,
+  .capture-group-button,
+  .capture-quick-button,
+  .calendar-today,
+  .studio-photo-tool
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
 /* The sidebar (Joinery): the logo stamp, the brand, the comment badge and the user. */
 .studio-logo,
 .studio-avatar {
@@ -1989,4 +2023,21 @@ button.capture-phase {
 
 .capture-group-button.is-primary + .capture-group-button {
   border-inline-start: 0;
+}
+
+/* The Save button of a form is Formwright's, so its icon (lucide Save) is a mask in its color. */
+.studio-form button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-form button[type="submit"]::before {
+  content: "";
+  flex: none;
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  background: currentcolor;
+  mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M15.2%203a2%202%200%200%201%201.4.6l3.8%203.8a2%202%200%200%201%20.6%201.4V19a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V5a2%202%200%200%201%202-2z%27/%3E%3Cpath%20d%3D%27M17%2021v-7a1%201%200%200%200-1-1H8a1%201%200%200%200-1%201v7%27/%3E%3Cpath%20d%3D%27M7%203v4a1%201%200%200%200%201%201h7%27/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }

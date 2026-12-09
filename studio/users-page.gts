@@ -5,6 +5,7 @@ import type Owner from '@ember/owner';
 import { on } from '@ember/modifier';
 import {
   Button,
+  Icon,
   Input,
   Item,
   Label,
@@ -14,6 +15,7 @@ import {
 import type { StudioUser } from '../server/users-store';
 import { ROLES, type Role } from '../server/studio-policy';
 import type { NewStudioUser, UserResult } from './types';
+import { Trash2, UserPlus } from './icons';
 
 const ROLE_TEXT: Record<Role, string> = {
   owner: 'Owner: all of the studio',
@@ -125,7 +127,7 @@ export default class UsersPage extends Component<Signature> {
                 @variant="outline"
                 aria-label="Remove {{u.username}}"
                 {{on "click" (fn this.remove u)}}
-              >Remove</Button>
+              ><Icon @icon={{Trash2}} />Remove</Button>
             </i.Actions>
           </Item>
         {{/each}}
@@ -162,7 +164,9 @@ export default class UsersPage extends Component<Signature> {
             required
             data-testid="studio-user-password"
           />
-          <Button type="submit" disabled={{this.busy}}>Add the user</Button>
+          <Button type="submit" disabled={{this.busy}}><Icon
+              @icon={{UserPlus}}
+            />Add the user</Button>
         </form>
       </page.Body>
     </Page>

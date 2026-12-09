@@ -3,8 +3,9 @@ import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
-import { Button } from '@ember-joinery/ember';
+import { Button, Icon } from '@ember-joinery/ember';
 import type { CafeSummary } from '../server/posts-store';
+import { Pencil, Plus, X } from './icons';
 
 interface Signature {
   Args: {
@@ -64,12 +65,14 @@ export default class CafePicker extends Component<Signature> {
             continent.{{/unless}}
         </p>
         <p class="cafe-picker-links">
-          <LinkTo @route="studio.cafe" @model={{@cafe.id}}>Edit the cafe</LinkTo>
+          <LinkTo @route="studio.cafe" @model={{@cafe.id}}><Icon
+              @icon={{Pencil}}
+            />Edit the cafe</LinkTo>
           <Button
             @variant="ghost"
             type="button"
             {{on "click" (fn this.pick null)}}
-          >Remove the cafe</Button>
+          ><Icon @icon={{X}} />Remove the cafe</Button>
         </p>
       {{else}}
         <p class="muted">No cafe yet.</p>
@@ -90,8 +93,9 @@ export default class CafePicker extends Component<Signature> {
         {{/each}}
       </ul>
       {{#if this.name}}
-        <Button @variant="outline" type="button" {{on "click" this.make}}>New
-          cafe “{{this.name}}”</Button>
+        <Button @variant="outline" type="button" {{on "click" this.make}}><Icon
+            @icon={{Plus}}
+          />New cafe “{{this.name}}”</Button>
       {{/if}}
     </section>
   </template>

@@ -3,9 +3,10 @@ import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
-import { Page } from '@ember-joinery/ember';
+import { Icon, Page } from '@ember-joinery/ember';
 import type { CalendarEntry } from '../server/posts-store';
 import { STATUS_LABEL } from './posts-page';
+import { CalendarDays, ChevronLeft, ChevronRight } from './icons';
 
 interface Signature {
   Args: {
@@ -157,7 +158,7 @@ export default class CalendarPage extends Component<Signature> {
             class="calendar-arrow"
             aria-label="Previous month"
             {{on "click" this.previous}}
-          >‹</button>
+          ><Icon @icon={{ChevronLeft}} /></button>
           <h2
             class="calendar-month"
             data-testid="calendar-month"
@@ -167,12 +168,12 @@ export default class CalendarPage extends Component<Signature> {
             class="calendar-arrow"
             aria-label="Next month"
             {{on "click" this.next}}
-          >›</button>
+          ><Icon @icon={{ChevronRight}} /></button>
           <button
             type="button"
             class="calendar-today"
             {{on "click" this.today}}
-          >Today</button>
+          ><Icon @icon={{CalendarDays}} />Today</button>
         </div>
         <div class="calendar-grid">
           {{#each this.weekdays as |w|}}
