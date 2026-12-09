@@ -20,6 +20,8 @@ interface Signature {
     onCheckInstagram?: () => Promise<SyncAnswer>;
     /** Starts a cafe capture: the header action. */
     onNewCapture?: () => void;
+    /** Makes a draft with no capture, and opens its editor: the header action. */
+    onNewPost?: () => void;
     /** Cards (a phone) or the table. Default: cards on a screen 640 px wide or less. */
     layout?: 'cards' | 'table';
   };
@@ -111,6 +113,9 @@ export default class PostsPage extends Component<Signature> {
         <page.Actions data-testid="studio-posts-actions">
           {{#if @onNewCapture}}
             <Button {{on "click" @onNewCapture}}>New at a cafe</Button>
+          {{/if}}
+          {{#if @onNewPost}}
+            <Button @variant="outline" {{on "click" @onNewPost}}>New post</Button>
           {{/if}}
           {{#if @onCheckInstagram}}
             <InstagramCheck @onCheck={{@onCheckInstagram}} />

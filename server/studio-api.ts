@@ -49,7 +49,7 @@ const isStatus = (s: unknown): s is PostStatus =>
 
 /** The status changes of the workflow. */
 const NEXT: Record<PostStatus, PostStatus[]> = {
-  draft: ['published'],
+  draft: ['published', 'archived'],
   published: ['archived', 'draft'],
   archived: ['draft'],
 };
@@ -331,7 +331,10 @@ export function createStudioApi({
   const allowPost =
     (
       action:
-        'update' | 'publish' | ((c: Context) => Promise<'update' | 'publish'>),
+        | 'update'
+        | 'publish'
+        | 'delete'
+        | ((c: Context) => Promise<'update' | 'publish'>),
     ): MiddlewareHandler =>
     async (c, next) => {
       // shortcut: the handler loads the post again; pass it on when a request needs fewer queries.
@@ -348,15 +351,20 @@ export function createStudioApi({
     };
   /** A post with what it needs, and what the principal can do with it (for the buttons). */
   const show = async (c: Context, post: PostDetail) => {
-    const [update, publish] = await authz.canMany(c.var.principal, [
+    const [update, publish, remove] = await authz.canMany(c.var.principal, [
       { action: 'update', resource: postResource(post) },
       { action: 'publish', resource: postResource(post) },
+      { action: 'delete', resource: postResource(post) },
     ]);
     return {
       post: {
         ...post,
         needs: needsOfDetail(post),
-        can: { update: update!.allow, publish: publish!.allow },
+        can: {
+          update: update!.allow,
+          publish: publish!.allow,
+          delete: remove!.allow,
+        },
       },
     };
   };
@@ -387,6 +395,40 @@ export function createStudioApi({
       throw error;
     }
   }
+
+  // The calendar of the studio: the visits and the "Post later" days of a range of dates.
+  app.get('/calendar', allow('read', 'post'), async (c) => {
+    const [from, to] = [c.req.query('from'), c.req.query('to')];
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if (!from || !to || !day.test(from) || !day.test(to) || from > to)
+      return c.json(
+        { error: 'Give the range as from=YYYY-MM-DD and to=YYYY-MM-DD.' },
+        400,
+      );
+    return c.json({ entries: await posts.calendar(from, to) });
+  });
+
+  // Deletes a draft or an archived post, with its photos and voice takes in Blob. A published
+  // post is on the globe and on Instagram: unpublish it first.
+  app.delete('/posts/:id', allowPost('delete'), async (c) => {
+    const post = (await posts.get(c.req.param('id')))!;
+    if (post.status === 'published')
+      return c.json({ error: 'Unpublish the post before you delete it.' }, 409);
+    const urls = [...post.photos, ...post.narrations]
+      .map((m) => m.url)
+      .filter((url) => {
+        try {
+          return new URL(url).host === files.host;
+        } catch {
+          return false;
+        }
+      });
+    await posts.remove(post.id);
+    // The rows are gone: a file that Blob does not delete now is only space, not a broken post.
+    await Promise.allSettled(urls.map((url) => files.remove(url)));
+    onChange();
+    return c.json({ deleted: post.id });
+  });
 
   // The picker asks for 25; the cafes list asks for all, 1000 at most.
   app.get('/cafes', allow('read', 'cafe'), async (c) => {

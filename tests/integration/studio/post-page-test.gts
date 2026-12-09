@@ -33,7 +33,7 @@ const draft = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   instagram: { children: [], container: null, media: null, permalink: null },
   created_by: null,
   source: 'studio',
-  can: { update: true, publish: true },
+  can: { update: true, publish: true, delete: true },
   needs: ['title', 'cafe', 'rating'],
   ...over,
 });
@@ -98,7 +98,9 @@ module('Integration | Studio | post page', function (hooks) {
   });
 
   test('a post that the user cannot change shows with no Save and no status buttons', async function () {
-    const post = draft({ can: { update: false, publish: false } });
+    const post = draft({
+      can: { update: false, publish: false, delete: false },
+    });
     const noSave = () => Promise.resolve<PostResult>({ ok: true, post });
     await render(
       <template>
@@ -216,7 +218,7 @@ module('Integration | Studio | post page', function (hooks) {
       </template>,
     );
     const page = new StudioPostHarness(ember());
-    await page.actions.should.deep.equal(['Publish']);
+    await page.actions.should.deep.equal(['Publish', 'Archive']);
     assert.false(await page.isEnabled('Publish'));
   });
 
@@ -292,5 +294,74 @@ module('Integration | Studio | post page', function (hooks) {
     await page.clickSave();
     await settled();
     assert.false(leave(), 'no warning after the save');
+  });
+
+  test('Delete asks once more, then deletes the draft; a published post has no Delete', async function (assert) {
+    let deleted = 0;
+    const remove = () => {
+      deleted++;
+      return Promise.resolve({ ok: true as const });
+    };
+    const saved = () =>
+      Promise.resolve<PostResult>({ ok: true, post: draft() });
+    const ok = (to: PostStatus) =>
+      Promise.resolve<PostResult>({
+        ok: true,
+        post: { ...draft(), status: to },
+      });
+    const noCafes = () => Promise.resolve([]);
+    const noCafe = () =>
+      Promise.resolve<PostResult>({ ok: false, message: 'no' });
+    const post = draft();
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{saved}}
+          @onStatus={{ok}}
+          @onDelete={{remove}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    await page.actions.should.deep.equal(['Publish', 'Archive', 'Delete']);
+    await page.act('Delete');
+    await settled();
+    assert.strictEqual(deleted, 0, 'the first tap only asks');
+    await page.actions.should.deep.equal([
+      'Publish',
+      'Archive',
+      'Delete for good',
+    ]);
+    await page.act('Delete for good');
+    await settled();
+    assert.strictEqual(deleted, 1);
+
+    const live = draft({ status: 'published' });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{live}}
+          @onSave={{saved}}
+          @onStatus={{ok}}
+          @onDelete={{remove}}
+        />
+      </template>,
+    );
+    await page.actions.should.deep.equal(['Unpublish', 'Archive']);
   });
 });

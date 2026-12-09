@@ -33,6 +33,7 @@ module('Integration | Studio | shell', function (hooks) {
     assert.deepEqual(await shell.groups(), ['Content', 'Team', 'Site']);
     assert.deepEqual(await shell.links(), [
       'Posts',
+      'Calendar',
       'Cafes',
       'Comments 3',
       'Users',

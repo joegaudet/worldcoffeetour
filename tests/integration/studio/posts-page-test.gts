@@ -214,4 +214,29 @@ module('Integration | Studio | posts page', function (hooks) {
     assert.true(links[0]!.endsWith('/studio/posts/b'), links[0]);
     assert.dom('[data-testid="studio-posts"] [role="grid"]').doesNotExist();
   });
+
+  test('"New post" is an action in the page header, and starts a draft', async function (assert) {
+    const noop = () => {};
+    let made = 0;
+    const newPost = () => {
+      made++;
+    };
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onNewCapture={{noop}}
+          @onNewPost={{newPost}}
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    assert.deepEqual(await page.actions(), ['New at a cafe', 'New post']);
+    await page.newPost();
+    assert.strictEqual(made, 1);
+  });
 });
