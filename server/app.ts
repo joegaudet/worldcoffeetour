@@ -8,6 +8,7 @@ import { decisionsFor, type Authz } from '@benchdog-ts/authz';
 import { honoServerTiming, type BenchdogOtel } from '@benchdog-ts/otel';
 import { requestSpans, rumTag, type ObserveEnv } from './otel';
 import { createStudioAuth, same } from './studio-auth';
+import { ICON_LINKS, STUDIO_APP_TAGS } from './head-tags';
 import { STUDIO_CHECKS, studioAuthz } from './studio-policy';
 import { memoryUsers, type UsersStore } from './users-store';
 import * as simpleWebAuthn from '@simplewebauthn/server';
@@ -30,8 +31,7 @@ export const THEME_SCRIPT =
   '<script>document.documentElement.dataset.theme=localStorage.getItem("wct-theme")??(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")</script>';
 
 /** The passport stamp logo as the tab and home screen icons (rendered from the stamp SVG with Playwright). */
-export const ICON_LINKS =
-  '<link rel="icon" type="image/png" href="/icon-64.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
+export { ICON_LINKS } from './head-tags';
 
 /** The link preview: the passport stamp card (public/og.png, 1200 × 630). */
 export const SHARE_META = [
@@ -59,7 +59,7 @@ function studioShell(assets: ServerOptions['assets']): string {
   const scripts = (assets?.scripts ?? [])
     .map((src) => `<script type="module" src="${src}"></script>`)
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}</head><body><!--decisions-->${scripts}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${STUDIO_APP_TAGS}${styles}</head><body><!--decisions-->${scripts}</body></html>`;
 }
 
 /** JSON in a script tag: a `<` in a user name cannot end the script. */
