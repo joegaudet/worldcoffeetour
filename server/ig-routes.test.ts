@@ -107,3 +107,42 @@ describe('POST /studio/api/instagram/sync', () => {
     });
   });
 });
+
+describe('GET /api/cron/publish', () => {
+  it('needs the cron secret', async () => {
+    const { app } = setup();
+    expect((await app.request('/api/cron/publish')).status).toBe(401);
+  });
+
+  it('is for the cron only: the studio token and a studio session do not run it', async () => {
+    const { app } = setup();
+    const token = await app.request('/api/cron/publish', {
+      headers: { authorization: `Bearer ${env.STUDIO_API_TOKEN}` },
+    });
+    expect(token.status).toBe(401);
+    const login = await app.request('/studio/login', {
+      method: 'POST',
+      body: new URLSearchParams({
+        username: 'joe',
+        password: env.STUDIO_PASSWORD,
+      }),
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+    });
+    const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0]!;
+    expect(cookie).toMatch(/^wct_studio=/);
+    const session = await app.request('/api/cron/publish', {
+      headers: { cookie },
+    });
+    expect(session.status).toBe(401);
+  });
+
+  it('says that Instagram is not set up', async () => {
+    const res = await setup().app.request('/api/cron/publish', {
+      headers: { authorization: `Bearer ${env.CRON_SECRET}` },
+    });
+    expect(res.status).toBe(503);
+  });
+});

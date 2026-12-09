@@ -1,4 +1,4 @@
--- 005_users: the users of the studio and their roles (server/studio-policy.ts). Joe is the owner:
+-- 006_users: the users of the studio and their roles (server/studio-policy.ts). Joe is the owner:
 -- he signs in with STUDIO_PASSWORD until he has a password hash. Each passkey now belongs to a
 -- user, and a post has the user who made it and its source (the rule editor-own-post reads
 -- both).

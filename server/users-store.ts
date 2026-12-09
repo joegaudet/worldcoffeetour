@@ -1,4 +1,4 @@
-// The users of the studio and their roles, on Neon or in memory (db/migrations/005_users.sql).
+// The users of the studio and their roles, on Neon or in memory (db/migrations/006_users.sql).
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { neon } from '@neondatabase/serverless';

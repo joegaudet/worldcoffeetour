@@ -1,6 +1,7 @@
 import {
   ComponentHarness,
   createQuery,
+  label,
   role,
   testId,
 } from '@harnessed-ts/core';
@@ -31,22 +32,54 @@ export const StudioCaptureHarness = host(
       ).map((t) => t.replace(/\s+/g, ' ').trim());
     }
 
-    /** Goes to a step: "Shoot", "Rate and tell" or "Post". */
+    /** Goes to a step: "Shoot", "Rate and tell" or "Post", with Next and Back. */
     async step(name: string): Promise<void> {
-      await this.#q(role('button', { name }), [
-        testId('capture-steps'),
-      ]).click();
+      const order = ['Shoot', 'Rate and tell', 'Post'];
+      for (let i = 0; i < order.length; i++) {
+        const at = order.indexOf(await this.currentStep());
+        const to = order.indexOf(name);
+        if (at === to) return;
+        await this.#q(
+          role('button', { name: at < to ? 'Next' : 'Back' }),
+        ).click();
+      }
     }
 
-    /** The name of the step that shows now, without its number. */
+    /** The name of the step that shows now ("1 / 3 · Shoot" gives "Shoot"). */
     async currentStep(): Promise<string> {
-      return (
-        await this.#q(testId('capture-current-step'), [
-          testId('capture-steps'),
-        ]).text()
-      )
-        .replace(/^\s*\d+\s*/, '')
-        .trim();
+      const text = await this.#q(testId('capture-step')).text();
+      return text.split('·').pop()!.replace(/\s+/g, ' ').trim();
+    }
+
+    /** Taps the shutter: a photo. */
+    async shoot(): Promise<void> {
+      await this.#q(testId('shutter')).click();
+    }
+
+    /** "Post later", then the time, then "Post later" again. */
+    async postLater(at: string): Promise<void> {
+      await this.#q(role('button', { name: 'Post later' })).click();
+      await this.#q(label('Post after')).fill(at);
+      await this.#q(role('button', { name: 'Post later' })).click();
+    }
+
+    /** The Instagram preview of the Post step: who, where, the slides and the caption. */
+    async igPreview(): Promise<{
+      where: string;
+      slides: number;
+      caption: string;
+    }> {
+      const scope = [testId('ig-preview')];
+      const clean = (t: string) => t.replace(/\s+/g, ' ').trim();
+      return {
+        where: clean(await this.#q(testId('ig-where'), scope).text()),
+        slides: await this.#q(testId('ig-slide'), scope).count(),
+        caption: clean(await this.#q(testId('ig-caption'), scope).text()),
+      };
+    }
+
+    async cancelLater(): Promise<void> {
+      await this.#q(role('button', { name: 'Do not post later' })).click();
     }
 
     async next(): Promise<void> {

@@ -63,6 +63,7 @@ const ROWS: Row[] = [
   ['PATCH', '/studio/api/posts/:id/narrations/x', POST_WRITE],
   ['POST', '/studio/api/posts/:id/polish', POST_WRITE],
   ['POST', '/studio/api/posts/:id/publish', POST_WRITE],
+  ['PUT', '/studio/api/posts/:id/schedule', POST_WRITE],
   ['POST', '/studio/api/instagram/sync', CONTENT],
   ['GET', '/studio/api/comments', COMMENTS],
   ['GET', '/studio/api/comments/count', COMMENTS],
