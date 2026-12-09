@@ -1,5 +1,5 @@
 // The community data: reader comments, cafe suggestions and the rate limit, on Neon or in memory.
-import { neon } from '@neondatabase/serverless';
+import { connect } from './sql';
 
 export type CommentState = 'pending' | 'approved' | 'removed';
 export type RateKind = 'comment' | 'suggestion' | 'login';
@@ -84,7 +84,7 @@ const toSuggestion = (row: Row): Suggestion => ({
 
 /** The store on Neon (HTTP driver, as in data.ts). */
 export function neonStore(databaseUrl: string): CommunityStore {
-  const sql = neon(databaseUrl);
+  const sql = connect(databaseUrl);
   const studioComments = (rows: Row[]) => rows.map(toComment);
   return {
     async publishedPostId(slug) {

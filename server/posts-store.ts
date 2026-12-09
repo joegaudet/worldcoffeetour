@@ -1,6 +1,6 @@
 // The posts of the studio: the list, one post, and the writes. On Neon or in memory. The rules
 // of the workflow (which status change is allowed, the slug lock) are in studio-api.ts.
-import { neon } from '@neondatabase/serverless';
+import { connect } from './sql';
 import type { IgState } from './ig-publish';
 
 export const POST_STATUSES = ['draft', 'published', 'archived'] as const;
@@ -644,7 +644,7 @@ type Row = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === 'string' ? v : null);
 
 export function neonPosts(databaseUrl: string): PostsStore {
-  const sql = neon(databaseUrl);
+  const sql = connect(databaseUrl);
   return {
     async list({ status, q }) {
       // shortcut: substring match over about 130 posts; use the posts_search index (Scribe) when it grows.
@@ -1007,7 +1007,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
       cafe: r['cafe_name']
         ? {
             id: String(r['cafe_id']),
-            name: String(r['cafe_name']),
+            name: r['cafe_name'] as string,
             city: text(r['city']),
             country: text(r['country']),
             pinned: r['pinned'] === true,

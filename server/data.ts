@@ -1,6 +1,6 @@
 // The reader data: one query gives the whole tour (published stops with their photos). The
 // grouping into cities, regions and trips is in app/utils/tour.ts, shared with the browser.
-import { neon } from '@neondatabase/serverless';
+import { connect } from './sql';
 import { micromark } from 'micromark';
 import type { TourStop } from '../app/utils/tour';
 import type { Rating } from '../app/types';
@@ -60,7 +60,7 @@ export function toTourStop(row: Row): TourStop | null {
 
 /** The repo on Neon (HTTP driver: one request for each query, good for a serverless function). */
 export function neonRepo(databaseUrl: string): Repo {
-  const sql = neon(databaseUrl);
+  const sql = connect(databaseUrl);
   return {
     async loadTour() {
       const rows = await sql`

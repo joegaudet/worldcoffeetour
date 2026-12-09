@@ -1,5 +1,5 @@
 // The passkeys of the studio sign-in, on Neon or in memory. Each key belongs to one user.
-import { neon } from '@neondatabase/serverless';
+import { connect } from './sql';
 
 export interface Passkey {
   /** The credential id, base64url. */
@@ -58,7 +58,7 @@ const toPasskey = (row: Row): Passkey => ({
 });
 
 export function neonPasskeys(databaseUrl: string): PasskeyStore {
-  const sql = neon(databaseUrl);
+  const sql = connect(databaseUrl);
   return {
     async all(userId) {
       return (
