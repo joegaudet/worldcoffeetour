@@ -2,9 +2,10 @@ import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
-import { Button } from '@ember-joinery/ember';
+import { Button, Icon } from '@ember-joinery/ember';
 import type { PhotoDetail } from '../server/posts-store';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '../server/photo-rules';
+import { ArrowLeft, ArrowRight, Trash2, X } from './icons';
 
 interface Signature {
   Args: {
@@ -92,32 +93,32 @@ export default class PhotosPanel extends Component<Signature> {
                 aria-label="Move photo {{numberOf i}} earlier"
                 disabled={{this.isFirst i}}
                 {{on "click" (fn this.move i -1)}}
-              >←</button>
+              ><Icon @icon={{ArrowLeft}} /></button>
               <button
                 type="button"
                 class="studio-photo-tool"
                 aria-label="Move photo {{numberOf i}} later"
                 disabled={{this.isLast i}}
                 {{on "click" (fn this.move i 1)}}
-              >→</button>
+              ><Icon @icon={{ArrowRight}} /></button>
               {{#if (this.isDeleting photo.id)}}
                 <Button
                   @variant="destructive"
                   type="button"
                   {{on "click" (fn this.remove photo.id)}}
-                >Delete for good</Button>
+                ><Icon @icon={{Trash2}} />Delete for good</Button>
                 <Button
                   @variant="ghost"
                   type="button"
                   {{on "click" this.keep}}
-                >Keep</Button>
+                ><Icon @icon={{X}} />Keep</Button>
               {{else}}
                 <button
                   type="button"
                   class="studio-photo-tool"
                   aria-label="Delete photo {{numberOf i}}"
                   {{on "click" (fn this.askDelete photo.id)}}
-                >Delete</button>
+                ><Icon @icon={{Trash2}} />Delete</button>
               {{/if}}
             </div>
           </li>

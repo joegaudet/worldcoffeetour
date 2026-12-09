@@ -3,7 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import type Owner from '@ember/owner';
-import { Button } from '@ember-joinery/ember';
+import { Button, Icon } from '@ember-joinery/ember';
 import StudioCrumbs from './studio-crumbs';
 import { SchemaForm } from '@ember-formwright/json-schema';
 import { MeridianMap } from '@meridian-ts/ember';
@@ -15,6 +15,7 @@ import type ThemeService from '../app/services/theme';
 import { loadMapLib } from '../app/utils/map-lib';
 import type { CafeDetail, CafeInput } from '../server/posts-store';
 import type { CafeResult } from './types';
+import { X } from './icons';
 
 interface Signature {
   Args: {
@@ -234,7 +235,7 @@ export default class CafePage extends Component<Signature> {
               type="button"
               class="cafe-pin-remove"
               {{on "click" this.removePin}}
-            >Remove the pin</Button>
+            ><Icon @icon={{X}} />Remove the pin</Button>
           {{/if}}
         </aside>
       </div>

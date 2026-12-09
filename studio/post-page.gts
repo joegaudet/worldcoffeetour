@@ -8,7 +8,7 @@ import type RouterService from '@ember/routing/router-service';
 import type Transition from '@ember/routing/transition';
 import { modifier } from 'ember-modifier';
 import type Owner from '@ember/owner';
-import { Badge, Button } from '@ember-joinery/ember';
+import { Badge, Button, Icon } from '@ember-joinery/ember';
 import StudioCrumbs from './studio-crumbs';
 import { SchemaForm } from '@ember-formwright/json-schema';
 import postSchema from '../app/schema/post.json';
@@ -22,6 +22,7 @@ import PhotosPanel, { photoProblem } from './photos-panel';
 import StoryEditor from './story-editor';
 import { STATUS_LABEL } from './posts-page';
 import type { PostResult, StudioPostDetail } from './types';
+import { Archive, ExternalLink, Send, Trash2, Undo2 } from './icons';
 
 interface Signature {
   Args: {
@@ -45,16 +46,19 @@ interface Signature {
 const POSTS = [{ label: 'Posts', route: 'studio.index' }];
 
 /** The status buttons of each status: the label and the status that it asks for. */
-const ACTIONS: Record<PostStatus, { label: string; to: PostStatus }[]> = {
+const ACTIONS: Record<
+  PostStatus,
+  { label: string; to: PostStatus; icon: typeof Send }[]
+> = {
   draft: [
-    { label: 'Publish', to: 'published' },
-    { label: 'Archive', to: 'archived' },
+    { label: 'Publish', to: 'published', icon: Send },
+    { label: 'Archive', to: 'archived', icon: Archive },
   ],
   published: [
-    { label: 'Unpublish', to: 'draft' },
-    { label: 'Archive', to: 'archived' },
+    { label: 'Unpublish', to: 'draft', icon: Undo2 },
+    { label: 'Archive', to: 'archived', icon: Archive },
   ],
-  archived: [{ label: 'Restore as draft', to: 'draft' }],
+  archived: [{ label: 'Restore as draft', to: 'draft', icon: Undo2 }],
 };
 const DONE: Record<PostStatus, string> = {
   draft: 'Moved to the drafts.',
@@ -298,7 +302,7 @@ export default class PostPage extends Component<Signature> {
               href={{this.siteUrl}}
               target="_blank"
               rel="noopener noreferrer"
-            >View on the site ↗</a>
+            >View on the site <Icon @icon={{ExternalLink}} /></a>
           {{/if}}
         </p>
         <ul class="studio-needs" data-testid="post-needs" aria-label="Needs">
@@ -312,14 +316,18 @@ export default class PostPage extends Component<Signature> {
               @variant={{if (isPublish a.to) "default" "outline"}}
               disabled={{if this.busy true (this.isBlocked a.to)}}
               {{on "click" (fn this.change a.to)}}
-            >{{a.label}}</Button>
+            ><Icon @icon={{a.icon}} />{{a.label}}</Button>
           {{/each}}
           {{#if this.canDelete}}
             <Button
               @variant={{if this.confirming "destructive" "ghost"}}
               disabled={{this.busy}}
               {{on "click" this.remove}}
-            >{{if this.confirming "Delete for good" "Delete"}}</Button>
+            ><Icon @icon={{Trash2}} />{{if
+                this.confirming
+                "Delete for good"
+                "Delete"
+              }}</Button>
           {{/if}}
         </div>
         {{#unless this.post.can.update}}

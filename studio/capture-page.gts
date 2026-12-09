@@ -6,7 +6,7 @@ import { LinkTo } from '@ember/routing';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
-import { ButtonGroup, ToggleGroup } from '@ember-joinery/ember';
+import { ButtonGroup, Icon, ToggleGroup } from '@ember-joinery/ember';
 import CaptureCamera from './capture-camera';
 import CafePicker from './cafe-picker';
 import { hold } from './hold';
@@ -15,6 +15,22 @@ import { cleanFillers, fillerNote } from '../server/fillers';
 import type { Check, Edit } from '../server/voice-checks';
 import type { CafeSummary, PostFields } from '../server/posts-store';
 import type { PostResult, StudioPostDetail } from './types';
+import {
+  ArrowRight,
+  Check as CheckMark,
+  ChevronLeft,
+  Clock,
+  FileText,
+  MessageSquare,
+  Pencil,
+  RefreshCw,
+  Save,
+  Send,
+  Sparkles,
+  Trash2,
+  Undo2,
+  X,
+} from './icons';
 
 export type PolishAnswer =
   | {
@@ -992,7 +1008,7 @@ export default class CapturePage extends Component<Signature> {
                 @route="studio.index"
                 class="glass-chip capture-close"
                 aria-label="Close"
-              >✕</LinkTo>
+              ><Icon @icon={{X}} /></LinkTo>
             </div>
             {{#if this.pickingCafe}}
               <div class="glass-panel capture-cafe-panel">
@@ -1038,7 +1054,7 @@ export default class CapturePage extends Component<Signature> {
                       type="button"
                       class="capture-retry"
                       {{on "click" u.retry}}
-                    >Retry</button>
+                    ><Icon @icon={{RefreshCw}} />Retry</button>
                   {{else}}
                     <span>…</span>
                   {{/if}}
@@ -1052,7 +1068,7 @@ export default class CapturePage extends Component<Signature> {
                   type="button"
                   class="text-button"
                   {{on "click" this.undo}}
-                >Undo</button>
+                ><Icon @icon={{Undo2}} />Undo</button>
               </p>
             {{/if}}
           </:strip>
@@ -1061,7 +1077,7 @@ export default class CapturePage extends Component<Signature> {
               type="button"
               class="pill-button"
               {{on "click" this.next}}
-            >Next</button>
+            ><Icon @icon={{ArrowRight}} />Next</button>
           </:next>
         </CaptureCamera>
       {{else}}
@@ -1072,7 +1088,7 @@ export default class CapturePage extends Component<Signature> {
               class="round-button"
               aria-label="Back"
               {{on "click" this.back}}
-            >‹</button>
+            ><Icon @icon={{ChevronLeft}} /></button>
             <span class="capture-eyebrow">{{this.stepLabel}}
               ·
               {{this.stepName}}</span>
@@ -1080,7 +1096,7 @@ export default class CapturePage extends Component<Signature> {
               @route="studio.index"
               class="round-button"
               aria-label="Close"
-            >✕</LinkTo>
+            ><Icon @icon={{X}} /></LinkTo>
           </header>
 
           {{#if this.isTell}}
@@ -1210,7 +1226,7 @@ export default class CapturePage extends Component<Signature> {
                           class="text-button"
                           aria-label="Transcribe take {{t.n}}"
                           {{on "click" (fn this.transcribe t.id)}}
-                        >Transcribe</button>
+                        ><Icon @icon={{FileText}} />Transcribe</button>
                       {{/if}}
                       {{#if t.transcript}}
                         <textarea
@@ -1230,7 +1246,7 @@ export default class CapturePage extends Component<Signature> {
                             class="text-button"
                             aria-label="Put back the fillers of take {{t.n}}"
                             {{on "click" (fn this.put t.id)}}
-                          >Put back</button>
+                          ><Icon @icon={{Undo2}} />Put back</button>
                         {{/if}}
                       {{/if}}
                     </li>
@@ -1242,7 +1258,7 @@ export default class CapturePage extends Component<Signature> {
                   type="button"
                   class="pill-button is-quiet"
                   {{on "click" this.next}}
-                >Next</button>
+                ><Icon @icon={{ArrowRight}} />Next</button>
                 <button
                   type="button"
                   class="pill-button"
@@ -1266,7 +1282,7 @@ export default class CapturePage extends Component<Signature> {
                     aria-pressed={{if q.on "true" "false"}}
                     disabled={{this.polishing}}
                     {{on "click" (fn this.direct q.label)}}
-                  >{{q.label}}</button>
+                  ><Icon @icon={{Sparkles}} />{{q.label}}</button>
                 {{/each}}
               </div>
               {{#if this.lastDirection}}
@@ -1301,7 +1317,7 @@ export default class CapturePage extends Component<Signature> {
                     type="button"
                     class="text-button"
                     {{on "click" this.backVersion}}
-                  >{{this.backLabel}}</button>
+                  ><Icon @icon={{Undo2}} />{{this.backLabel}}</button>
                 {{/if}}
               </div>
             {{/unless}}
@@ -1319,7 +1335,7 @@ export default class CapturePage extends Component<Signature> {
                             class="text-button"
                             aria-label="Reject edit {{e.n}}"
                             {{on "click" (fn this.reject e.i)}}
-                          >Keep</button>
+                          ><Icon @icon={{Undo2}} />Keep</button>
                         {{/unless}}
                       {{/if}}
                     </li>
@@ -1338,12 +1354,12 @@ export default class CapturePage extends Component<Signature> {
                   type="button"
                   class="pill-button is-quiet"
                   {{on "click" this.giveDirection}}
-                >Give direction</button>
+                ><Icon @icon={{MessageSquare}} />Give direction</button>
                 <button
                   type="button"
                   class="pill-button"
                   {{on "click" this.next}}
-                >Next</button>
+                ><Icon @icon={{ArrowRight}} />Next</button>
               </div>
             {{/if}}
 
@@ -1352,7 +1368,7 @@ export default class CapturePage extends Component<Signature> {
                 type="button"
                 class="pill-button capture-bottom"
                 {{on "click" this.next}}
-              >Use this</button>
+              ><Icon @icon={{CheckMark}} />Use this</button>
             {{/if}}
 
             {{#if this.message}}
@@ -1460,20 +1476,20 @@ export default class CapturePage extends Component<Signature> {
                   type="button"
                   class="pill-button is-quiet"
                   {{on "click" this.holdOff}}
-                >Wait, let me edit</button>
+                ><Icon @icon={{Pencil}} />Wait, let me edit</button>
                 {{#if @onSchedule}}
                   <button
                     type="button"
                     class="text-button"
                     {{on "click" this.chooseTime}}
-                  >Post later</button>
+                  ><Icon @icon={{Clock}} />Post later</button>
                 {{/if}}
               {{else if this.post.publish_at}}
                 <button
                   type="button"
                   class="pill-button is-quiet"
                   {{on "click" this.unschedule}}
-                >Do not post later</button>
+                ><Icon @icon={{X}} />Do not post later</button>
               {{else if this.choosingTime}}
                 <label class="capture-when">Post after
                   <input
@@ -1487,7 +1503,7 @@ export default class CapturePage extends Component<Signature> {
                   class="pill-button"
                   disabled={{if this.canSchedule false true}}
                   {{on "click" this.schedule}}
-                >Post later</button>
+                ><Icon @icon={{Clock}} />Post later</button>
               {{else}}
                 {{#if this.confirmingDelete}}
                   <ButtonGroup
@@ -1498,12 +1514,12 @@ export default class CapturePage extends Component<Signature> {
                       type="button"
                       class="capture-group-button is-danger"
                       {{on "click" this.deletePost}}
-                    >Delete for good</button>
+                    ><Icon @icon={{Trash2}} />Delete for good</button>
                     <button
                       type="button"
                       class="capture-group-button"
                       {{on "click" this.keep}}
-                    >Keep it</button>
+                    ><Icon @icon={{X}} />Keep it</button>
                   </ButtonGroup>
                 {{else}}
                   <ButtonGroup
@@ -1516,26 +1532,26 @@ export default class CapturePage extends Component<Signature> {
                       class="capture-group-button is-primary"
                       disabled={{if this.canPublish false true}}
                       {{on "click" this.publish}}
-                    >Publish to both</button>
+                    ><Icon @icon={{Send}} />Publish to both</button>
                     {{#if @onSchedule}}
                       <button
                         type="button"
                         class="capture-group-button"
                         disabled={{if this.canSchedule false true}}
                         {{on "click" this.chooseTime}}
-                      >Post later</button>
+                      ><Icon @icon={{Clock}} />Post later</button>
                     {{/if}}
                     <button
                       type="button"
                       class="capture-group-button"
                       {{on "click" this.saveText}}
-                    >Save the text</button>
+                    ><Icon @icon={{Save}} />Save the text</button>
                     {{#if @onDelete}}
                       <button
                         type="button"
                         class="capture-group-button is-danger"
                         {{on "click" this.askDelete}}
-                      >Delete</button>
+                      ><Icon @icon={{Trash2}} />Delete</button>
                     {{/if}}
                   </ButtonGroup>
                 {{/if}}
