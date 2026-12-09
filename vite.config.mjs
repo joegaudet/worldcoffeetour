@@ -26,7 +26,9 @@ const oneEmber = () => ({
   resolveId(source, importer) {
     if (
       !importer?.includes('/veneer/packages/') &&
-      !importer?.includes('/wt-joinery-camera-field/packages/')
+      // The whole checkout: its own node_modules hold @switchyard-ts/ember, which imports
+      // @glimmer/tracking too. A second copy there means the camera's state never re-renders.
+      !importer?.includes('/wt-joinery-camera-field/')
     )
       return null;
     if (
