@@ -6,7 +6,7 @@ import { LinkTo } from '@ember/routing';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
-import { ToggleGroup } from '@ember-joinery/ember';
+import { ButtonGroup, ToggleGroup } from '@ember-joinery/ember';
 import CaptureCamera from './capture-camera';
 import CafePicker from './cafe-picker';
 import { hold } from './hold';
@@ -79,6 +79,8 @@ interface Signature {
     pollMs?: number;
     /** The seconds before the Post step posts on its own. Default 5; 0 posts at once. */
     countdown?: number;
+    /** Deletes the draft, then leaves the page. Without it, no Delete. */
+    onDelete?: () => Promise<{ ok: true } | { ok: false; message: string }>;
     /** "Post later": sets the time of the runner (ISO 8601), or null. Without it, no "Post later". */
     onSchedule?: (at: string | null) => Promise<PostResult>;
   };
@@ -161,6 +163,8 @@ export default class CapturePage extends Component<Signature> {
   /** The shots that are removed, but can still come back with Undo. */
   @tracked hidden: string[] = [];
   @tracked removing: { id: string; name: string } | null = null;
+  /** Delete was tapped once: the next tap deletes the draft. */
+  @tracked confirmingDelete = false;
   #undoTimer: ReturnType<typeof setTimeout> | undefined;
   @tracked published: boolean;
   @tracked step: Step = 'shoot';
@@ -643,6 +647,16 @@ export default class CapturePage extends Component<Signature> {
   }
 
   giveDirection = () => (this.phase = 'direct');
+
+  askDelete = () => (this.confirmingDelete = true);
+
+  keep = () => (this.confirmingDelete = false);
+
+  deletePost = async () => {
+    this.confirmingDelete = false;
+    const answer = await this.args.onDelete?.();
+    if (answer && !answer.ok) this.message = answer.message;
+  };
 
   goPhase = (phase: Phase) => (this.phase = phase);
 
@@ -1475,27 +1489,56 @@ export default class CapturePage extends Component<Signature> {
                   {{on "click" this.schedule}}
                 >Post later</button>
               {{else}}
-                <button
-                  type="button"
-                  class="pill-button"
-                  disabled={{if this.canPublish false true}}
-                  {{on "click" this.publish}}
-                >Publish to both</button>
-                <div class="capture-row">
-                  {{#if @onSchedule}}
+                {{#if this.confirmingDelete}}
+                  <ButtonGroup
+                    class="capture-group"
+                    aria-label="Delete the draft"
+                  >
                     <button
                       type="button"
-                      class="text-button"
-                      disabled={{if this.canSchedule false true}}
-                      {{on "click" this.chooseTime}}
-                    >Post later</button>
-                  {{/if}}
-                  <button
-                    type="button"
-                    class="text-button"
-                    {{on "click" this.saveText}}
-                  >Save the text</button>
-                </div>
+                      class="capture-group-button is-danger"
+                      {{on "click" this.deletePost}}
+                    >Delete for good</button>
+                    <button
+                      type="button"
+                      class="capture-group-button"
+                      {{on "click" this.keep}}
+                    >Keep it</button>
+                  </ButtonGroup>
+                {{else}}
+                  <ButtonGroup
+                    class="capture-group"
+                    aria-label="Post"
+                    data-testid="capture-post-actions"
+                  >
+                    <button
+                      type="button"
+                      class="capture-group-button is-primary"
+                      disabled={{if this.canPublish false true}}
+                      {{on "click" this.publish}}
+                    >Publish to both</button>
+                    {{#if @onSchedule}}
+                      <button
+                        type="button"
+                        class="capture-group-button"
+                        disabled={{if this.canSchedule false true}}
+                        {{on "click" this.chooseTime}}
+                      >Post later</button>
+                    {{/if}}
+                    <button
+                      type="button"
+                      class="capture-group-button"
+                      {{on "click" this.saveText}}
+                    >Save the text</button>
+                    {{#if @onDelete}}
+                      <button
+                        type="button"
+                        class="capture-group-button is-danger"
+                        {{on "click" this.askDelete}}
+                      >Delete</button>
+                    {{/if}}
+                  </ButtonGroup>
+                {{/if}}
               {{/if}}
             </div>
           {{/if}}

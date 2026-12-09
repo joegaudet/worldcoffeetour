@@ -229,6 +229,21 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: 'Save the text' })).click();
     }
 
+    /** The buttons of the Post step's group, in order. */
+    async postActions(): Promise<string[]> {
+      return (
+        await this.#q(role('button'), [testId('capture-post-actions')]).texts()
+      ).map((t) => t.replace(/\s+/g, ' ').trim());
+    }
+
+    /** Delete, then "Delete for good". */
+    async deletePost(): Promise<void> {
+      await this.#q(role('button', { name: 'Delete' }), [
+        testId('capture-post-actions'),
+      ]).click();
+      await this.#q(role('button', { name: 'Delete for good' })).click();
+    }
+
     async canPublish(): Promise<boolean> {
       return this.#q(role('button', { name: 'Publish to both' })).isEnabled();
     }

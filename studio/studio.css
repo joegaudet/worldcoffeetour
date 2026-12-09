@@ -3,6 +3,22 @@
  * Joinery lays out the shell by data attributes.
  */
 
+/*
+ * The outer screen of the iPhone Duo puts the system controls in a rail at the side, and Safari
+ * 27 fills the rail with the page background: no page draws there yet. A gradient cannot fill
+ * it, so the studio has a plain background in the color of its bar and pages, and the rail
+ * looks like part of the layout. The capture is dark in each theme.
+ */
+html:has(.studio),
+html:has(.studio) body {
+  background: var(--background);
+}
+
+html:has(.capture),
+html:has(.capture) body {
+  background: #0a0a0a;
+}
+
 /* As an app on the phone, the page runs under the status bar and over the home bar: keep the
    studio inside the safe area. The values are 0 in a browser tab. */
 .studio {
@@ -122,7 +138,8 @@
   display: none;
 }
 
-@media (width >= 768px) {
+/* A wide screen, or a short one (the Duo outer screen in landscape is 368 px tall): one row. */
+@media (width >= 768px), (height <= 420px) {
   .studio-topbar-crumbs {
     flex: 1 1 auto;
     padding: 0;
@@ -512,7 +529,7 @@
 .viewfinder {
   position: absolute;
   inset: 0;
-  background: #000;
+  background: var(--cap-bg);
 }
 
 .viewfinder-video {
@@ -1443,13 +1460,6 @@
   gap: 0.25rem;
 }
 
-/* Delete, then "Delete for good": on a card under the link, in the table the last column. */
-.studio-post-delete {
-  display: flex;
-  gap: 0.25rem;
-  justify-self: end;
-}
-
 .studio-error {
   margin: 0 0 0.75rem;
   color: var(--destructive);
@@ -1722,14 +1732,71 @@
 }
 
 /*
- * Lattice's column resize handle is 8 px wide and shows only on hover, so a finger cannot find
- * it. On a touch screen it is 24 px wide and always shows its line.
+ * The column resize grip: Lattice's handle is 8 px wide and shows only on hover, so a finger
+ * cannot find it. In the studio it is wider, and two short bars always show where to drag.
+ * While a drag runs (:active) or the grip has the focus, the bars are gold.
  */
+.studio-grid .lt-resize-handle {
+  inline-size: 16px;
+  inset-inline-end: -8px;
+  z-index: 2;
+  opacity: 1;
+  background:
+    linear-gradient(var(--muted-foreground), var(--muted-foreground))
+      calc(50% - 2px) center / 2px 14px no-repeat,
+    linear-gradient(var(--muted-foreground), var(--muted-foreground))
+      calc(50% + 2px) center / 2px 14px no-repeat;
+}
+
+.studio-grid .lt-resize-handle:active,
+.studio-grid .lt-resize-handle:focus-visible {
+  background: linear-gradient(var(--primary), var(--primary)) center / 4px 100%
+    no-repeat;
+}
+
 @media (pointer: coarse) {
   .studio-grid .lt-resize-handle {
     inline-size: 24px;
-    opacity: 1;
-    background-position: right 4px center;
+    inset-inline-end: -12px;
+  }
+}
+
+/* The icon buttons of a post: Edit, View, Archive, Delete (studio/post-actions.gts). */
+.studio-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+
+  /* On a card, under the link, at the end. */
+  justify-self: end;
+}
+
+.studio-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.studio-row-action:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.studio-row-action.is-danger {
+  color: color-mix(in srgb, var(--destructive), var(--foreground) 25%);
+}
+
+@media (pointer: coarse) {
+  .studio-row-action {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
   }
 }
 
@@ -1869,4 +1936,57 @@ button.capture-phase {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--cap-muted);
+}
+
+/* The actions of the Post step, joined in one group (Joinery ButtonGroup). */
+.capture-group {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: 100%;
+  overflow: hidden;
+  border: 1px solid var(--cap-line);
+  border-radius: 1rem;
+}
+
+.capture-group-button {
+  flex: 1 1 auto;
+  min-block-size: 3rem;
+  padding: 0 1rem;
+  border: 0;
+  border-inline-start: 1px solid var(--cap-line);
+  background: var(--cap-card);
+  color: var(--cap-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.capture-group-button:first-child {
+  border-inline-start: 0;
+}
+
+.capture-group-button:disabled {
+  color: var(--cap-muted);
+  cursor: not-allowed;
+}
+
+.capture-group-button.is-primary {
+  flex-basis: 100%;
+  border-inline-start: 0;
+  border-block-end: 1px solid var(--cap-line);
+  background: var(--cap-accent);
+  color: var(--cap-accent-ink);
+}
+
+.capture-group-button.is-primary:disabled {
+  background: var(--cap-accent-soft);
+  color: var(--cap-cream);
+}
+
+.capture-group-button.is-danger {
+  color: #f08a8d;
+}
+
+.capture-group-button.is-primary + .capture-group-button {
+  border-inline-start: 0;
 }

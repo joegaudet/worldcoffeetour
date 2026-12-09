@@ -1,6 +1,7 @@
 import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
+import type RouterService from '@ember/routing/router-service';
 import { api } from 'worldcoffeetour/utils/api';
 import { resultOf, type Answer } from './post';
 import type {
@@ -21,6 +22,7 @@ type Studio = typeof import('../../../studio/index');
 /** The cafe capture of one draft (studio/capture-page.gts, server/studio-api.ts). */
 export default class StudioCaptureRoute extends Route {
   @service declare store: Store;
+  @service declare router: RouterService;
 
   async model({ id }: { id: string }) {
     const url = `/studio/api/posts/${encodeURIComponent(id)}`;
@@ -186,6 +188,22 @@ export default class StudioCaptureRoute extends Route {
             'DELETE',
           ),
         ),
+      /** Deletes the draft, then goes to the posts. */
+      remove: async (): Promise<
+        { ok: true } | { ok: false; message: string }
+      > => {
+        const { status, data } = await api<{
+          deleted?: string;
+          error?: string;
+        }>(this.store, url, {}, 'DELETE');
+        if (status !== 200 || !data?.deleted)
+          return {
+            ok: false,
+            message: data?.error ?? `The server answered ${status}.`,
+          };
+        void this.router.transitionTo('studio.index');
+        return { ok: true };
+      },
       polish: async (input: PolishRequest): Promise<PolishAnswer> => {
         const { status, data } = await api<
           Omit<Extract<PolishAnswer, { ok: true }>, 'ok'> & { error?: string }

@@ -79,3 +79,61 @@ export const Users: Shape = [
   ['path', { d: 'M22 21v-2a4 4 0 0 0-3-3.87' }],
   ['path', { d: 'M16 3.13a4 4 0 0 1 0 7.75' }],
 ];
+
+// The icons of the posts list and the capture: lucide 0.474.0 (ISC licence), as above.
+export const Plus: Shape = [
+  ['path', { d: 'M5 12h14' }],
+  ['path', { d: 'M12 5v14' }],
+];
+
+export const X: Shape = [
+  ['path', { d: 'M18 6 6 18' }],
+  ['path', { d: 'm6 6 12 12' }],
+];
+
+export const Camera: Shape = [
+  [
+    'path',
+    {
+      d: 'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z',
+    },
+  ],
+  ['circle', { cx: '12', cy: '13', r: '3' }],
+];
+
+export const RefreshCw: Shape = [
+  ['path', { d: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' }],
+  ['path', { d: 'M21 3v5h-5' }],
+  ['path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }],
+  ['path', { d: 'M8 16H3v5' }],
+];
+
+export const Pencil: Shape = [
+  [
+    'path',
+    {
+      d: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z',
+    },
+  ],
+  ['path', { d: 'm15 5 4 4' }],
+];
+
+export const ExternalLink: Shape = [
+  ['path', { d: 'M15 3h6v6' }],
+  ['path', { d: 'M10 14 21 3' }],
+  ['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }],
+];
+
+export const Archive: Shape = [
+  ['rect', { width: '20', height: '5', x: '2', y: '3', rx: '1' }],
+  ['path', { d: 'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8' }],
+  ['path', { d: 'M10 12h4' }],
+];
+
+export const Trash2: Shape = [
+  ['path', { d: 'M3 6h18' }],
+  ['path', { d: 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6' }],
+  ['path', { d: 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2' }],
+  ['line', { x1: '10', x2: '10', y1: '11', y2: '17' }],
+  ['line', { x1: '14', x2: '14', y1: '11', y2: '17' }],
+];

@@ -1,7 +1,8 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
-import { Button } from '@ember-joinery/ember';
+import { Button, Icon } from '@ember-joinery/ember';
+import { RefreshCw } from './icons';
 import type { SyncResult } from '../server/ig-sync';
 
 export type SyncAnswer =
@@ -51,7 +52,7 @@ export default class InstagramCheck extends Component<{
         type="button"
         disabled={{this.busy}}
         {{on "click" this.check}}
-      >Check Instagram</Button>
+      ><Icon @icon={{RefreshCw}} />Check Instagram</Button>
       <p role="status" class="studio-message">{{this.message}}</p>
     </div>
   </template>

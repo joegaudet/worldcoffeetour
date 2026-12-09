@@ -129,7 +129,7 @@ const kindOf = (payload: unknown): UploadKind => {
 
 const NO_NARRATOR = 'The narration is not set up on this server.';
 /** How many published reviews the polish reads for Joe's voice. */
-const REVIEWS = 12;
+const REVIEWS = 6;
 
 /** A user name: lower-case letters, digits, dot, dash and underscore. */
 const USERNAME = /^[a-z0-9][a-z0-9._-]{1,31}$/;
@@ -739,7 +739,7 @@ export function createStudioApi({
       const reviews = (await posts.reviews(REVIEWS + 1))
         .filter((r) => r.caption !== post.caption)
         .slice(0, REVIEWS);
-      const result = await narrator.polish({
+      const input = {
         transcript,
         reviews,
         ...(typeof direction === 'string' && direction.trim()
@@ -759,7 +759,20 @@ export function createStudioApi({
           ...(cafe?.neighbourhood ? { neighbourhood: cafe.neighbourhood } : {}),
           ...(cafe?.city ? { city: cafe.city } : {}),
         },
-      });
+      };
+      // A small model can give back the shape with no words in it: ask once more.
+      const empty = (r: { caption: string; story: string }) =>
+        !r.caption.trim() && !r.story.trim();
+      let result = await narrator.polish(input);
+      if (empty(result)) result = await narrator.polish(input);
+      if (empty(result))
+        return c.json(
+          {
+            error:
+              'The model gave back no caption and no story. Try again, or say a little more.',
+          },
+          502,
+        );
       return c.json({
         ...result,
         edits: keepRevertible(result.edits, result.caption, result.story),

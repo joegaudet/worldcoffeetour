@@ -801,6 +801,49 @@ module('Integration | Studio | capture page', function (hooks) {
       'publish',
     ]);
   });
+  test('the Post step has one group: Publish, Post later, Save the text and Delete', async function (assert) {
+    let deleted = 0;
+    const remove = () => {
+      deleted += 1;
+      return Promise.resolve({ ok: true as const });
+    };
+    const p = spoken();
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+          @onSchedule={{fail}}
+          @onDelete={{remove}}
+          @countdown={{0}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
+    await page.postActions.should.deep.equal([
+      'Publish to both',
+      'Post later',
+      'Save the text',
+      'Delete',
+    ]);
+    await page.deletePost();
+    await settled();
+    assert.strictEqual(deleted, 1);
+  });
+
   test('the steps: Shoot, then Rate and tell, then Post', async function () {
     const p = post();
     const noPolish = () =>

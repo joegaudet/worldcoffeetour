@@ -373,6 +373,37 @@ describe('voice takes', () => {
     expect(res.status).toBe(400);
   });
 
+  it('asks again when the model gives back no caption and no story', async () => {
+    const n = narrator();
+    const good = await n.polish({} as never);
+    vi.mocked(n.polish)
+      .mockResolvedValueOnce({ ...good, caption: ' ', story: '' })
+      .mockResolvedValueOnce(good);
+    const { send } = setup({ narrator: n });
+    const res = await send('POST', '/posts/p/polish', {
+      transcript: 'On point.',
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { caption: string }).caption).toBe(
+      good.caption,
+    );
+    expect(n.polish).toHaveBeenCalledTimes(3);
+  });
+
+  it('says so when the model gives back no caption twice', async () => {
+    const n = narrator();
+    const good = await n.polish({} as never);
+    vi.mocked(n.polish).mockResolvedValue({ ...good, caption: '', story: '' });
+    const { send } = setup({ narrator: n });
+    const res = await send('POST', '/posts/p/polish', {
+      transcript: 'On point.',
+    });
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toContain(
+      'no caption',
+    );
+  });
+
   it('refuses a polish with no transcript', async () => {
     const { send } = setup({ narrator: narrator() });
     expect((await send('POST', '/posts/p/polish')).status).toBe(409);

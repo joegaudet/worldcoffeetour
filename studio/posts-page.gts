@@ -3,10 +3,11 @@ import { tracked } from '@glimmer/tracking';
 import type Owner from '@ember/owner';
 import { registerDestructor } from '@ember/destroyable';
 import { on } from '@ember/modifier';
-import { fn } from '@ember/helper';
 import { LinkTo } from '@ember/routing';
-import { Badge, Button, Page, ToggleGroup } from '@ember-joinery/ember';
+import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
+import PostActions from './post-actions';
+import { Camera, Plus } from './icons';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
 
@@ -23,6 +24,10 @@ interface Signature {
     onNewCapture?: () => void;
     /** Makes a draft with no capture, and opens its editor: the header action. */
     onNewPost?: () => void;
+    /** Archives a post. Without it, no Archive. */
+    onArchive?: (
+      id: string,
+    ) => Promise<{ ok: true } | { ok: false; message: string }>;
     /** Deletes a post. Without it, no Delete. The server refuses a published post. */
     onDelete?: (
       id: string,
@@ -57,26 +62,13 @@ const NARROW = '(max-width: 640px)';
 /** The studio home: the posts, with a filter by status and a search. */
 export default class PostsPage extends Component<Signature> {
   @tracked narrow = false;
-  /** The post whose Delete was tapped once: the second tap deletes it. */
-  @tracked confirming: string | null = null;
   @tracked deleteError = '';
 
-  canDelete = (post: StudioPost) =>
-    Boolean(this.args.onDelete) && post.status !== 'published';
-  isConfirming = (post: StudioPost) => this.confirming === post.id;
+  showError = (message: string) => (this.deleteError = message);
 
-  ask = (post: StudioPost) => {
-    this.deleteError = '';
-    this.confirming = post.id;
-  };
-
-  cancel = () => (this.confirming = null);
-
-  remove = async (post: StudioPost) => {
-    this.confirming = null;
-    const answer = await this.args.onDelete?.(post.id);
-    if (answer && !answer.ok) this.deleteError = answer.message;
-  };
+  get hasActions() {
+    return Boolean(this.args.onDelete || this.args.onArchive);
+  }
 
   constructor(owner: Owner, args: Signature['Args']) {
     super(owner, args);
@@ -137,10 +129,13 @@ export default class PostsPage extends Component<Signature> {
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
           {{#if @onNewCapture}}
-            <Button {{on "click" @onNewCapture}}>New at a cafe</Button>
+            <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New at
+              a cafe</Button>
           {{/if}}
           {{#if @onNewPost}}
-            <Button @variant="outline" {{on "click" @onNewPost}}>New post</Button>
+            <Button @variant="outline" {{on "click" @onNewPost}}><Icon
+                @icon={{Plus}}
+              />New post</Button>
           {{/if}}
           {{#if @onCheckInstagram}}
             <InstagramCheck @onCheck={{@onCheckInstagram}} />
@@ -225,32 +220,12 @@ export default class PostsPage extends Component<Signature> {
                     </span>
                   </span>
                 </LinkTo>
-                {{#if (this.canDelete card.post)}}
-                  {{#if (this.isConfirming card.post)}}
-                    <span class="studio-post-delete">
-                      <Button
-                        @variant="destructive"
-                        @size="sm"
-                        aria-label="Delete {{card.post.title}} for good"
-                        {{on "click" (fn this.remove card.post)}}
-                      >Delete for good</Button>
-                      <Button
-                        @variant="ghost"
-                        @size="sm"
-                        {{on "click" this.cancel}}
-                      >Cancel</Button>
-                    </span>
-                  {{else}}
-                    <Button
-                      @variant="ghost"
-                      @size="sm"
-                      class="studio-post-delete"
-                      aria-label="Delete {{card.post.title}}"
-                      data-testid="studio-post-delete"
-                      {{on "click" (fn this.ask card.post)}}
-                    >Delete</Button>
-                  {{/if}}
-                {{/if}}
+                <PostActions
+                  @post={{card.post}}
+                  @onArchive={{@onArchive}}
+                  @onDelete={{@onDelete}}
+                  @onError={{this.showError}}
+                />
               </li>
             {{/each}}
           </ul>
@@ -349,40 +324,21 @@ export default class PostsPage extends Component<Signature> {
                 @value={{statusOf}}
                 @size={{110}}
               />
-              {{#if @onDelete}}
+              {{#if this.hasActions}}
                 <g.Column
                   @id="actions"
                   @label="Actions"
-                  @size={{190}}
+                  @size={{168}}
                   @sortable={{false}}
+                  @pinned="end"
                 >
                   <:cell as |c|>
-                    {{#if (this.canDelete c.data)}}
-                      {{#if (this.isConfirming c.data)}}
-                        <span class="studio-post-delete">
-                          <Button
-                            @variant="destructive"
-                            @size="sm"
-                            aria-label="Delete {{c.data.title}} for good"
-                            {{on "click" (fn this.remove c.data)}}
-                          >Delete for good</Button>
-                          <Button
-                            @variant="ghost"
-                            @size="sm"
-                            {{on "click" this.cancel}}
-                          >Cancel</Button>
-                        </span>
-                      {{else}}
-                        <Button
-                          @variant="ghost"
-                          @size="sm"
-                          class="studio-post-delete"
-                          aria-label="Delete {{c.data.title}}"
-                          data-testid="studio-post-delete"
-                          {{on "click" (fn this.ask c.data)}}
-                        >Delete</Button>
-                      {{/if}}
-                    {{/if}}
+                    <PostActions
+                      @post={{c.data}}
+                      @onArchive={{@onArchive}}
+                      @onDelete={{@onDelete}}
+                      @onError={{this.showError}}
+                    />
                   </:cell>
                 </g.Column>
               {{/if}}

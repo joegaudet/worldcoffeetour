@@ -37,11 +37,11 @@ export interface Narrator {
   polish: (input: PolishInput) => Promise<PolishResult>;
 }
 
-// The cheapest models of the AI Gateway (Joe's choice, 2026-12-09). The account is on the free
-// tier, which has no Claude model, so the polish uses Qwen 3.7 Flash (free). With gateway credit,
-// 'anthropic/claude-haiku-5.5' is the cheapest Claude. The speech to text is Microsoft's, at
-// about $0.10 an hour of audio, which the free tier allows.
-const MODEL = 'alibaba/qwen3.7-flash';
+// The polish uses Claude Haiku 5.5 (Joe's choice, 2026-12-09): fast, and a better writer than
+// the free Qwen 3.7 Flash, which took about 45 s. The rules in the instructions are cached, so a
+// polish costs about a tenth of a cent. It needs gateway credit: the free tier has no Claude.
+// The speech to text is Microsoft's, at about $0.10 an hour of audio.
+const MODEL = 'anthropic/claude-haiku-5.5';
 const SPEECH = 'microsoft/mai-transcribe-2.5';
 
 const INSTRUCTIONS = `You polish a spoken narration of a cafe visit into a World Coffee Tour post.
@@ -105,6 +105,10 @@ const SCHEMA = jsonSchema<PolishResult>({
   },
 });
 
+// The start of a story is enough to hear the voice, and a shorter prompt is a faster answer.
+const clip = (story: string) =>
+  story.length > 600 ? `${story.slice(0, 600).trimEnd()}…` : story;
+
 export const gatewayNarrator: Narrator = {
   async transcribe(url) {
     const { text } = await transcribe({
@@ -135,7 +139,7 @@ export const gatewayNarrator: Narrator = {
           content: `Joe's published reviews, the newest first (match this voice):\n${reviews
             .map(
               (r) =>
-                `## ${r.title}\n${r.caption}${r.story ? `\n\n${r.story}` : ''}`,
+                `## ${r.title}\n${r.caption}${r.story ? `\n\n${clip(r.story)}` : ''}`,
             )
             .join(
               '\n\n',
