@@ -202,9 +202,12 @@ export function createServer({
   // from the bucket. The signed URL stays the same for its hour, so the redirect can stay an hour.
   app.get('/photos/*', async (c) => {
     const key = c.req.path.slice('/photos/'.length);
+    // The two folders of the store: posts/<id>/ (the studio) and photos/<slug>/ (the first import).
     if (
       !files?.signedUrl ||
-      !/^posts\/[\w-]+\/[A-Za-z0-9][\w-]*(\.[\w-]+)*$/.test(key)
+      !/^(posts|photos)\/[\p{L}\p{N}_-]+\/[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)*$/u.test(
+        key,
+      )
     )
       return c.notFound();
     c.header('Cache-Control', 'public, max-age=3600');

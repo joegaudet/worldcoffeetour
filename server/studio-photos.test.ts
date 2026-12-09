@@ -356,6 +356,14 @@ describe('the photos of a post in a bucket', () => {
     expect(store.signedUrl).toHaveBeenCalledWith('posts/ready/cup-k.jpg');
   });
 
+  it('redirects the photos of the first import too, with any letters in the slug', async () => {
+    const store = bucket();
+    const { app } = setup(store);
+    const res = await app.request('/photos/photos/caf%C3%A9-x/1.jpg');
+    expect(res.status).toBe(302);
+    expect(store.signedUrl).toHaveBeenCalledWith('photos/café-x/1.jpg');
+  });
+
   it('gives no photo for a key outside the posts, or with no bucket', async () => {
     const { app } = setup(bucket());
     expect((await app.request('/photos/secret.txt')).status).toBe(404);
