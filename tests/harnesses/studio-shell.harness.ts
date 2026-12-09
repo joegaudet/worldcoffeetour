@@ -86,6 +86,13 @@ export const StudioShellHarness = host(
       return names;
     }
 
+    /** The text of the readout of `?rail=debug`, or null when it is not shown. */
+    async railDebug(): Promise<string | null> {
+      const readout = this.#q(testId('studio-rail-debug'));
+      if (await readout.isAbsent()) return null;
+      return (await readout.text()).replace(/\s+/g, ' ').trim();
+    }
+
     /** The text of the page in the shell. */
     async page(): Promise<string> {
       return (await this.#q(testId('studio-page')).text()).trim();
