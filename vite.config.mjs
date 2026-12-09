@@ -16,7 +16,8 @@ const simpleDomFromMain = () => ({
   },
 });
 
-// shortcut: Veneer and Joinery (the camera, until its release) are linked from local checkouts,
+// shortcut: Veneer and Joinery (the camera and the rail, until their release) are linked from local
+// checkouts (~/dev/wt-joinery-*),
 // which have their own ember-source. Its Ember imports must use the app's copy, or the server bundle has two Embers
 // and the Veneer service gets no owner. Remove this when Veneer comes from npm.
 const appRoot = fileURLToPath(new URL('./app/app.ts', import.meta.url));
@@ -28,7 +29,7 @@ const oneEmber = () => ({
       !importer?.includes('/veneer/packages/') &&
       // The whole checkout: its own node_modules hold @switchyard-ts/ember, which imports
       // @glimmer/tracking too. A second copy there means the camera's state never re-renders.
-      !importer?.includes('/wt-joinery-camera-field/')
+      !/\/wt-joinery-[\w-]+\//.test(importer ?? '')
     )
       return null;
     if (

@@ -2030,77 +2030,30 @@ button.capture-phase {
 }
 
 /*
- * The rail of the iPhone Duo outer screen (studio-rail service): a column at the right, under
- * the system controls, with the menu and the actions of the page. Safari gives the rail as the
- * safe area at the right, which .studio already keeps clear.
+ * The rail of the iPhone Duo outer screen is Joinery's (AppShell's shell toolbar): a column at the
+ * right with the menu and the actions of the page. It takes the safe area at the right, so the
+ * studio does not pad that side when the rail shows.
  */
-.studio.has-rail {
-  --studio-rail: max(env(safe-area-inset-right), 4.5rem);
+.studio:has(> [data-jn-shell-toolbar]) {
+  padding-right: 0;
 }
 
-.studio-rail {
-  position: fixed;
-  inset-block: 0;
-
-  /* The rail is a side of the device, not of the text: the right in every direction. */
-  right: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  inline-size: var(--studio-rail);
-  box-sizing: border-box;
-
-  /* The system controls take the top of the rail: about 200 px in portrait, 150 in landscape. */
-  padding-block: 13.5rem env(safe-area-inset-bottom);
-  border-left: 1px solid var(--glass-line);
-  background: var(--background);
-}
-
-@media (orientation: landscape) {
-  .studio-rail {
-    padding-block-start: 10.5rem;
-  }
-}
-
-.studio-rail .studio-rail-menu {
+[data-jn-shell-toolbar] .studio-rail-menu {
   inline-size: 3rem;
   block-size: 3rem;
   border: 1px solid var(--border);
   border-radius: 0.9rem;
 }
 
-.studio-rail-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-/* A page action in the rail: the icon in a square, the words under it. */
-.studio-rail-actions .jn-button {
-  flex-direction: column;
-  gap: 0.2rem;
-  inline-size: 3.75rem;
-  block-size: auto;
-  padding: 0.5rem 0.25rem;
-  border-radius: 0.9rem;
-  font-size: 0.625rem;
-  line-height: 1.15;
-  white-space: normal;
-  text-align: center;
-}
-
-.studio-rail-actions .jn-button svg {
+[data-jn-shell-toolbar-items] .jn-button svg {
   inline-size: 1.3rem;
   block-size: 1.3rem;
 }
 
 /* The Instagram message shows over the page, not in the narrow rail. */
-.studio-rail-actions .studio-message:not(:empty) {
+[data-jn-shell-toolbar-items] .studio-message:not(:empty) {
   position: fixed;
-  inset-inline: 1rem calc(var(--studio-rail) + 1rem);
+  inset-inline: 1rem calc(var(--shell-toolbar-width) + 1rem);
   inset-block-end: calc(env(safe-area-inset-bottom) + 1rem);
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);

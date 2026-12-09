@@ -5,7 +5,7 @@ import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import StudioShell from '../../../studio/studio-shell';
 import StudioCrumbs from '../../../studio/studio-crumbs';
-import StudioRailActions from '../../../studio/studio-rail-actions';
+import { ShellToolbarItems } from '@ember-joinery/ember';
 import 'worldcoffeetour/services/studio-rail';
 import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
 import {
@@ -62,13 +62,13 @@ module('Integration | Studio | shell', function (hooks) {
   });
 
   test('on the Duo outer screen the rail holds the menu and the actions of the page', async function (assert) {
-    this.owner.lookup('service:studio-rail').on = true;
+    this.owner.lookup('service:studio-rail').mode = 'on';
     await render(
       <template>
         <StudioShell @pending={{0}} @user={{JOE}}>
-          <StudioRailActions>
+          <ShellToolbarItems>
             <button type="button">New post</button>
-          </StudioRailActions>
+          </ShellToolbarItems>
           <p>The page</p>
         </StudioShell>
       </template>,
@@ -80,12 +80,13 @@ module('Integration | Studio | shell', function (hooks) {
   });
 
   test('without the rail, the actions stay in the page', async function (assert) {
+    this.owner.lookup('service:studio-rail').mode = 'off';
     await render(
       <template>
         <StudioShell @pending={{0}} @user={{JOE}}>
-          <StudioRailActions>
+          <ShellToolbarItems>
             <button type="button">New post</button>
-          </StudioRailActions>
+          </ShellToolbarItems>
         </StudioShell>
       </template>,
     );

@@ -4,10 +4,16 @@ import type Owner from '@ember/owner';
 import { registerDestructor } from '@ember/destroyable';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
-import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
+import {
+  Badge,
+  Button,
+  Icon,
+  Page,
+  ShellToolbarItems,
+  ToggleGroup,
+} from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
 import PostActions from './post-actions';
-import StudioRailActions from './studio-rail-actions';
 import { Camera, Plus } from './icons';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
@@ -129,7 +135,7 @@ export default class PostsPage extends Component<Signature> {
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
-          <StudioRailActions>
+          <ShellToolbarItems>
             {{#if @onNewCapture}}
               <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New
                 at a cafe</Button>
@@ -142,7 +148,7 @@ export default class PostsPage extends Component<Signature> {
             {{#if @onCheckInstagram}}
               <InstagramCheck @onCheck={{@onCheckInstagram}} />
             {{/if}}
-          </StudioRailActions>
+          </ShellToolbarItems>
         </page.Actions>
       </page.Header>
       <page.Body class="studio-list-body">
