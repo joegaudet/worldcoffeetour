@@ -116,8 +116,32 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: `Transcribe take ${n}` })).click();
     }
 
+    /** What a take said: the text in its edit box. */
+    async transcript(n: number): Promise<string> {
+      return this.#q(
+        role('textbox', { name: `What you said in take ${n}` }),
+      ).inputValue();
+    }
+
+    /** Corrects what a take said. */
+    async editTranscript(n: number, text: string): Promise<void> {
+      await this.#q(
+        role('textbox', { name: `What you said in take ${n}` }),
+      ).fill(text);
+    }
+
+    /** The label of the polish button: "Polish my narration", or "Polishing…" while it works. */
+    async polishLabel(): Promise<string> {
+      return (await this.#q(testId('capture-polish')).text()).trim();
+    }
+
+    /** The note under the narration ("Polishing in your voice…", an error). */
+    async note(): Promise<string> {
+      return (await this.#q(role('status')).text()).replace(/\s+/g, ' ').trim();
+    }
+
     async polish(): Promise<void> {
-      await this.#q(role('button', { name: 'Polish my narration' })).click();
+      await this.#q(testId('capture-polish')).click();
     }
 
     /** The edits, one line each: "before → after". */

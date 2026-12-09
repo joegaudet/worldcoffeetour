@@ -966,9 +966,26 @@
   padding: 0.9rem;
 }
 
-.capture-script-text {
-  margin: 0;
-  line-height: 1.6;
+/* The polished caption and story, and what a take said: boxes to edit. */
+.capture-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.capture-field textarea,
+.capture-transcript {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 0.6rem;
+  background: var(--cap-card);
+  color: var(--cap-fg);
+  font: 400 1rem/1.5 var(--font-sans);
+  resize: vertical;
 }
 
 .capture-takes,
@@ -992,6 +1009,7 @@
 }
 
 .capture-takes li {
+  flex-wrap: wrap;
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
   background: var(--cap-card);

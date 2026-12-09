@@ -255,6 +255,86 @@ module('Integration | Studio | capture page', function (hooks) {
     assert.deepEqual(asked, ['t2']);
   });
 
+  test('what a take said shows in an edit box, and a correction is saved', async function (assert) {
+    const saved: [string, string][] = [];
+    const p = spoken();
+    const correct = (id: string, text: string) => {
+      saved.push([id, text]);
+      return Promise.resolve<PostResult>({ ok: true, post: p });
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onTranscript={{correct}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    assert.strictEqual(
+      await page.transcript(1),
+      'Um, so this place is right on the corner',
+    );
+    await page.editTranscript(1, 'This place is on the corner');
+    await settled();
+    assert.deepEqual(saved, [['t1', 'This place is on the corner']]);
+  });
+
+  test('the polish says that it works, then shows the caption and the story to edit', async function (assert) {
+    const p = spoken();
+    let answer: (a: PolishAnswer) => void = () => {};
+    const polish = () =>
+      new Promise<PolishAnswer>((resolve) => (answer = resolve));
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{polish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    await page.polish();
+    await page.polishLabel.should.equal('Polishing…');
+    await page.note.should.contain('Polishing in your voice');
+    answer(polished);
+    await settled();
+    await page.polishLabel.should.equal('Polish my narration');
+    assert.strictEqual(
+      await page.value('Caption'),
+      polished.ok ? polished.caption : '',
+    );
+    assert.strictEqual(
+      await page.value('Story'),
+      polished.ok ? polished.story : '',
+    );
+  });
+
   test('the polish lists each edit; a rejected edit puts the spoken words back', async function (assert) {
     const p = spoken();
     const polish = () => Promise.resolve(polished);
