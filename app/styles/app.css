@@ -1029,7 +1029,8 @@ body.has-sheet .dock {
 
 /* min-width 0: else the 4:3 box keeps its width from max-height and overflows the sheet.
    flex-grow: one photo fills the row. */
-.sheet-photos img {
+.sheet-photos img,
+.sheet-photos video {
   flex: 1 0 78%;
   min-width: 0;
   max-width: calc(55vh * 4 / 3);

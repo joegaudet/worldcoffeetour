@@ -10,7 +10,9 @@ import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
 import { memoryPosts, type PostsStore } from './posts-store';
 import type { PhotoFiles } from './blob-files';
-import { NO_INSTAGRAM, type SyncResult } from './ig-sync';
+import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
+import type { IgCall } from './ig-publish';
+import type { Narrator } from './narrate';
 import { createStudioApi } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
@@ -90,6 +92,10 @@ export interface ServerOptions {
   files?: PhotoFiles;
   /** Runs the Instagram sync (server/ig-sync.ts). Default: none, not set up. */
   instagram?: () => Promise<SyncResult>;
+  /** Speech to text and the polish of a capture (server/narrate.ts). Default: none. */
+  narrator?: Narrator;
+  /** The publish to Instagram (server/ig-publish.ts). Default: none, not set up. */
+  publisher?: { call: IgCall; igUserId: string; ledger: IgLedger };
   env: Env;
   /** Tags of the browser build, from the Vite manifest. */
   assets?: { styles?: string[]; scripts?: string[]; head?: string };
@@ -110,6 +116,8 @@ export function createServer({
   posts = memoryPosts([]),
   files,
   instagram,
+  narrator,
+  publisher,
   env,
   assets,
 }: ServerOptions) {
@@ -173,6 +181,8 @@ export function createServer({
       files,
       instagram,
       comments: store,
+      narrator,
+      publisher,
       onChange: () => (cached = null),
     }),
   );

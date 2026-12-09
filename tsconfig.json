@@ -6,6 +6,8 @@
     "paths": {
       "worldcoffeetour/tests/*": ["./tests/*"],
       "worldcoffeetour/*": ["./app/*"],
+      "@glint/template": ["./node_modules/@glint/template"],
+      "@glint/template/*": ["./node_modules/@glint/template/*"],
       "*": ["./types/*"]
     },
     "types": [

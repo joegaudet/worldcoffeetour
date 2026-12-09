@@ -1,6 +1,7 @@
 // The posts of the studio: the list, one post, and the writes. On Neon or in memory. The rules
 // of the workflow (which status change is allowed, the slug lock) are in studio-api.ts.
 import { neon } from '@neondatabase/serverless';
+import type { IgState } from './ig-publish';
 
 export const POST_STATUSES = ['draft', 'published', 'archived'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
@@ -126,7 +127,42 @@ export interface PostDetail {
   published_at: string | null;
   cafe: CafeSummary | null;
   photos: PhotoDetail[];
+  /** The voice takes of a capture, in order. */
+  narrations: NarrationDetail[];
+  /** The Instagram publish of the studio (server/ig-publish.ts). */
+  instagram: IgState;
 }
+
+export const NARRATION_STATUSES = [
+  'uploaded',
+  'transcribed',
+  'failed',
+] as const;
+export type NarrationStatus = (typeof NARRATION_STATUSES)[number];
+
+/** One voice take: an audio file in Blob and its transcript. */
+export interface NarrationDetail {
+  id: string;
+  url: string;
+  media_type: string;
+  duration_seconds: number | null;
+  transcript: string | null;
+  status: NarrationStatus;
+}
+
+/** A voice take that the browser uploaded to Blob. */
+export interface NewNarration {
+  url: string;
+  media_type: string;
+  duration_seconds: number | null;
+}
+
+export const NO_INSTAGRAM_YET: IgState = {
+  children: [],
+  container: null,
+  media: null,
+  permalink: null,
+};
 
 /** One photo of a post, in order. */
 export interface PhotoDetail {
@@ -135,14 +171,20 @@ export interface PhotoDetail {
   caption: string | null;
   width: number | null;
   height: number | null;
+  /** `image/jpeg`, `video/mp4`, …; null for a photo from before the capture. */
+  media_type: string | null;
+  /** The still of a clip. */
+  poster_url: string | null;
 }
 
-/** A photo that the browser uploaded to Blob. */
+/** A photo or a clip that the browser uploaded to Blob. */
 export interface NewPhoto {
   url: string;
   width: number | null;
   height: number | null;
   caption: string | null;
+  media_type?: string | null;
+  poster_url?: string | null;
 }
 
 /** A write gave a slug that another post has. */
@@ -188,6 +230,16 @@ export interface PostsStore {
     id: string,
     photoId: string,
   ): Promise<{ post: PostDetail; url: string } | null>;
+  /** Adds a voice take after the last one. */
+  addNarration(id: string, take: NewNarration): Promise<PostDetail | null>;
+  /** Null when the post has no such take. */
+  setTranscript(
+    id: string,
+    narrationId: string,
+    transcript: string | null,
+    status: NarrationStatus,
+  ): Promise<PostDetail | null>;
+  setInstagram(id: string, ig: IgState): Promise<PostDetail | null>;
 }
 
 const plain = (s: string) =>
@@ -253,8 +305,21 @@ const fromRow = (r: PostRow): PostDetail => ({
     caption: null,
     width: null,
     height: null,
+    media_type: null,
+    poster_url: null,
   })),
+  narrations: [],
+  instagram: { ...NO_INSTAGRAM_YET },
 });
+
+const isClip = (p: Pick<PhotoDetail, 'media_type'>) =>
+  (p.media_type ?? '').startsWith('video/');
+
+/** The cover: the first photo, or the still of a clip. Never the clip: it is not an image. */
+const coverOf = (photos: PhotoDetail[]) => {
+  const first = photos.find((p) => !isClip(p) || p.poster_url);
+  return first ? (isClip(first) ? first.poster_url : first.url) : null;
+};
 
 const toRow = (p: PostDetail): PostRow => ({
   id: p.id,
@@ -268,7 +333,7 @@ const toRow = (p: PostDetail): PostRow => ({
   city: p.cafe?.city ?? null,
   country: p.cafe?.country ?? null,
   photos: p.photos.length,
-  cover: p.photos[0]?.url ?? null,
+  cover: coverOf(p.photos),
   hasStory: Boolean(p.story),
   pinned: p.cafe?.pinned ?? false,
 });
@@ -388,6 +453,8 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
           published_at: null,
           photos: [],
           cafe: null,
+          narrations: [],
+          instagram: { ...NO_INSTAGRAM_YET },
         },
         fields,
       );
@@ -438,7 +505,32 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
     },
     addPhoto(id, photo) {
       const post = find(id);
-      post?.photos.push({ id: `photo-${++next}`, ...photo });
+      post?.photos.push({
+        id: `photo-${++next}`,
+        ...photo,
+        media_type: photo.media_type ?? null,
+        poster_url: photo.poster_url ?? null,
+      });
+      return copy(post);
+    },
+    addNarration(id, take) {
+      const post = find(id);
+      post?.narrations.push({
+        id: `take-${++next}`,
+        ...take,
+        transcript: null,
+        status: 'uploaded',
+      });
+      return copy(post);
+    },
+    setTranscript(id, narrationId, transcript, status) {
+      const take = find(id)?.narrations.find((n) => n.id === narrationId);
+      if (take) Object.assign(take, { transcript, status });
+      return copy(take && find(id));
+    },
+    setInstagram(id, ig) {
+      const post = find(id);
+      if (post) post.instagram = structuredClone(ig);
       return copy(post);
     },
     setPhotoCaption(id, photoId, caption) {
@@ -480,8 +572,12 @@ export function neonPosts(databaseUrl: string): PostsStore {
             and c.country is not null and c.continent is not null) as pinned,
           c.name as cafe, c.city, c.country,
           (select count(*) from photos ph where ph.post_id = p.id)::int as photos,
-          (select coalesce(ph.blob_url, ph.source_url) from photos ph
-            where ph.post_id = p.id order by ph.position limit 1) as cover
+          (select case when ph.media_type like 'video/%' then ph.poster_url
+              else coalesce(ph.blob_url, ph.source_url) end from photos ph
+            where ph.post_id = p.id
+              and (ph.media_type is null or ph.media_type not like 'video/%'
+                or ph.poster_url is not null)
+            order by ph.position limit 1) as cover
         from posts p left join cafes c on c.id = p.cafe_id
         where (${status ?? null}::text is null or p.status = ${status ?? null})
           and (${like}::text is null or p.title ilike ${like} or p.caption ilike ${like}
@@ -653,12 +749,49 @@ export function neonPosts(databaseUrl: string): PostsStore {
     async addPhoto(id, photo) {
       if (!UUID.test(id)) return null;
       await sql.query(
-        `insert into photos (post_id, position, blob_url, source_url, caption, width, height)
-        select $1, coalesce(max(position), 0) + 1, $2, $2, $3, $4, $5
+        `insert into photos (post_id, position, blob_url, source_url, caption, width, height,
+          media_type, poster_url)
+        select $1, coalesce(max(position), 0) + 1, $2, $2, $3, $4, $5, $6, $7
         from photos where post_id = $1`,
-        [id, photo.url, photo.caption, photo.width, photo.height],
+        [
+          id,
+          photo.url,
+          photo.caption,
+          photo.width,
+          photo.height,
+          photo.media_type ?? null,
+          photo.poster_url ?? null,
+        ],
       );
       return get(id);
+    },
+    async addNarration(id, take) {
+      if (!UUID.test(id)) return null;
+      await sql.query(
+        `insert into narrations (post_id, blob_url, media_type, duration_seconds)
+        select id, $2, $3, $4 from posts where id = $1`,
+        [id, take.url, take.media_type, take.duration_seconds],
+      );
+      return get(id);
+    },
+    async setTranscript(id, narrationId, transcript, status) {
+      if (!UUID.test(id) || !UUID.test(narrationId)) return null;
+      const rows = await sql.query(
+        `update narrations set transcript = $3, status = $4
+        where id = $2 and post_id = $1 returning id`,
+        [id, narrationId, transcript, status],
+      );
+      return rows.length ? get(id) : null;
+    },
+    async setInstagram(id, ig) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(
+        `update posts set ig_children = $2, ig_container_id = $3, ig_media_id = $4,
+          ig_permalink = $5, updated_at = now()
+        where id = $1 returning id`,
+        [id, ig.children, ig.container, ig.media, ig.permalink],
+      );
+      return rows.length ? get(id) : null;
     },
     async setPhotoCaption(id, photoId, caption) {
       if (!UUID.test(id) || !UUID.test(photoId)) return null;
@@ -711,8 +844,15 @@ export function neonPosts(databaseUrl: string): PostsStore {
         c.id as cafe_id, c.name as cafe_name, c.city, c.country, ${PLACED} as pinned,
         coalesce((select json_agg(json_build_object(
             'id', ph.id, 'url', coalesce(ph.blob_url, ph.source_url), 'caption', ph.caption,
-            'width', ph.width, 'height', ph.height) order by ph.position)
-          from photos ph where ph.post_id = p.id), '[]') as photos
+            'width', ph.width, 'height', ph.height, 'media_type', ph.media_type,
+            'poster_url', ph.poster_url) order by ph.position)
+          from photos ph where ph.post_id = p.id), '[]') as photos,
+        coalesce((select json_agg(json_build_object(
+            'id', n.id, 'url', n.blob_url, 'media_type', n.media_type,
+            'duration_seconds', n.duration_seconds, 'transcript', n.transcript,
+            'status', n.status) order by n.created_at)
+          from narrations n where n.post_id = p.id), '[]') as narrations,
+        p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink
       from posts p left join cafes c on c.id = p.cafe_id
       where p.id = $1`,
       [id],
@@ -740,6 +880,13 @@ export function neonPosts(databaseUrl: string): PostsStore {
           }
         : null,
       photos: r['photos'] as PostDetail['photos'],
+      narrations: r['narrations'] as PostDetail['narrations'],
+      instagram: {
+        children: (r['ig_children'] as string[] | null) ?? [],
+        container: text(r['ig_container_id']),
+        media: text(r['ig_media_id']),
+        permalink: text(r['ig_permalink']),
+      },
     };
   }
 }

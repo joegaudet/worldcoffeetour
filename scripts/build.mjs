@@ -29,7 +29,7 @@ execFileSync('npx', ['vite', 'build', '--config', 'vite.client.config.mjs'], {
 });
 writeFileSync(
   join(func, '.vc-config.json'),
-  `${JSON.stringify({ runtime: 'nodejs24.x', handler: 'vercel.mjs', launcherType: 'Nodejs', maxDuration: 30 }, null, 2)}\n`,
+  `${JSON.stringify({ runtime: 'nodejs24.x', handler: 'vercel.mjs', launcherType: 'Nodejs', maxDuration: 300 }, null, 2)}\n`,
 );
 writeFileSync(join(func, 'package.json'), '{ "type": "module" }\n');
 

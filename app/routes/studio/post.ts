@@ -10,7 +10,7 @@ import type {
 } from '../../../server/posts-store';
 import type { PostResult, StudioPostDetail } from '../../../studio/types';
 
-type Answer = {
+export type Answer = {
   post?: StudioPostDetail;
   error?: string;
   errors?: { path: string; message: string }[];
@@ -18,7 +18,7 @@ type Answer = {
 };
 
 /** The words of a refused write: the error, and the fields or the needs that it names. */
-function resultOf({
+export function resultOf({
   status,
   data,
 }: {

@@ -12,6 +12,8 @@ const photo = (id: string, caption: string | null = null): PhotoDetail => ({
   caption,
   width: 1080,
   height: 1350,
+  media_type: 'image/jpeg',
+  poster_url: null,
 });
 const three = [photo('a', 'The bar'), photo('b'), photo('c')];
 

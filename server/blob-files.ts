@@ -3,13 +3,13 @@
 // records the photo. No upload webhook: the studio sign-in would refuse it.
 import { del, put } from '@vercel/blob';
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
-import { PHOTO_MAX_BYTES, PHOTO_TYPES } from './photo-rules';
+import { UPLOAD_RULES, type UploadKind } from './photo-rules';
 
 export interface PhotoFiles {
   /** The host of the Blob store. The studio records only photos on it. */
   host: string;
-  /** A client token for one upload to this pathname. */
-  token(pathname: string): Promise<string>;
+  /** A client token for one upload of this kind to this pathname. */
+  token(pathname: string, kind: UploadKind): Promise<string>;
   remove(url: string): Promise<void>;
   /** Copies a photo from another site (Instagram) into the store, and gives its URL. */
   copy(source: string, pathname: string): Promise<string>;
@@ -26,12 +26,12 @@ export function blobFiles(
 ): PhotoFiles {
   return {
     host: blobHost(token),
-    token: (pathname) =>
+    token: (pathname, kind) =>
       generateClientTokenFromReadWriteToken({
         token,
         pathname,
-        allowedContentTypes: PHOTO_TYPES,
-        maximumSizeInBytes: PHOTO_MAX_BYTES,
+        allowedContentTypes: UPLOAD_RULES[kind].types,
+        maximumSizeInBytes: UPLOAD_RULES[kind].max,
         addRandomSuffix: true,
         validUntil: Date.now() + 10 * 60 * 1000,
       }),

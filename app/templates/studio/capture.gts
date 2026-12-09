@@ -1,0 +1,27 @@
+import { pageTitle } from 'ember-page-title';
+import { array } from '@ember/helper';
+import type { TOC } from '@ember/component/template-only';
+import type StudioCaptureRoute from 'worldcoffeetour/routes/studio/capture';
+
+const Capture: TOC<{
+  Args: { model: Awaited<ReturnType<StudioCaptureRoute['model']>> };
+}> = <template>
+  {{pageTitle "Capture · Studio"}}
+  {{! The key makes a new page for each post. }}
+  {{#each (array @model) key="post.id" as |m|}}
+    <m.ui.CapturePage
+      @post={{m.post}}
+      @onSearchCafes={{m.searchCafes}}
+      @onCafe={{m.setCafe}}
+      @onNewCafe={{m.newCafe}}
+      @onMedia={{m.media}}
+      @onVoice={{m.voice}}
+      @onTranscribe={{m.transcribe}}
+      @onPolish={{m.polish}}
+      @onSave={{m.save}}
+      @onPublish={{m.publish}}
+    />
+  {{/each}}
+</template>;
+
+export default Capture;

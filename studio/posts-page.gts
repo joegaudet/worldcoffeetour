@@ -1,7 +1,7 @@
 import Component from '@glimmer/component';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
-import { Badge, Page, ToggleGroup } from '@ember-joinery/ember';
+import { Badge, Button, Page, ToggleGroup } from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
@@ -15,6 +15,8 @@ interface Signature {
     onSearch: (query: string) => void;
     /** Runs the Instagram sync: the header action. */
     onCheckInstagram?: () => Promise<SyncAnswer>;
+    /** Starts a cafe capture: the header action. */
+    onNewCapture?: () => void;
   };
 }
 
@@ -65,11 +67,14 @@ export default class PostsPage extends Component<Signature> {
         <page.Title>Posts</page.Title>
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
-        {{#if @onCheckInstagram}}
-          <page.Actions data-testid="studio-posts-actions">
+        <page.Actions data-testid="studio-posts-actions">
+          {{#if @onNewCapture}}
+            <Button {{on "click" @onNewCapture}}>New at a cafe</Button>
+          {{/if}}
+          {{#if @onCheckInstagram}}
             <InstagramCheck @onCheck={{@onCheckInstagram}} />
-          </page.Actions>
-        {{/if}}
+          {{/if}}
+        </page.Actions>
       </page.Header>
       <page.Body class="studio-list-body">
         <div class="studio-toolbar">

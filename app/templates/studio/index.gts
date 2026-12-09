@@ -17,6 +17,7 @@ const Posts: TOC<{
     @onStatus={{@controller.pickStatus}}
     @onSearch={{@controller.search}}
     @onCheckInstagram={{@model.checkInstagram}}
+    @onNewCapture={{@model.newCapture}}
   />
 </template>;
 

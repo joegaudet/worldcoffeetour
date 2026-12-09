@@ -8,6 +8,8 @@ import { neonPasskeys } from './passkey-store';
 import { neonPosts } from './posts-store';
 import { blobFiles } from './blob-files';
 import { composioSource, neonLedger, syncInstagram } from './ig-sync';
+import { composioCall } from './ig-publish';
+import { gatewayNarrator } from './narrate';
 
 const db = process.env.DATABASE_URL ?? '';
 const files = blobFiles(process.env.BLOB_READ_WRITE_TOKEN ?? '');
@@ -31,6 +33,20 @@ const instagram =
         })
     : undefined;
 
+// The publish to Instagram uses the same Composio account as the sync.
+const publisher =
+  COMPOSIO_API_KEY && COMPOSIO_USER_ID && COMPOSIO_INSTAGRAM_ACCOUNT
+    ? {
+        call: composioCall({
+          apiKey: COMPOSIO_API_KEY,
+          userId: COMPOSIO_USER_ID,
+          accountId: COMPOSIO_INSTAGRAM_ACCOUNT,
+        }),
+        igUserId: process.env.INSTAGRAM_USER_ID ?? 'me',
+        ledger: neonLedger(db),
+      }
+    : undefined;
+
 const app = createServer({
   render,
   repo: neonRepo(process.env.DATABASE_URL ?? ''),
@@ -39,6 +55,9 @@ const app = createServer({
   posts,
   files,
   ...(instagram ? { instagram } : {}),
+  ...(publisher ? { publisher } : {}),
+  // The AI Gateway signs in with the OIDC token of the deployment.
+  narrator: gatewayNarrator,
   env: process.env,
   assets: {
     styles: ['/scribe-palette.css', '/app.css'],
