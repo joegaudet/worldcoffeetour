@@ -4,6 +4,8 @@ import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import PostPage from '../../../studio/post-page';
+import { registerButtonIcons } from '@ember-formwright/ember';
+import { STUDIO_FORM_ICONS } from '../../../studio/form-icons';
 import type { PostResult, StudioPostDetail } from '../../../studio/types';
 import type { PostFields, PostStatus } from '../../../server/posts-store';
 import { StudioPostHarness } from 'worldcoffeetour/tests/harnesses/studio-post.harness';
@@ -168,6 +170,30 @@ module('Integration | Studio | post page', function (hooks) {
     await page.heading.should.equal('Cafe del Callejón');
     await page.needs.should.deep.equal(['cafe', 'rating']);
     await page.message.should.equal('Saved.');
+  });
+
+  test('with the studio icons registered, Save shows its icon', async function (assert) {
+    registerButtonIcons(this.owner, STUDIO_FORM_ICONS);
+    const post = draft();
+    const keep = () => Promise.resolve<PostResult>({ ok: true, post });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{keep}}
+          @onStatus={{keep}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    assert.true(await page.saveHasIcon());
   });
 
   test('it shows the error of a save that the server refuses', async function () {
