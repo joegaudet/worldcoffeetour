@@ -1,8 +1,20 @@
-// The JSON API of the studio app. The mount in app.ts puts the studio sign-in in front of it.
-// It checks each body with the JSON Schemas of app/schema, which the studio forms also use.
+// The JSON API of the studio app. The mount in app.ts puts the studio sign-in in front of it, and
+// the sign-in sets the principal. Each route checks the principal with the studio policy
+// (server/studio-policy.ts). It checks each body with the JSON Schemas of app/schema, which the
+// studio forms also use.
 import { Hono } from 'hono';
-import type { Context } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { Validator } from '@cfworker/json-schema';
+import { authorize, deniedBody, type Authz } from '@benchdog-ts/authz';
+import { isRole, postResource, studioAuthz } from './studio-policy';
+import {
+  hashPassword,
+  LastOwner,
+  memoryUsers,
+  MIN_PASSWORD,
+  UsernameTaken,
+  type UsersStore,
+} from './users-store';
 import postSchema from '../app/schema/post.json';
 import cafeSchema from '../app/schema/cafe.json';
 import { noFiles, type PhotoFiles } from './blob-files';
@@ -80,10 +92,6 @@ const fieldsOf = (post: PostDetail): PostFields => ({
   ...(post.tasting ? { tasting: post.tasting } : {}),
 });
 
-const show = (post: PostDetail) => ({
-  post: { ...post, needs: needsOfDetail(post) },
-});
-
 async function body(c: Context): Promise<Record<string, unknown> | null> {
   const value: unknown = await c.req.json().catch(() => null);
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -122,6 +130,9 @@ const kindOf = (payload: unknown): UploadKind => {
 const NO_NARRATOR = 'The narration is not set up on this server.';
 /** How many published reviews the polish reads for Joe's voice. */
 const REVIEWS = 12;
+
+/** A user name: lower-case letters, digits, dot, dash and underscore. */
+const USERNAME = /^[a-z0-9][a-z0-9._-]{1,31}$/;
 
 type Publisher = { call: IgCall; igUserId: string; ledger: IgLedger };
 
@@ -270,6 +281,8 @@ export async function publishDue(
 }
 
 export function createStudioApi({
+  authz = studioAuthz(),
+  users = memoryUsers(),
   posts,
   files = noFiles,
   instagram,
@@ -278,6 +291,10 @@ export function createStudioApi({
   publisher,
   onChange = () => {},
 }: {
+  /** The checks of the studio policy. */
+  authz?: Authz;
+  /** The studio users, for the Users page of the owner. */
+  users?: UsersStore;
   /** The comments of the readers, and their cafe suggestions. */
   comments?: CommunityStore;
   /** Runs the Instagram sync. Undefined: not set up. */
@@ -293,6 +310,57 @@ export function createStudioApi({
   onChange?: () => void;
 }) {
   const app = new Hono();
+
+  const deny = (c: Context, outcome: Parameters<typeof deniedBody>[0]) =>
+    c.json(deniedBody(outcome), outcome.status);
+  /** Checks `action` on a kind: 403 when the role does not allow it. */
+  const allow =
+    (action: string, kind: string): MiddlewareHandler =>
+    async (c, next) => {
+      const outcome = await authorize(authz, c.var.principal, action, {
+        kind,
+        attributes: {},
+      });
+      if (outcome.status !== 200) return deny(c, outcome);
+      await next();
+    };
+  /**
+   * Checks `action` on the post of `:id`, with its author, status and source (the rule
+   * editor-own-post). With no such post, it answers 404 and the handler does not run.
+   */
+  const allowPost =
+    (
+      action:
+        'update' | 'publish' | ((c: Context) => Promise<'update' | 'publish'>),
+    ): MiddlewareHandler =>
+    async (c, next) => {
+      // shortcut: the handler loads the post again; pass it on when a request needs fewer queries.
+      const post = await posts.get(c.req.param('id') ?? '');
+      if (!post) return notFound(c);
+      const outcome = await authorize(
+        authz,
+        c.var.principal,
+        typeof action === 'function' ? await action(c) : action,
+        postResource(post),
+      );
+      if (outcome.status !== 200) return deny(c, outcome);
+      await next();
+    };
+  /** A post with what it needs, and what the principal can do with it (for the buttons). */
+  const show = async (c: Context, post: PostDetail) => {
+    const [update, publish] = await authz.canMany(c.var.principal, [
+      { action: 'update', resource: postResource(post) },
+      { action: 'publish', resource: postResource(post) },
+    ]);
+    return {
+      post: {
+        ...post,
+        needs: needsOfDetail(post),
+        can: { update: update!.allow, publish: publish!.allow },
+      },
+    };
+  };
+
   const invalid = (c: Context, errors: FieldError[]) =>
     c.json({ error: 'The post does not match the schema.', errors }, 400);
   const notFound = (c: Context) => c.json({ error: 'No such post.' }, 404);
@@ -321,21 +389,23 @@ export function createStudioApi({
   }
 
   // The picker asks for 25; the cafes list asks for all, 1000 at most.
-  app.get('/cafes', async (c) => {
+  app.get('/cafes', allow('read', 'cafe'), async (c) => {
     const limit = Math.min(Number(c.req.query('limit')) || 25, 1000);
     return c.json({ cafes: await posts.cafes(c.req.query('q'), limit) });
   });
-  app.get('/cafes/:id', async (c) => {
+  app.get('/cafes/:id', allow('read', 'cafe'), async (c) => {
     const cafe = await posts.cafe(c.req.param('id'));
     return cafe ? c.json({ cafe }) : c.json({ error: 'No such cafe.' }, 404);
   });
-  app.post('/cafes', (c) => saveCafe(c, null));
+  app.post('/cafes', allow('create', 'cafe'), (c) => saveCafe(c, null));
   // The form sends all the fields: a field that it leaves out is cleared.
-  app.put('/cafes/:id', (c) => saveCafe(c, c.req.param('id')));
+  app.put('/cafes/:id', allow('update', 'cafe'), (c) =>
+    saveCafe(c, c.req.param('id')),
+  );
 
   // The upload of a photo: @vercel/blob/client asks for a token for one file in the folder of
   // the post. Blob checks the type and the size (server/blob-files.ts).
-  app.post('/posts/:id/photos/token', async (c) => {
+  app.post('/posts/:id/photos/token', allowPost('update'), async (c) => {
     const id = c.req.param('id');
     const event = await body(c);
     const payload = event?.['payload'] as
@@ -355,7 +425,7 @@ export function createStudioApi({
     });
   });
 
-  app.post('/posts/:id/photos', async (c) => {
+  app.post('/posts/:id/photos', allowPost('update'), async (c) => {
     const id = c.req.param('id');
     const input = await body(c);
     const url = typeof input?.['url'] === 'string' ? input['url'] : '';
@@ -395,10 +465,10 @@ export function createStudioApi({
     });
     if (!post) return notFound(c);
     onChange();
-    return c.json(show(post), 201);
+    return c.json(await show(c, post), 201);
   });
 
-  app.patch('/posts/:id/photos', async (c) => {
+  app.patch('/posts/:id/photos', allowPost('update'), async (c) => {
     const order = (await body(c))?.['order'];
     const post = await posts.get(c.req.param('id'));
     if (!post) return notFound(c);
@@ -413,10 +483,10 @@ export function createStudioApi({
     const updated = await posts.orderPhotos(post.id, order as string[]);
     if (!updated) return notFound(c);
     onChange();
-    return c.json(show(updated));
+    return c.json(await show(c, updated));
   });
 
-  app.patch('/posts/:id/photos/:photoId', async (c) => {
+  app.patch('/posts/:id/photos/:photoId', allowPost('update'), async (c) => {
     const caption = captionOf((await body(c))?.['caption']);
     if (caption === undefined)
       return c.json({ error: 'A caption has 500 characters or fewer.' }, 400);
@@ -427,10 +497,10 @@ export function createStudioApi({
     );
     if (!post) return c.json({ error: 'No such photo.' }, 404);
     onChange();
-    return c.json(show(post));
+    return c.json(await show(c, post));
   });
 
-  app.delete('/posts/:id/photos/:photoId', async (c) => {
+  app.delete('/posts/:id/photos/:photoId', allowPost('update'), async (c) => {
     const removed = await posts.removePhoto(
       c.req.param('id'),
       c.req.param('photoId'),
@@ -443,11 +513,11 @@ export function createStudioApi({
       await files.remove(removed.url).catch((error: unknown) => {
         console.error('The Blob delete failed', removed.url, error);
       });
-    return c.json(show(removed.post));
+    return c.json(await show(c, removed.post));
   });
 
   // The moderation of the readers' comments (studio/comments-page.gts).
-  app.get('/comments', async (c) => {
+  app.get('/comments', allow('read', 'comment'), async (c) => {
     const [pending, approved, suggestions] = await Promise.all([
       comments.pendingComments(),
       comments.newestApprovedComments(100),
@@ -457,11 +527,11 @@ export function createStudioApi({
   });
 
   // The badge of the sidebar.
-  app.get('/comments/count', async (c) =>
+  app.get('/comments/count', allow('read', 'comment'), async (c) =>
     c.json({ pending: (await comments.pendingComments()).length }),
   );
 
-  app.patch('/comments/:id', async (c) => {
+  app.patch('/comments/:id', allow('update', 'comment'), async (c) => {
     const id = c.req.param('id');
     const state = (await body(c))?.['state'];
     if (state !== 'approved' && state !== 'removed')
@@ -473,7 +543,7 @@ export function createStudioApi({
   });
 
   // A voice take of a capture: the browser uploaded the audio to Blob.
-  app.post('/posts/:id/narrations', async (c) => {
+  app.post('/posts/:id/narrations', allowPost('update'), async (c) => {
     const id = c.req.param('id');
     const input = await body(c);
     const url = typeof input?.['url'] === 'string' ? input['url'] : '';
@@ -501,28 +571,35 @@ export function createStudioApi({
       duration_seconds:
         (input?.['duration_seconds'] as number | undefined) ?? null,
     });
-    return post ? c.json(show(post), 201) : notFound(c);
+    return post ? c.json(await show(c, post), 201) : notFound(c);
   });
 
-  app.post('/posts/:id/narrations/:nid/transcribe', async (c) => {
-    if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
-    const id = c.req.param('id');
-    const nid = c.req.param('nid');
-    const take = (await posts.get(id))?.narrations.find((n) => n.id === nid);
-    if (!take) return c.json({ error: 'No such voice take.' }, 404);
-    try {
-      const text = await narrator.transcribe(take.url, take.media_type);
-      return c.json(
-        show((await posts.setTranscript(id, nid, text, 'transcribed'))!),
-      );
-    } catch (error) {
-      await posts.setTranscript(id, nid, take.transcript, 'failed');
-      return c.json({ error: (error as Error).message }, 502);
-    }
-  });
+  app.post(
+    '/posts/:id/narrations/:nid/transcribe',
+    allowPost('update'),
+    async (c) => {
+      if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
+      const id = c.req.param('id');
+      const nid = c.req.param('nid');
+      const take = (await posts.get(id))?.narrations.find((n) => n.id === nid);
+      if (!take) return c.json({ error: 'No such voice take.' }, 404);
+      try {
+        const text = await narrator.transcribe(take.url, take.media_type);
+        return c.json(
+          await show(
+            c,
+            (await posts.setTranscript(id, nid, text, 'transcribed'))!,
+          ),
+        );
+      } catch (error) {
+        await posts.setTranscript(id, nid, take.transcript, 'failed');
+        return c.json({ error: (error as Error).message }, 502);
+      }
+    },
+  );
 
   // Joe corrects a transcript by hand.
-  app.patch('/posts/:id/narrations/:nid', async (c) => {
+  app.patch('/posts/:id/narrations/:nid', allowPost('update'), async (c) => {
     const transcript = (await body(c))?.['transcript'];
     if (typeof transcript !== 'string' || transcript.length > 20000)
       return c.json({ error: 'Give the transcript as text.' }, 400);
@@ -533,13 +610,13 @@ export function createStudioApi({
       'transcribed',
     );
     return post
-      ? c.json(show(post))
+      ? c.json(await show(c, post))
       : c.json({ error: 'No such voice take.' }, 404);
   });
 
   // The polish of the transcripts. Nothing is saved: Joe accepts the result in the studio,
   // which saves the caption and the story with PATCH /posts/:id.
-  app.post('/posts/:id/polish', async (c) => {
+  app.post('/posts/:id/polish', allowPost('update'), async (c) => {
     if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
     const post = await posts.get(c.req.param('id'));
     if (!post) return notFound(c);
@@ -579,18 +656,18 @@ export function createStudioApi({
 
   // One step of the publish: Instagram first, then the site. The studio calls it again while it
   // answers 202 (server/studio-api.ts publishStep).
-  app.post('/posts/:id/publish', async (c) => {
+  app.post('/posts/:id/publish', allowPost('publish'), async (c) => {
     if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
     const step = await publishStep(posts, publisher, c.req.param('id'));
     if (step.kind === 'working') return c.json({ state: 'instagram' }, 202);
     if (step.kind === 'refused') return c.json(step.body, step.status);
     onChange();
-    return c.json(show(step.post));
+    return c.json(await show(c, step.post));
   });
 
   // "Post later": the runner (publishDue) publishes the draft after this time. The checks of the
   // publish run now too, so a post does not fail in the night for a reason known today.
-  app.put('/posts/:id/schedule', async (c) => {
+  app.put('/posts/:id/schedule', allowPost('publish'), async (c) => {
     const input = await body(c);
     const at = input?.['at'];
     if (at !== null && (typeof at !== 'string' || Number.isNaN(Date.parse(at))))
@@ -611,11 +688,11 @@ export function createStudioApi({
       post.id,
       at === null ? null : new Date(at).toISOString(),
     );
-    return c.json(show(saved!));
+    return c.json(await show(c, saved!));
   });
 
   // The "Check Instagram" button of the studio: the same sync as the daily cron.
-  app.post('/instagram/sync', async (c) => {
+  app.post('/instagram/sync', allow('sync', 'instagram'), async (c) => {
     if (!instagram) return c.json({ error: NO_INSTAGRAM }, 503);
     try {
       const result = await instagram();
@@ -626,7 +703,7 @@ export function createStudioApi({
     }
   });
 
-  app.put('/posts/:id/cafe', async (c) => {
+  app.put('/posts/:id/cafe', allowPost('update'), async (c) => {
     const cafeId = (await body(c))?.['cafe_id'];
     if (cafeId !== null && typeof cafeId !== 'string')
       return c.json({ error: 'Give cafe_id: a cafe id, or null.' }, 400);
@@ -635,10 +712,10 @@ export function createStudioApi({
     const post = await posts.setCafe(c.req.param('id'), cafeId);
     if (!post) return notFound(c);
     onChange();
-    return c.json(show(post));
+    return c.json(await show(c, post));
   });
 
-  app.get('/posts', async (c) => {
+  app.get('/posts', allow('read', 'post'), async (c) => {
     const status = c.req.query('status');
     if (status && !isStatus(status))
       return c.json({ error: 'No such status.' }, 400);
@@ -652,13 +729,13 @@ export function createStudioApi({
     });
   });
 
-  app.get('/posts/:id', async (c) => {
+  app.get('/posts/:id', allow('read', 'post'), async (c) => {
     const post = await posts.get(c.req.param('id'));
-    return post ? c.json(show(post)) : notFound(c);
+    return post ? c.json(await show(c, post)) : notFound(c);
   });
 
   // A new draft. The review skill sends one with its cafe (Bearer token).
-  app.post('/posts', async (c) => {
+  app.post('/posts', allow('create', 'post'), async (c) => {
     const input = await body(c);
     if (!input)
       return invalid(c, [
@@ -677,16 +754,20 @@ export function createStudioApi({
       const post = await posts.create(
         fields as unknown as PostFields,
         cafe as CafeInput | undefined,
+        // The bearer token has no user: it is the review skill.
+        c.var.user
+          ? { createdBy: c.var.user.id, source: 'studio' }
+          : { createdBy: null, source: 'skill' },
       );
       onChange();
-      return c.json(show(post), 201);
+      return c.json(await show(c, post), 201);
     } catch (error) {
       if (error instanceof SlugTaken) return slugTaken(c, error);
       throw error;
     }
   });
 
-  app.patch('/posts/:id', async (c) => {
+  app.patch('/posts/:id', allowPost('update'), async (c) => {
     const input = await body(c);
     if (!input)
       return invalid(c, [
@@ -709,33 +790,123 @@ export function createStudioApi({
       const updated = await posts.update(post.id, input);
       if (!updated) return notFound(c);
       onChange();
-      return c.json(show(updated));
+      return c.json(await show(c, updated));
     } catch (error) {
       if (error instanceof SlugTaken) return slugTaken(c, error);
       throw error;
     }
   });
 
-  app.post('/posts/:id/status', async (c) => {
-    const to = (await body(c))?.['to'];
-    if (!isStatus(to)) return c.json({ error: 'No such status.' }, 400);
-    const post = await posts.get(c.req.param('id'));
-    if (!post) return notFound(c);
-    if (!NEXT[post.status].includes(to))
+  app.post(
+    '/posts/:id/status',
+    // A publish is the publish permission; the other changes are update. Hono keeps the body,
+    // so the handler reads it again.
+    allowPost(async (c) =>
+      (await body(c))?.['to'] === 'published' ? 'publish' : 'update',
+    ),
+    async (c) => {
+      const to = (await body(c))?.['to'];
+      if (!isStatus(to)) return c.json({ error: 'No such status.' }, 400);
+      const post = await posts.get(c.req.param('id'));
+      if (!post) return notFound(c);
+      if (!NEXT[post.status].includes(to))
+        return c.json(
+          { error: `A ${post.status} post cannot become ${to}.` },
+          409,
+        );
+      const needs = needsOfDetail(post).filter((n) => BLOCKERS.includes(n));
+      if (to === 'published' && needs.length)
+        return c.json(
+          { error: 'The post needs more before it can be published.', needs },
+          422,
+        );
+      const updated = await posts.setStatus(post.id, to);
+      if (!updated) return notFound(c);
+      onChange();
+      return c.json(await show(c, updated));
+    },
+  );
+
+  // The users of the studio and their roles: the owner only (studio/users-page.gts).
+  app.get('/users', allow('read', 'user'), async (c) =>
+    c.json({ users: await users.all() }),
+  );
+
+  app.post('/users', allow('create', 'user'), async (c) => {
+    const input = await body(c);
+    const username =
+      typeof input?.['username'] === 'string'
+        ? input['username'].trim().toLowerCase()
+        : '';
+    const name =
+      typeof input?.['name'] === 'string' && input['name'].trim()
+        ? input['name'].trim().slice(0, 80)
+        : null;
+    const password = input?.['password'];
+    const role = input?.['role'];
+    if (
+      !USERNAME.test(username) ||
+      !isRole(role) ||
+      typeof password !== 'string' ||
+      password.length < MIN_PASSWORD
+    )
       return c.json(
-        { error: `A ${post.status} post cannot become ${to}.` },
-        409,
+        {
+          error: `Give a user name (2 to 32 letters, digits, dots, dashes or underscores), a role (owner, editor or moderator) and a password of ${MIN_PASSWORD} characters or more.`,
+        },
+        400,
       );
-    const needs = needsOfDetail(post).filter((n) => BLOCKERS.includes(n));
-    if (to === 'published' && needs.length)
+    try {
+      const user = await users.add({
+        username,
+        name,
+        role,
+        passwordHash: await hashPassword(password),
+      });
+      return c.json({ user }, 201);
+    } catch (error) {
+      if (error instanceof UsernameTaken)
+        return c.json({ error: error.message }, 409);
+      throw error;
+    }
+  });
+
+  app.patch('/users/:id', allow('update', 'user'), async (c) => {
+    const id = c.req.param('id');
+    const role = (await body(c))?.['role'];
+    if (!isRole(role))
       return c.json(
-        { error: 'The post needs more before it can be published.', needs },
-        422,
+        { error: 'The role must be owner, editor or moderator.' },
+        400,
       );
-    const updated = await posts.setStatus(post.id, to);
-    if (!updated) return notFound(c);
-    onChange();
-    return c.json(show(updated));
+    try {
+      const user = await users.setRole(id, role);
+      return user ? c.json({ user }) : c.json({ error: 'No such user.' }, 404);
+    } catch (error) {
+      if (error instanceof LastOwner)
+        return c.json({ error: error.message }, 409);
+      throw error;
+    }
+  });
+
+  // The posts of the removed user go to the owner who removes the user, so the rule
+  // editor-own-post does not make them free for each editor.
+  app.delete('/users/:id', allow('delete', 'user'), async (c) => {
+    const id = c.req.param('id');
+    const heir = c.var.user;
+    if (!heir || heir.id === id)
+      return c.json({ error: 'Another owner must remove this user.' }, 409);
+    if (!(await users.get(id))) return c.json({ error: 'No such user.' }, 404);
+    await posts.reassign(id, heir.id);
+    try {
+      return (await users.remove(id))
+        ? c.json({ ok: true })
+        : c.json({ error: 'No such user.' }, 404);
+    } catch (error) {
+      if (error instanceof LastOwner)
+        return c.json({ error: error.message }, 409);
+      throw error;
+    }
   });
 
   return app;

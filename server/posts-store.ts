@@ -6,6 +6,15 @@ import type { IgState } from './ig-publish';
 export const POST_STATUSES = ['draft', 'published', 'archived'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
+/** Where a post came from: a studio user, the Instagram sync, or the review skill (the token). */
+export type PostSource = 'studio' | 'sync' | 'skill';
+
+/** Who made a new post, and how. */
+export interface PostOrigin {
+  createdBy: string | null;
+  source: PostSource;
+}
+
 /** One row of the studio's posts table. */
 export interface PostRow {
   id: string;
@@ -28,6 +37,8 @@ export interface PostRow {
    * links need all of them (server/data.ts).
    */
   pinned: boolean;
+  /** Only for the posts in memory of the tests. Default `studio`. */
+  source?: PostSource;
 }
 
 export interface PostList {
@@ -131,6 +142,9 @@ export interface PostDetail {
   narrations: NarrationDetail[];
   /** The Instagram publish of the studio (server/ig-publish.ts). */
   instagram: IgState;
+  /** The studio user who made the post. Null for the review skill and the sync. */
+  created_by: string | null;
+  source: PostSource;
   /** "Post later": the runner publishes the draft after this time (ISO 8601), or null. */
   publish_at: string | null;
   /** Why the last publish of the runner failed, or null. */
@@ -209,8 +223,17 @@ export interface PostsStore {
   list(query: PostListQuery): Promise<PostList>;
   /** Null when no post has this id. */
   get(id: string): Promise<PostDetail | null>;
-  /** Makes a draft. With a cafe, adds the cafe or updates the cafe of the same name and city. */
-  create(fields: PostFields, cafe?: CafeInput): Promise<PostDetail>;
+  /**
+   * Makes a draft, by a studio user or by no user. With a cafe, adds the cafe or updates the
+   * cafe of the same name and city.
+   */
+  create(
+    fields: PostFields,
+    cafe: CafeInput | undefined,
+    origin: PostOrigin,
+  ): Promise<PostDetail>;
+  /** Gives all the posts of a user to another user (before the first user is removed). */
+  reassign(fromUserId: string, toUserId: string): Promise<void>;
   /** Changes the given fields. Null when no post has this id. */
   update(id: string, fields: Partial<PostFields>): Promise<PostDetail | null>;
   /** Sets the status. The first publish records `published_at`. */
@@ -331,6 +354,8 @@ const fromRow = (r: PostRow): PostDetail => ({
   })),
   narrations: [],
   instagram: { ...NO_INSTAGRAM_YET },
+  created_by: null,
+  source: r.source ?? 'studio',
 });
 
 const isClip = (p: Pick<PhotoDetail, 'media_type'>) =>
@@ -458,7 +483,7 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       return Promise.resolve({ posts: list, counts: countsOf(posts) });
     },
     get: (id) => copy(find(id)),
-    create(fields, cafe) {
+    create(fields, cafe, { createdBy, source }) {
       checkSlug(fields.slug, '');
       const post = applyFields(
         {
@@ -478,6 +503,8 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
           cafe: null,
           narrations: [],
           instagram: { ...NO_INSTAGRAM_YET },
+          created_by: createdBy,
+          source,
         },
         fields,
       );
@@ -491,6 +518,10 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       checkSlug(fields.slug, id);
       posts[i] = applyFields(posts[i]!, fields);
       return copy(posts[i]);
+    },
+    reassign(from, to) {
+      for (const p of posts) if (p.created_by === from) p.created_by = to;
+      return Promise.resolve();
     },
     setStatus(id, status) {
       const post = find(id);
@@ -664,7 +695,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
       return { posts, counts };
     },
     get,
-    async create(fields, cafe) {
+    async create(fields, cafe, { createdBy, source }) {
       const post = [
         fields.slug,
         fields.title,
@@ -673,10 +704,13 @@ export function neonPosts(databaseUrl: string): PostsStore {
         fields.caption ?? '',
         fields.story || null,
         fields.tasting ? JSON.stringify(fields.tasting) : null,
+        createdBy,
+        source,
       ];
       const insertPost = (cafeId: string) => `
-        insert into posts (slug, title, visited_on, rating, caption, story, tasting, cafe_id)
-        values ($1, $2, $3::date, $4, $5, to_jsonb($6::text), $7::jsonb, ${cafeId})
+        insert into posts (slug, title, visited_on, rating, caption, story, tasting, created_by,
+          source, cafe_id)
+        values ($1, $2, $3::date, $4, $5, to_jsonb($6::text), $7::jsonb, $8::uuid, $9, ${cafeId})
         returning id`;
       const rows = await slugSafe(fields.slug, () =>
         cafe
@@ -684,7 +718,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
               `with c as (
                 insert into cafes (name, instagram, website, address, neighbourhood, city,
                   country, continent, lat, lng)
-                values ($8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+                values ($10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
                 on conflict (name, city) do update set
                   instagram = coalesce(excluded.instagram, cafes.instagram),
                   website = coalesce(excluded.website, cafes.website),
@@ -877,6 +911,9 @@ export function neonPosts(databaseUrl: string): PostsStore {
       const post = rows.length ? await get(id) : null;
       return post ? { post, url: String(rows[0]!['url']) } : null;
     },
+    async reassign(from, to) {
+      await sql`update posts set created_by = ${to} where created_by = ${from}`;
+    },
     async schedule(id, at) {
       if (!UUID.test(id)) return null;
       const rows = await sql.query(
@@ -946,7 +983,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
             'duration_seconds', n.duration_seconds, 'transcript', n.transcript,
             'status', n.status) order by n.created_at)
           from narrations n where n.post_id = p.id), '[]') as narrations,
-        p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink,
+        p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink, p.created_by,
+        p.source,
         to_char(p.publish_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as publish_at,
         p.publish_error
       from posts p left join cafes c on c.id = p.cafe_id
@@ -983,6 +1021,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
         media: text(r['ig_media_id']),
         permalink: text(r['ig_permalink']),
       },
+      created_by: text(r['created_by']),
+      source: r['source'] as PostSource,
       publish_at: text(r['publish_at']),
       publish_error: text(r['publish_error']),
     };

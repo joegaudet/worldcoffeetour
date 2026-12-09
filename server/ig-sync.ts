@@ -198,7 +198,10 @@ async function createWithFreeSlug(
   for (let n = 1; ; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
     try {
-      return await posts.create({ ...fields, slug });
+      return await posts.create({ ...fields, slug }, undefined, {
+        createdBy: null,
+        source: 'sync',
+      });
     } catch (error) {
       if (!(error instanceof SlugTaken) || n >= 20) throw error;
     }

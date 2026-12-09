@@ -76,6 +76,19 @@ export const StudioPostHarness = host(
       return (await this.#q(role('status')).text()).trim();
     }
 
+    /** The note of a post that the user can read but not change, or null. */
+    async readOnlyNote(): Promise<string | null> {
+      const note = this.#q(testId('post-read-only'));
+      return (await note.count())
+        ? (await note.text()).replace(/\s+/g, ' ').trim()
+        : null;
+    }
+
+    /** The Save button and the side panels (cafe, photos) show. */
+    async canEdit(): Promise<boolean> {
+      return (await this.#q(role('button', { name: 'Save' })).count()) > 0;
+    }
+
     async siteLink(): Promise<string | null> {
       return this.#q(role('link', { name: /View on the site/ })).attribute(
         'href',

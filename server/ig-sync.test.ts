@@ -80,6 +80,8 @@ describe('syncInstagram', () => {
     const second = (await posts.get(result.added[1]!.id))!;
     expect(second).toMatchObject({
       status: 'draft',
+      source: 'sync',
+      created_by: null,
       title: 'Second stop: Pilot Coffee.',
       visited_on: '2026-12-03',
       caption: 'Second stop: Pilot Coffee.\nGreat beans #WorldCoffeeTour',

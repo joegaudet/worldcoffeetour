@@ -1,6 +1,6 @@
 // Passkey sign-in for the studio (WebAuthn, through @simplewebauthn/server). 1Password, iCloud
 // Keychain and the other passkey managers keep the key; the server keeps only the public key.
-import type { Context } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { Hono } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import { html } from 'hono/html';
@@ -65,7 +65,7 @@ export interface PasskeyOptions {
   /** For the rate limit of the sign-in tries, shared with the password form. */
   store: CommunityStore;
   salt: string;
-  startSession: (c: Context) => Promise<void>;
+  startSession: (c: Context, userId: string) => Promise<void>;
 }
 
 const CHALLENGE = 'wct_passkey';
@@ -82,6 +82,11 @@ const rpID = (c: Context) => new URL(siteOrigin(c)).hostname;
 
 const forbidden = (c: Context) =>
   c.text('Forbidden: the origin is not this site.', 403);
+
+const noUser: MiddlewareHandler = async (c, next) => {
+  if (!c.var.user) return c.text('Sign in as a user to manage passkeys.', 403);
+  await next();
+};
 
 export function createPasskeys({
   keys,
@@ -158,22 +163,30 @@ export function createPasskeys({
       .catch(() => null);
     if (!result?.verified || !result.authenticationInfo) return refuse();
     await keys.used(key.id, result.authenticationInfo.newCounter);
-    await startSession(c);
+    await startSession(c, key.userId);
     return c.json({ next: safeNext(body.next, siteOrigin(c)) });
   });
 
-  /** The passkey list, and adding or removing a key: mount at /studio after the guard. */
+  /**
+   * The passkey list of the signed-in user, and adding or removing a key: mount at /studio after
+   * the guard. The bearer token has no user, so it has no passkeys.
+   */
   const manage = new Hono();
+  manage.use('/passkeys', noUser);
+  manage.use('/passkeys/*', noUser);
 
-  manage.get('/passkeys', async (c) => c.html(listPage(await keys.all())));
+  manage.get('/passkeys', async (c) =>
+    c.html(listPage(await keys.all(c.var.user!.id))),
+  );
 
   manage.post('/passkeys/options', async (c) => {
+    const user = c.var.user!;
     const options = await webauthn.generateRegistrationOptions({
       rpName: 'World Coffee Tour Studio',
       rpID: rpID(c),
-      userName: 'joe',
+      userName: user.username,
       attestationType: 'none',
-      excludeCredentials: (await keys.all()).map((k) => ({
+      excludeCredentials: (await keys.all(user.id)).map((k) => ({
         id: k.id,
         transports: k.transports,
       })),
@@ -209,12 +222,18 @@ export function createPasskeys({
       counter,
       transports: list = [],
     } = result.registrationInfo.credential;
-    await keys.add({ id, publicKey, counter, transports: list });
+    await keys.add({
+      id,
+      userId: c.var.user!.id,
+      publicKey,
+      counter,
+      transports: list,
+    });
     return c.json({ ok: true });
   });
 
   manage.post('/passkeys/:id/remove', async (c) => {
-    await keys.remove(c.req.param('id'));
+    await keys.remove(c.req.param('id'), c.var.user!.id);
     return c.redirect('/studio/passkeys', 303);
   });
 

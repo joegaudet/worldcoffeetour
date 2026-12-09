@@ -36,6 +36,9 @@ const post = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   photos: [],
   narrations: [],
   instagram: { children: [], container: null, media: null, permalink: null },
+  created_by: null,
+  source: 'studio',
+  can: { update: true, publish: true },
   needs: ['title', 'rating'],
   ...over,
 });
@@ -428,6 +431,43 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.step('Post');
     await page.canPublish.should.equal(false);
     await page.status.should.equal('Before you publish, add: rating.');
+  });
+
+  test('a user without the publish right cannot publish or post later', async function () {
+    const p = post({
+      caption: 'Good #worldcoffeetour',
+      rating: '5',
+      needs: [],
+      photos: [media('a', 'image/jpeg')],
+      can: { update: true, publish: false },
+    });
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+          @onSchedule={{fail}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
+    await page.canPublish.should.equal(false);
+    await page.status.should.equal(
+      'Only the author of this post or an owner can publish it.',
+    );
   });
 
   test('Publish saves the typed caption and the rating first, then publishes', async function (assert) {

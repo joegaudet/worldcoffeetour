@@ -6,6 +6,8 @@ import '@ember-formwright/ember/theme.css';
 import '@meridian-ts/ember/theme.css';
 import './studio.css';
 
+export { can, currentUser } from './authz';
+export { default as AccountPage } from './account-page';
 export { default as CafePage } from './cafe-page';
 export { default as CafesPage } from './cafes-page';
 export { default as CommentsPage } from './comments-page';
@@ -17,4 +19,5 @@ export { default as PostPage } from './post-page';
 export { default as PostsPage } from './posts-page';
 export { default as StoryEditor } from './story-editor';
 export { default as StudioShell } from './studio-shell';
+export { default as UsersPage } from './users-page';
 export { sizeOf, uploadFile, uploadPhoto } from './upload';

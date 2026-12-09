@@ -486,7 +486,12 @@ export default class CapturePage extends Component<Signature> {
   }
 
   get canPublish(): boolean {
-    return !this.busy && !this.published && this.missing.length === 0;
+    return (
+      this.post.can.publish &&
+      !this.busy &&
+      !this.published &&
+      this.missing.length === 0
+    );
   }
 
   get status(): string {
@@ -499,6 +504,9 @@ export default class CapturePage extends Component<Signature> {
       return `Goes out after ${new Date(this.post.publish_at).toLocaleString()}, within 15 minutes.`;
     if (this.published)
       return 'Posted to Instagram and to worldcoffeetour.com.';
+    // The server checks again; this only explains the disabled buttons.
+    if (!this.post.can.publish)
+      return 'Only the author of this post or an owner can publish it.';
     if (this.missing.length)
       return `Before you publish, add: ${this.missing.join(', ')}.`;
     return 'Ready to publish. You cannot undo an Instagram post.';

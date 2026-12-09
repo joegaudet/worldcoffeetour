@@ -89,7 +89,7 @@ describe('server', () => {
       headers: { authorization: `Bearer ${env.STUDIO_API_TOKEN}` },
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toEqual({ ok: true, user: null });
   });
 
   it('refuses to start when a secret is missing', () => {

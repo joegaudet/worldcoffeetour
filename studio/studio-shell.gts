@@ -18,26 +18,47 @@ import {
   LogOut,
   MessageSquare,
   Store,
+  Users,
 } from './icons';
+import { can } from './authz';
+import type { StudioUser } from '../server/users-store';
 
-const NAV = [
-  { route: 'studio.index', label: 'Posts', icon: FileText },
-  { route: 'studio.cafes', label: 'Cafes', icon: Store },
-  { route: 'studio.comments', label: 'Comments', icon: MessageSquare },
+/** The pages of each group, and the kind that the user must read to see a page. */
+const CONTENT = [
+  { route: 'studio.index', label: 'Posts', icon: FileText, kind: 'post' },
+  { route: 'studio.cafes', label: 'Cafes', icon: Store, kind: 'cafe' },
+  {
+    route: 'studio.comments',
+    label: 'Comments',
+    icon: MessageSquare,
+    kind: 'comment',
+  },
 ] as const;
+const TEAM = [
+  { route: 'studio.users', label: 'Users', icon: Users, kind: 'user' },
+] as const;
+const ROLE_LABEL: Record<string, string> = {
+  owner: 'Owner',
+  editor: 'Editor',
+  moderator: 'Moderator',
+};
 
-/**
- * The frame of each studio page: a Joinery sidebar (the navigation, and the user menu with
- * sign out in its footer) beside the page. The sidebar collapses to its icons (⌘B), and on a
- * phone it opens as a sheet.
- */
-export default class StudioShell extends Component<{
+interface Signature {
   Args: {
     /** The comments that wait for review: the badge of Comments. */
     pending: number;
+    /** The signed-in user. Null for the bearer token. */
+    user: Pick<StudioUser, 'username' | 'role'> | null;
   };
   Blocks: { default: [] };
-}> {
+}
+
+/**
+ * The frame of each studio page: a Joinery sidebar (the navigation that the role of the user
+ * allows, and the user menu with sign out in its footer) beside the page. The sidebar collapses
+ * to its icons (⌘B), and on a phone it opens as a sheet.
+ */
+export default class StudioShell extends Component<Signature> {
   @service declare router: RouterService;
 
   isActive = (route: string) =>
@@ -51,6 +72,13 @@ export default class StudioShell extends Component<{
 
   current = (route: string) => (this.isActive(route) ? 'page' : undefined);
 
+  // The decisions come with the page, so the lists do not change while it shows.
+  content = CONTENT.filter((item) => can('read', item.kind));
+  team = TEAM.filter((item) => can('read', item.kind));
+
+  roleLabel = (role: string | undefined) =>
+    (role && ROLE_LABEL[role]) ?? 'Studio';
+
   badge = (route: string) =>
     route === 'studio.comments' && this.args.pending > 0
       ? this.args.pending
@@ -62,6 +90,12 @@ export default class StudioShell extends Component<{
       ?.requestSubmit();
 
   go = (url: string) => location.assign(url);
+
+  toAccount = () => void this.router.transitionTo('studio.account');
+
+  isJoe = (user: Signature['Args']['user']) => user?.username === 'joe';
+  initial = (user: Signature['Args']['user']) =>
+    (user?.username[0] ?? 'S').toUpperCase();
 
   <template>
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
@@ -93,7 +127,7 @@ export default class StudioShell extends Component<{
                 >Content</s.GroupLabel>
                 <s.GroupContent>
                   <s.Menu>
-                    {{#each NAV as |item|}}
+                    {{#each this.content as |item|}}
                       <s.MenuItem>
                         <LinkTo
                           @route={{item.route}}
@@ -116,6 +150,29 @@ export default class StudioShell extends Component<{
                   </s.Menu>
                 </s.GroupContent>
               </s.Group>
+              {{#if this.team.length}}
+                <s.Group>
+                  <s.GroupLabel
+                    data-testid="studio-nav-group"
+                  >Team</s.GroupLabel>
+                  <s.GroupContent>
+                    <s.Menu>
+                      {{#each this.team as |item|}}
+                        <s.MenuItem>
+                          <LinkTo
+                            @route={{item.route}}
+                            aria-current={{this.current item.route}}
+                            {{s.menuButton isActive=(this.isActive item.route)}}
+                          >
+                            <Icon @icon={{item.icon}} />
+                            <span>{{item.label}}</span>
+                          </LinkTo>
+                        </s.MenuItem>
+                      {{/each}}
+                    </s.Menu>
+                  </s.GroupContent>
+                </s.Group>
+              {{/if}}
               <s.Group>
                 <s.GroupLabel data-testid="studio-nav-group">Site</s.GroupLabel>
                 <s.GroupContent>
@@ -146,16 +203,23 @@ export default class StudioShell extends Component<{
                       {{m.trigger}}
                     >
                       <Avatar class="studio-avatar" as |a|>
-                        <a.Image src="/joe.jpg" alt="" />
-                        <a.Fallback>J</a.Fallback>
+                        {{#if (this.isJoe @user)}}
+                          <a.Image src="/joe.jpg" alt="" />
+                        {{/if}}
+                        <a.Fallback>{{this.initial @user}}</a.Fallback>
                       </Avatar>
                       <span class="studio-brand" data-testid="studio-user-name">
-                        <strong>joe</strong>
-                        <span class="muted">Studio</span>
+                        <strong>{{if @user @user.username "studio"}}</strong>
+                        <span class="muted">{{this.roleLabel @user.role}}</span>
                       </span>
                       <Icon @icon={{ChevronsUpDown}} class="studio-chevrons" />
                     </s.MenuButton>
                     <m.Content @side="top" @align="start" @sideOffset={{4}}>
+                      {{#if @user}}
+                        <m.Item @onSelect={{this.toAccount}}>
+                          <Icon @icon={{KeyRound}} />Password
+                        </m.Item>
+                      {{/if}}
                       <m.Item @onSelect={{fn this.go "/studio/passkeys"}}>
                         <Icon @icon={{KeyRound}} />Passkeys
                       </m.Item>

@@ -31,6 +31,9 @@ const draft = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   photos: [],
   narrations: [],
   instagram: { children: [], container: null, media: null, permalink: null },
+  created_by: null,
+  source: 'studio',
+  can: { update: true, publish: true },
   needs: ['title', 'cafe', 'rating'],
   ...over,
 });
@@ -86,11 +89,39 @@ module('Integration | Studio | post page', function (hooks) {
     await page.heading.should.equal('Fitting that the first stop');
     await page.status.should.equal('Draft');
     await page.needs.should.deep.equal(['title', 'cafe', 'rating']);
+    await page.readOnlyNote.should.be.null();
     assert.strictEqual(
       await page.value('Title'),
       'Fitting that the first stop',
     );
     assert.strictEqual(await page.value('Slug'), 'ig-dgl8');
+  });
+
+  test('a post that the user cannot change shows with no Save and no status buttons', async function () {
+    const post = draft({ can: { update: false, publish: false } });
+    const noSave = () => Promise.resolve<PostResult>({ ok: true, post });
+    await render(
+      <template>
+        <PostPage
+          @onSearchCafes={{noCafes}}
+          @onCafe={{noCafe}}
+          @onNewCafe={{noCafe}}
+          @onUploadPhoto={{noCafe}}
+          @onPhotoCaption={{noCafe}}
+          @onPhotoOrder={{noCafe}}
+          @onRemovePhoto={{noCafe}}
+          @post={{post}}
+          @onSave={{noSave}}
+          @onStatus={{noSave}}
+        />
+      </template>,
+    );
+    const page = new StudioPostHarness(ember());
+    await page.readOnlyNote.should.equal(
+      'You can read this post. Only its author or an owner can change it.',
+    );
+    await page.actions.should.eql([]);
+    await page.canEdit.should.equal(false);
   });
 
   test('Save sends only the fields of the schema, and shows the saved post', async function (assert) {
