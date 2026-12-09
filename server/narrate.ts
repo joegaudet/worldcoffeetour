@@ -6,6 +6,7 @@ import polishRules from '../voice/polish-review.md?raw';
 import styleGuide from '../voice/style-guide.md?raw';
 import voiceSamples from '../voice/voice-samples.md?raw';
 import type { Edit } from './voice-checks';
+import type { Review } from './posts-store';
 
 export interface PolishInput {
   /** The transcripts of the takes, in order, as one text. */
@@ -16,6 +17,8 @@ export interface PolishInput {
     neighbourhood?: string;
     city?: string;
   };
+  /** Joe's published reviews, the newest first: the voice that the result must match. */
+  reviews: Review[];
 }
 
 export interface PolishResult {
@@ -45,8 +48,9 @@ Do these steps in order:
 3. Write the caption (near Joe's normal length) and the story (two to five short paragraphs
    of his words). Both use only what Joe said and the cafe record. Add no fact, no taste, no
    person and no opinion.
-4. Tone: read the result next to three captions of the voice samples. Say if it sounds like
-   Joe, and give short notes on what does not.
+4. Tone: read the result next to Joe's published reviews (the newest first) and the voice
+   samples. Match how he writes in them: the length, the asides, the words he uses. Say if it
+   sounds like Joe, and give short notes on what does not.
 
 Each edit: "before" is the text as Joe said it, "after" is the text in the result. Give each
 edit enough of the words around it that its "after" text is in the caption or the story only
@@ -97,7 +101,7 @@ export const gatewayNarrator: Narrator = {
     });
     return text;
   },
-  async polish({ transcript, cafe }) {
+  async polish({ transcript, cafe, reviews }) {
     const { output } = await generateText({
       model: MODEL,
       output: Output.object({ schema: SCHEMA }),
@@ -112,7 +116,14 @@ export const gatewayNarrator: Narrator = {
         },
         {
           role: 'user',
-          content: `The cafe record:\n${JSON.stringify(cafe)}\n\nThe narration, as Joe said it:\n${transcript}`,
+          content: `Joe's published reviews, the newest first (match this voice):\n${reviews
+            .map(
+              (r) =>
+                `## ${r.title}\n${r.caption}${r.story ? `\n\n${r.story}` : ''}`,
+            )
+            .join(
+              '\n\n',
+            )}\n\nThe cafe record:\n${JSON.stringify(cafe)}\n\nThe narration, as Joe said it:\n${transcript}`,
         },
       ],
     });

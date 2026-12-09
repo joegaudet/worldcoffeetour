@@ -120,6 +120,8 @@ const kindOf = (payload: unknown): UploadKind => {
 };
 
 const NO_NARRATOR = 'The narration is not set up on this server.';
+/** How many published reviews the polish reads for Joe's voice. */
+const REVIEWS = 12;
 
 type Publisher = { call: IgCall; igUserId: string; ledger: IgLedger };
 
@@ -552,8 +554,12 @@ export function createStudioApi({
       );
     const cafe = post.cafe ? await posts.cafe(post.cafe.id) : null;
     try {
+      const reviews = (await posts.reviews(REVIEWS + 1))
+        .filter((r) => r.caption !== post.caption)
+        .slice(0, REVIEWS);
       const result = await narrator.polish({
         transcript,
+        reviews,
         cafe: {
           name: cafe?.name ?? post.title,
           ...(cafe?.instagram ? { instagram: cafe.instagram } : {}),

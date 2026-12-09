@@ -198,6 +198,13 @@ export class SlugTaken extends Error {
   }
 }
 
+/** A published review, as the polish reads it for Joe's voice. */
+export interface Review {
+  title: string;
+  caption: string;
+  story: string | null;
+}
+
 export interface PostsStore {
   list(query: PostListQuery): Promise<PostList>;
   /** Null when no post has this id. */
@@ -248,6 +255,8 @@ export interface PostsStore {
   schedule(id: string, at: string | null): Promise<PostDetail | null>;
   /** Keeps why the runner could not publish the post. */
   setPublishError(id: string, error: string): Promise<PostDetail | null>;
+  /** The published reviews with a caption, the newest visit first: the voice of the polish. */
+  reviews(limit: number): Promise<Review[]>;
   /** The ids of the drafts whose time is at `now` or before, the oldest time first. */
   due(now: Date): Promise<string[]>;
 }
@@ -556,6 +565,15 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       const post = find(id);
       if (post) post.publish_error = error;
       return copy(post);
+    },
+    reviews(limit) {
+      return Promise.resolve(
+        posts
+          .filter((p) => p.status === 'published' && p.caption.trim())
+          .sort((a, b) => b.visited_on.localeCompare(a.visited_on))
+          .slice(0, limit)
+          .map(({ title, caption, story }) => ({ title, caption, story })),
+      );
     },
     due(now) {
       return Promise.resolve(
@@ -875,6 +893,20 @@ export function neonPosts(databaseUrl: string): PostsStore {
         [id, error],
       );
       return rows.length ? get(id) : null;
+    },
+    async reviews(limit) {
+      const rows = await sql.query(
+        `select title, caption, story #>> '{}' as story from posts
+        where status = 'published' and btrim(caption) <> ''
+        order by visited_on desc, published_at desc nulls last
+        limit $1`,
+        [limit],
+      );
+      return rows.map((r) => ({
+        title: String(r['title']),
+        caption: String(r['caption']),
+        story: text(r['story']),
+      }));
     },
     async due(now) {
       const rows = await sql.query(

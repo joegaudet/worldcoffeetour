@@ -246,6 +246,50 @@ describe('voice takes', () => {
     });
   });
 
+  it("gives the polish Joe's published reviews as the voice to match, the newest first", async () => {
+    const n = narrator();
+    const { send } = setup({
+      narrator: n,
+      rows: [
+        row(),
+        row({
+          id: 'old',
+          slug: 'old',
+          status: 'published',
+          visited: '2025-03-01',
+          caption: 'Old one #worldcoffeetour',
+        }),
+        row({
+          id: 'new',
+          slug: 'new',
+          status: 'published',
+          visited: '2026-11-30',
+          caption: 'New one #worldcoffeetour',
+        }),
+        row({
+          id: 'draft',
+          slug: 'draft',
+          status: 'draft',
+          caption: 'Not out yet',
+        }),
+      ],
+    });
+    const made = await send('POST', '/posts/p/narrations', {
+      url: blob('voice-1.m4a'),
+      media_type: 'audio/mp4',
+    });
+    const id = (
+      (await made.json()) as { post: { narrations: { id: string }[] } }
+    ).post.narrations[0]!.id;
+    await send('POST', `/posts/p/narrations/${id}/transcribe`);
+    await send('POST', '/posts/p/polish');
+    const input = vi.mocked(n.polish).mock.calls[0]![0];
+    expect(input.reviews.map((r) => r.caption)).toEqual([
+      'New one #worldcoffeetour',
+      'Old one #worldcoffeetour',
+    ]);
+  });
+
   it('refuses a polish with no transcript', async () => {
     const { send } = setup({ narrator: narrator() });
     expect((await send('POST', '/posts/p/polish')).status).toBe(409);
