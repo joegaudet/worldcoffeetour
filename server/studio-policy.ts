@@ -26,6 +26,11 @@ export const POLICY: Policy = {
       permissions: ['comment.*'],
       description: 'The comments of the readers only.',
     },
+    // The bearer token of the review skill and other scripts. It is not a user role.
+    service: {
+      permissions: ['post.*', 'cafe.*', 'instagram.sync'],
+      description: 'Posts, cafes and the Instagram sync, for scripts.',
+    },
   },
   rules: [
     {

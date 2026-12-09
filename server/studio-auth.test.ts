@@ -235,7 +235,7 @@ describe('studio sign-in', () => {
   });
 
   it('lets a script with the bearer token change data with no Origin header (no cookie, so no CSRF)', async () => {
-    const res = await setup().app.request('/studio/api/comments/x', {
+    const res = await setup().app.request('/studio/api/posts/x', {
       method: 'PATCH',
       headers: { authorization: `Bearer ${env.STUDIO_API_TOKEN}` },
     });

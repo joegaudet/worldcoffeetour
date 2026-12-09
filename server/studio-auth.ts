@@ -55,11 +55,11 @@ export const principalOf = (user: StudioUser): Principal => ({
   attributes: { username: user.username },
 });
 
-/** The bearer token: the review skill and other scripts of the owner. */
+/** The bearer token: the review skill and other scripts. Its role is `service` (no users, no comments). */
 const TOKEN_PRINCIPAL: Principal = {
   id: 'studio-token',
   kind: 'service',
-  roles: ['owner'],
+  roles: ['service'],
   attributes: {},
 };
 

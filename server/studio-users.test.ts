@@ -287,7 +287,7 @@ describe('the roles on the studio API', () => {
     expect((await edit('no-such-post')).status).toBe(404);
   });
 
-  it('the bearer token of the review skill keeps the owner role, and its drafts have no author', async () => {
+  it('the bearer token of the review skill makes drafts with no author', async () => {
     const { app } = await setup();
     const res = await app.request('/studio/api/posts', {
       method: 'POST',
@@ -299,6 +299,42 @@ describe('the roles on the studio API', () => {
     });
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ post: { created_by: null } });
+  });
+
+  it('the bearer token has the service role: posts, cafes and the sync, but no users or comments', async () => {
+    const { app, users } = await setup();
+    const bo = await users.add({
+      username: 'bo',
+      name: null,
+      role: 'moderator',
+      passwordHash: 'h',
+    });
+    const token = (method: string, path: string, body?: unknown) =>
+      app.request(`/studio/api${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${env.STUDIO_API_TOKEN}`,
+          'content-type': 'application/json',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    expect((await token('GET', '/users')).status).toBe(403);
+    expect(
+      (
+        await token('POST', '/users', {
+          username: 'x1',
+          role: 'owner',
+          password: PASSWORD,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await token('PATCH', `/users/${bo.id}`, { role: 'owner' })).status,
+    ).toBe(403);
+    expect((await token('DELETE', `/users/${bo.id}`)).status).toBe(403);
+    expect((await token('GET', '/comments')).status).toBe(403);
+    expect((await token('GET', '/posts')).status).toBe(200);
+    expect((await token('GET', '/cafes')).status).toBe(200);
   });
 });
 

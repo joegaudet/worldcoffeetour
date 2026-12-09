@@ -12,8 +12,6 @@ const env = {
   CRON_SECRET: 'cron-secret-for-tests',
 };
 
-const auth = { authorization: `Bearer ${env.STUDIO_API_TOKEN}` };
-
 async function setup() {
   const render = vi.fn<Render>((request) =>
     Promise.resolve({
@@ -51,18 +49,34 @@ async function setup() {
     store,
     posts: memoryPosts([]),
   });
+  // The moderation needs a user with the comment rights (Joe), not the bearer token.
+  const login = await app.request('/studio/login', {
+    method: 'POST',
+    body: new URLSearchParams({
+      username: 'joe',
+      password: env.STUDIO_PASSWORD,
+    }),
+    headers: {
+      origin: 'http://localhost',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+  });
+  const auth = {
+    cookie: (login.headers.get('set-cookie') ?? '').split(';')[0]!,
+    origin: 'http://localhost',
+  };
   const patch = (id: string, body: unknown) =>
     app.request(`/studio/api/comments/${id}`, {
       method: 'PATCH',
       headers: { ...auth, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-  return { app, store, pending, approved, patch };
+  return { app, store, pending, approved, patch, auth };
 }
 
 describe('GET /studio/api/comments', () => {
   it('gives the pending and approved comments and the suggestions', async () => {
-    const { app } = await setup();
+    const { app, auth } = await setup();
     const res = await app.request('/studio/api/comments', { headers: auth });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
@@ -80,7 +94,7 @@ describe('GET /studio/api/comments', () => {
   });
 
   it('gives the count that waits for review, for the sidebar badge', async () => {
-    const { app } = await setup();
+    const { app, auth } = await setup();
     const res = await app.request('/studio/api/comments/count', {
       headers: auth,
     });
@@ -88,7 +102,7 @@ describe('GET /studio/api/comments', () => {
   });
 
   it('needs a studio session or the token', async () => {
-    const { app } = await setup();
+    const { app, auth } = await setup();
     const res = await app.request('/studio/api/comments');
     expect(res.status).not.toBe(200);
   });
