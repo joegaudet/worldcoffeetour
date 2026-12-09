@@ -59,7 +59,8 @@ const COLUMNS = [
   ['narrations', 'blob_url'],
 ];
 
-async function main(env, dryRun) {
+/** The HTTP client is an argument, as in scripts/cron.mjs. */
+async function main(env, dryRun, http = globalThis.fetch) {
   const names = ['DATABASE_URL', 'SITE_URL', 'BUCKET', 'AWS_ENDPOINT_URL'];
   names.push('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY');
   const missing = names.filter((name) => !env[name]);
@@ -97,7 +98,7 @@ async function main(env, dryRun) {
             throw error;
           },
         ),
-      download: (url) => fetch(url),
+      download: (url) => http(url),
       put: (Key, Body, ContentType) =>
         s3.send(new PutObjectCommand({ Bucket, Key, Body, ContentType })),
     });
