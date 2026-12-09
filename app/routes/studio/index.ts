@@ -84,6 +84,27 @@ export default class StudioIndexRoute extends Route {
         if (made.data?.post)
           void this.router.transitionTo('studio.post', made.data.post.id);
       },
+      /** Deletes a draft or an archived post, then shows the list again. */
+      remove: async (
+        id: string,
+      ): Promise<{ ok: true } | { ok: false; message: string }> => {
+        const { status, data } = await api<{
+          deleted?: string;
+          error?: string;
+        }>(
+          this.store,
+          `/studio/api/posts/${encodeURIComponent(id)}`,
+          {},
+          'DELETE',
+        );
+        if (status !== 200 || !data?.deleted)
+          return {
+            ok: false,
+            message: data?.error ?? `The server answered ${status}.`,
+          };
+        void this.refresh();
+        return { ok: true };
+      },
       ui: this.modelFor('studio') as typeof import('../../../studio/index'),
     };
   }

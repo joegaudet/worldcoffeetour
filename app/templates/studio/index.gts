@@ -19,6 +19,7 @@ const Posts: TOC<{
     @onCheckInstagram={{@model.checkInstagram}}
     @onNewCapture={{@model.newCapture}}
     @onNewPost={{@model.newPost}}
+    @onDelete={{@model.remove}}
   />
 </template>;
 
