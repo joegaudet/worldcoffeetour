@@ -181,7 +181,10 @@ export function createStudioApi({
    * editor-own-post). With no such post, it answers 404 and the handler does not run.
    */
   const allowPost =
-    (action: 'update' | 'publish'): MiddlewareHandler =>
+    (
+      action:
+        'update' | 'publish' | ((c: Context) => Promise<'update' | 'publish'>),
+    ): MiddlewareHandler =>
     async (c, next) => {
       // shortcut: the handler loads the post again; pass it on when a request needs fewer queries.
       const post = await posts.get(c.req.param('id') ?? '');
@@ -189,7 +192,7 @@ export function createStudioApi({
       const outcome = await authorize(
         authz,
         c.var.principal,
-        action,
+        typeof action === 'function' ? await action(c) : action,
         postResource(post),
       );
       if (outcome.status !== 200) return deny(c, outcome);
@@ -679,27 +682,35 @@ export function createStudioApi({
     }
   });
 
-  app.post('/posts/:id/status', allowPost('update'), async (c) => {
-    const to = (await body(c))?.['to'];
-    if (!isStatus(to)) return c.json({ error: 'No such status.' }, 400);
-    const post = await posts.get(c.req.param('id'));
-    if (!post) return notFound(c);
-    if (!NEXT[post.status].includes(to))
-      return c.json(
-        { error: `A ${post.status} post cannot become ${to}.` },
-        409,
-      );
-    const needs = needsOfDetail(post).filter((n) => BLOCKERS.includes(n));
-    if (to === 'published' && needs.length)
-      return c.json(
-        { error: 'The post needs more before it can be published.', needs },
-        422,
-      );
-    const updated = await posts.setStatus(post.id, to);
-    if (!updated) return notFound(c);
-    onChange();
-    return c.json(await show(c, updated));
-  });
+  app.post(
+    '/posts/:id/status',
+    // A publish is the publish permission; the other changes are update. Hono keeps the body,
+    // so the handler reads it again.
+    allowPost(async (c) =>
+      (await body(c))?.['to'] === 'published' ? 'publish' : 'update',
+    ),
+    async (c) => {
+      const to = (await body(c))?.['to'];
+      if (!isStatus(to)) return c.json({ error: 'No such status.' }, 400);
+      const post = await posts.get(c.req.param('id'));
+      if (!post) return notFound(c);
+      if (!NEXT[post.status].includes(to))
+        return c.json(
+          { error: `A ${post.status} post cannot become ${to}.` },
+          409,
+        );
+      const needs = needsOfDetail(post).filter((n) => BLOCKERS.includes(n));
+      if (to === 'published' && needs.length)
+        return c.json(
+          { error: 'The post needs more before it can be published.', needs },
+          422,
+        );
+      const updated = await posts.setStatus(post.id, to);
+      if (!updated) return notFound(c);
+      onChange();
+      return c.json(await show(c, updated));
+    },
+  );
 
   // The users of the studio and their roles: the owner only (studio/users-page.gts).
   app.get('/users', allow('read', 'user'), async (c) =>
