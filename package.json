@@ -127,6 +127,7 @@
     "@dovetail-ts/server": "1.1.1",
     "@ember-formwright/ember": "4.2.0",
     "@ember-formwright/json-schema": "4.2.0",
+    "@ember-joinery/primitives": "link:../wt-joinery-camera-field/packages/primitives",
     "@ember-lattice/core": "1.2.0",
     "@ember-lattice/ember": "1.2.0",
     "@ember-lattice/theme": "1.2.0",

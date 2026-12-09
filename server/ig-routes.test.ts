@@ -107,3 +107,17 @@ describe('POST /studio/api/instagram/sync', () => {
     });
   });
 });
+
+describe('GET /api/cron/publish', () => {
+  it('needs the cron secret', async () => {
+    const { app } = setup();
+    expect((await app.request('/api/cron/publish')).status).toBe(401);
+  });
+
+  it('says that Instagram is not set up', async () => {
+    const res = await setup().app.request('/api/cron/publish', {
+      headers: { authorization: `Bearer ${env.CRON_SECRET}` },
+    });
+    expect(res.status).toBe(503);
+  });
+});

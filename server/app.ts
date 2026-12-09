@@ -13,7 +13,7 @@ import type { PhotoFiles } from './blob-files';
 import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import type { IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
-import { createStudioApi } from './studio-api';
+import { createStudioApi, publishDue } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
 
@@ -199,6 +199,18 @@ export function createServer({
     if (!instagram) return c.json({ error: NO_INSTAGRAM }, 503);
     const result = await instagram();
     if (result.added.length) cached = null;
+    return c.json(result);
+  });
+
+  // "Post later": publishes the drafts whose time has come (the schedules of scripts/build.mjs,
+  // every 15 minutes). Vercel sends the cron secret.
+  app.get('/api/cron/publish', async (c) => {
+    const header = c.req.header('authorization') ?? '';
+    if (!env.CRON_SECRET || !same(header, `Bearer ${env.CRON_SECRET}`))
+      return c.json({ error: 'No.' }, 401);
+    if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
+    const result = await publishDue({ posts, publisher });
+    if (result.published.length) cached = null;
     return c.json(result);
   });
 

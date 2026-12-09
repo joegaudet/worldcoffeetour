@@ -5,8 +5,10 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
-import { Button, CameraCapture, ToggleGroup } from '@ember-joinery/ember';
+import { ToggleGroup } from '@ember-joinery/ember';
+import CaptureCamera from './capture-camera';
 import CafePicker from './cafe-picker';
+import { hold } from './hold';
 import { igTakes } from '../server/ig-publish';
 import type { Check, Edit } from '../server/voice-checks';
 import type { CafeSummary, PostFields } from '../server/posts-store';
@@ -47,6 +49,8 @@ interface Signature {
     pollMs?: number;
     /** The seconds before the Post step posts on its own. Default 5; 0 posts at once. */
     countdown?: number;
+    /** "Post later": sets the time of the runner (ISO 8601), or null. Without it, no "Post later". */
+    onSchedule?: (at: string | null) => Promise<PostResult>;
   };
 }
 
@@ -65,6 +69,14 @@ const STEPS: { id: Step; name: string }[] = [
 ];
 
 const waiter = buildWaiter('capture-page');
+
+/** An hour from now, on the hour, as the value of a datetime-local input. */
+function laterDefault(): string {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setMinutes(0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+}
 
 /** The caption with the tour's hashtag: the post always carries it once. */
 const tagged = (caption: string) =>
@@ -112,9 +124,17 @@ export default class CapturePage extends Component<Signature> {
   @tracked countdown: number | null = null;
   @tracked talking = false;
   @tracked talked = 0;
+  @tracked micMessage = '';
+  @tracked pickingCafe = false;
+  @tracked choosingTime = false;
+  @tracked laterAt = laterDefault();
   #queue: Promise<unknown> = Promise.resolve();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #recorder: MediaRecorder | null = null;
+  /** The microphone of the Rate and tell step, opened with the step: a hold must not wait. */
+  #mic: Promise<MediaStream | null> | null = null;
+  #pressedAt = 0;
+  #heldFrom = 0;
   /** The user stopped a countdown: the page does not start another one by itself. */
   #waited = false;
 
@@ -132,6 +152,7 @@ export default class CapturePage extends Component<Signature> {
     super.willDestroy();
     clearTimeout(this.#timer);
     if (this.#recorder?.state === 'recording') this.#recorder.stop();
+    this.#closeMic();
   }
 
   get steps() {
@@ -175,6 +196,43 @@ export default class CapturePage extends Component<Signature> {
       : first.url;
   }
 
+  /** What Instagram gets: the items it takes, 10 at most (server/ig-publish.ts). */
+  get igSlides() {
+    return this.post.photos
+      .filter(igTakes)
+      .slice(0, 10)
+      .map((m, i) => {
+        const clip = (m.media_type ?? '').startsWith('video/');
+        return { src: clip ? m.poster_url : m.url, clip, first: i === 0 };
+      });
+  }
+
+  get igMany(): boolean {
+    return this.igSlides.length > 1;
+  }
+
+  get igCaption(): string {
+    return tagged(this.caption);
+  }
+
+  get igPlace(): string {
+    const c = this.post.cafe;
+    return c ? [c.name, c.city].filter(Boolean).join(', ') : '';
+  }
+
+  /** The shots that only the site shows: Instagram does not take their type, or 10 is full. */
+  get siteOnly(): string {
+    const n = this.post.photos.length - this.igSlides.length;
+    if (n <= 0) return '';
+    return `${n} ${n === 1 ? 'shot goes' : 'shots go'} to the site only.`;
+  }
+
+  get cafePlace(): string {
+    const c = this.post.cafe;
+    if (!c) return 'Tap to find it or add it';
+    return [c.city, c.country].filter(Boolean).join(', ') || 'No place yet';
+  }
+
   get rated(): string {
     return this.rating ? cupsLabel(this.rating) : 'No rating yet';
   }
@@ -185,10 +243,58 @@ export default class CapturePage extends Component<Signature> {
 
   goTo = (step: Step) => {
     this.stopCountdown();
+    this.pickingCafe = false;
+    if (step !== 'tell' && !this.talking) this.#closeMic();
     this.step = step;
-    if (step === 'post' && this.canPublish && !this.#waited)
+    if (step === 'tell') this.#openMic();
+    if (
+      step === 'post' &&
+      this.canPublish &&
+      !this.#waited &&
+      !this.post.publish_at
+    )
       this.#startCountdown();
   };
+
+  back = () => {
+    const at = STEPS.findIndex((s) => s.id === this.step);
+    const before = STEPS[at - 1];
+    if (before) this.goTo(before.id);
+  };
+
+  get stepLabel(): string {
+    const at = STEPS.findIndex((s) => s.id === this.step);
+    return `${at + 1} / ${STEPS.length}`;
+  }
+
+  get stepName(): string {
+    return STEPS.find((s) => s.id === this.step)!.name;
+  }
+
+  toggleCafe = () => {
+    this.pickingCafe = !this.pickingCafe;
+  };
+
+  #openMic() {
+    if (this.#mic || typeof navigator === 'undefined') return;
+    this.micMessage = '';
+    this.#mic = (
+      navigator.mediaDevices?.getUserMedia({ audio: true }) ??
+      Promise.reject(new Error('This browser has no microphone API.'))
+    ).catch((error: unknown) => {
+      this.micMessage = `The microphone is not available: ${(error as Error).message}`;
+      this.#mic = null;
+      return null;
+    });
+  }
+
+  #closeMic() {
+    const mic = this.#mic;
+    this.#mic = null;
+    void mic?.then((stream) => {
+      for (const track of stream?.getTracks() ?? []) track.stop();
+    });
+  }
 
   next = () => {
     const at = STEPS.findIndex((s) => s.id === this.step);
@@ -228,15 +334,34 @@ export default class CapturePage extends Component<Signature> {
   };
 
   /** Starts a voice take from the microphone. A second tap ("Stop") ends it. */
-  talk = async () => {
-    this.message = '';
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (error) {
-      this.message = `The microphone is not available: ${(error as Error).message}`;
-      return;
+  /** Hold to talk: the release ends the take. A short tap starts it, and the next tap ends it. */
+  pressMic = () => {
+    this.#pressedAt = Date.now();
+    if (this.talking) this.stopTalking();
+    else {
+      this.#heldFrom = Date.now();
+      void this.talk();
     }
+  };
+
+  releaseMic = () => {
+    if (this.talking && this.#heldFrom && Date.now() - this.#heldFrom > 400)
+      this.stopTalking();
+    this.#heldFrom = 0;
+  };
+
+  /** A click with no press before it: the keyboard. */
+  clickMic = () => {
+    if (Date.now() - this.#pressedAt < 1000) return;
+    if (this.talking) this.stopTalking();
+    else void this.talk();
+  };
+
+  talk = async () => {
+    this.micMessage = '';
+    this.#openMic();
+    const stream = await this.#mic;
+    if (!stream) return;
     const type = ['audio/mp4', 'audio/webm'].find((t) =>
       MediaRecorder.isTypeSupported(t),
     );
@@ -254,7 +379,6 @@ export default class CapturePage extends Component<Signature> {
     });
     recorder.addEventListener('stop', () => {
       clearInterval(timer);
-      for (const track of stream.getTracks()) track.stop();
       this.#recorder = null;
       this.talking = false;
       void this.#spoke(
@@ -265,6 +389,9 @@ export default class CapturePage extends Component<Signature> {
     this.#recorder = recorder;
     this.talked = 0;
     this.talking = true;
+    // Released before the microphone was ready: the hold is over.
+    if (this.#heldFrom === 0 && Date.now() - this.#pressedAt > 400)
+      recorder.stop();
   };
 
   stopTalking = () => {
@@ -366,6 +493,10 @@ export default class CapturePage extends Component<Signature> {
     if (this.message) return this.message;
     if (this.countdown !== null)
       return `Posting to Instagram and WCT in ${this.countdown} s.`;
+    if (this.post.publish_error)
+      return `The post did not go out: ${this.post.publish_error}`;
+    if (this.post.publish_at)
+      return `Goes out after ${new Date(this.post.publish_at).toLocaleString()}, within 15 minutes.`;
     if (this.published)
       return 'Posted to Instagram and to worldcoffeetour.com.';
     if (this.missing.length)
@@ -525,12 +656,43 @@ export default class CapturePage extends Component<Signature> {
     this.busy = false;
   }
 
+  get canSchedule(): boolean {
+    return Boolean(this.args.onSchedule) && this.canPublish;
+  }
+
+  chooseTime = () => {
+    this.holdOff();
+    this.choosingTime = true;
+  };
+
+  setLaterAt = (event: Event) => {
+    this.laterAt = (event.target as HTMLInputElement).value;
+  };
+
+  /** Saves the text, then sets the time: the runner posts what is saved. */
+  schedule = async () => {
+    const at = new Date(this.laterAt);
+    if (!this.args.onSchedule || Number.isNaN(at.getTime())) return;
+    this.message = '';
+    const fields = this.#textFields();
+    this.caption = fields.caption ?? this.caption;
+    if (!this.#took(await this.args.onSave(fields))) return;
+    if (this.#took(await this.args.onSchedule(at.toISOString())))
+      this.choosingTime = false;
+  };
+
+  unschedule = async () => {
+    if (!this.args.onSchedule) return;
+    this.message = '';
+    this.#took(await this.args.onSchedule(null));
+  };
+
   pickCafe = async (id: string | null) => {
-    this.#took(await this.args.onCafe(id));
+    if (this.#took(await this.args.onCafe(id))) this.pickingCafe = false;
   };
 
   newCafe = async (name: string) => {
-    this.#took(await this.args.onNewCafe(name));
+    if (this.#took(await this.args.onNewCafe(name))) this.pickingCafe = false;
   };
 
   <template>
@@ -539,250 +701,400 @@ export default class CapturePage extends Component<Signature> {
       data-step={{this.step}}
       data-testid="studio-capture"
     >
-      <header class="capture-bar">
-        <LinkTo @route="studio.index" class="capture-close">Posts</LinkTo>
-        <div class="capture-cafe">
-          <CafePicker
-            @cafe={{this.post.cafe}}
-            @onSearch={{@onSearchCafes}}
-            @onPick={{this.pickCafe}}
-            @onNew={{this.newCafe}}
-          />
-        </div>
-        <span class="capture-counts">{{this.counts}}</span>
-      </header>
-
-      <nav aria-label="Steps">
-        <ol class="capture-steps" data-testid="capture-steps">
-          {{#each this.steps as |s|}}
-            <li>
-              <button
-                type="button"
-                class="capture-step {{if s.done 'is-done'}}"
-                aria-current={{if s.current "step"}}
-                data-testid={{if s.current "capture-current-step"}}
-                {{on "click" s.go}}
-              ><span class="capture-step-n" aria-hidden="true">{{s.n}}</span>
-                {{s.name}}</button>
-            </li>
-          {{/each}}
-        </ol>
-      </nav>
+      <p class="sr-only" data-testid="capture-step">{{this.stepLabel}}
+        ·
+        {{this.stepName}}</p>
 
       {{#if this.isShoot}}
-        <CameraCapture
-          class="capture-camera"
-          @facingMode="environment"
-          @continuous={{true}}
-          @audio={{true}}
-          @accept="image/*,video/*"
-          @onCapture={{this.photo}}
-          @onRecord={{this.clip}}
+        <CaptureCamera
+          @onPhoto={{this.photo}}
+          @onClip={{this.clip}}
           @onFiles={{this.files}}
-          @name="capture"
-        />
-      {{/if}}
-
-      {{#unless this.isPost}}
-        <ol
-          class="capture-strip"
-          aria-label="Shots"
-          data-testid="capture-strip"
         >
-          {{#each this.items as |item|}}
-            <li aria-label={{item.label}}>
-              {{#if item.src}}<img src={{item.src}} alt="" />{{/if}}
-              {{#if item.clip}}<span class="capture-badge">Clip</span>{{/if}}
-            </li>
-          {{/each}}
-          {{#each this.uploads as |u|}}
-            <li class="capture-pending" aria-label="{{u.name}}, uploading">
-              {{#if u.failed}}
-                <Button
-                  @size="sm"
-                  @variant="outline"
-                  {{on "click" u.retry}}
-                >Retry</Button>
-              {{else}}
-                <span>…</span>
-              {{/if}}
-            </li>
-          {{/each}}
-        </ol>
-      {{/unless}}
-
-      {{#if this.isShoot}}
-        <p class="capture-hint">Tap "Take photo" for each shot, or "Record" for
-          a clip. "Choose files" adds shots from the phone.</p>
-        <Button class="capture-next" {{on "click" this.next}}>Next</Button>
-      {{/if}}
-
-      {{#if this.isTell}}
-        <section class="capture-sheet" aria-labelledby="capture-how">
-          <h2 id="capture-how">How was it?</h2>
-          <ToggleGroup
-            @type="single"
-            @variant="outline"
-            @value={{this.rating}}
-            @onValueChange={{this.setRating}}
-            aria-label="Rating in cups"
-            class="capture-cups"
-            data-testid="capture-rating"
-            as |g|
-          >
-            {{#each this.cups as |c|}}
-              <g.Item
-                @value={{c.value}}
-                aria-label={{c.label}}
-                class="capture-cup {{if c.full 'is-full'}}"
-              >
-                {{#if c.plus}}5+{{else}}<svg
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  ><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" /><path
-                      d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"
-                    /><path d="M8 3v3M12 3v3" /></svg>{{/if}}
-              </g.Item>
-            {{/each}}
-          </ToggleGroup>
-
-          <div class="capture-talk">
-            {{#if this.talking}}
+          <:top>
+            <div class="capture-top">
               <button
                 type="button"
-                class="capture-mic is-on"
-                {{on "click" this.stopTalking}}
-              >Stop</button>
-              <p class="capture-talking" data-testid="capture-talking">Listening
-                ·
-                {{this.talkTime}}</p>
-            {{else}}
+                class="glass-chip capture-cafe-chip"
+                aria-expanded={{if this.pickingCafe "true" "false"}}
+                {{on "click" this.toggleCafe}}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path
+                    d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"
+                  /><circle cx="12" cy="10" r="2.5" /></svg>
+                <span>
+                  <strong>{{if
+                      this.post.cafe
+                      this.post.cafe.name
+                      "Add the cafe"
+                    }}</strong>
+                  <small>{{this.cafePlace}}</small>
+                </span>
+              </button>
+              <span class="glass-chip capture-count">{{this.stepLabel}}</span>
+              <LinkTo
+                @route="studio.index"
+                class="glass-chip capture-close"
+                aria-label="Close"
+              >✕</LinkTo>
+            </div>
+            {{#if this.pickingCafe}}
+              <div class="glass-panel capture-cafe-panel">
+                <CafePicker
+                  @cafe={{this.post.cafe}}
+                  @onSearch={{@onSearchCafes}}
+                  @onPick={{this.pickCafe}}
+                  @onNew={{this.newCafe}}
+                />
+              </div>
+            {{/if}}
+          </:top>
+          <:strip>
+            <ol
+              class="capture-strip"
+              aria-label="Shots"
+              data-testid="capture-strip"
+            >
+              {{#each this.items as |item|}}
+                <li aria-label={{item.label}}>
+                  {{#if item.src}}<img src={{item.src}} alt="" />{{/if}}
+                  {{#if item.clip}}<span
+                      class="capture-badge"
+                    >Clip</span>{{/if}}
+                </li>
+              {{/each}}
+              {{#each this.uploads as |u|}}
+                <li class="capture-pending" aria-label="{{u.name}}, uploading">
+                  {{#if u.failed}}
+                    <button
+                      type="button"
+                      class="capture-retry"
+                      {{on "click" u.retry}}
+                    >Retry</button>
+                  {{else}}
+                    <span>…</span>
+                  {{/if}}
+                </li>
+              {{/each}}
+            </ol>
+          </:strip>
+          <:next>
+            <button
+              type="button"
+              class="pill-button"
+              {{on "click" this.next}}
+            >Next</button>
+          </:next>
+        </CaptureCamera>
+      {{else}}
+        <div class="capture-screen">
+          <header class="capture-head">
+            <button
+              type="button"
+              class="round-button"
+              aria-label="Back"
+              {{on "click" this.back}}
+            >‹</button>
+            <span class="capture-eyebrow">{{this.stepLabel}}
+              ·
+              {{this.stepName}}</span>
+            <LinkTo
+              @route="studio.index"
+              class="round-button"
+              aria-label="Close"
+            >✕</LinkTo>
+          </header>
+
+          {{#if this.isTell}}
+            <h2 class="capture-title">How was it?</h2>
+            <ToggleGroup
+              @type="single"
+              @value={{this.rating}}
+              @onValueChange={{this.setRating}}
+              aria-label="Rating in cups"
+              class="capture-cups"
+              data-testid="capture-rating"
+              as |g|
+            >
+              {{#each this.cups as |c|}}
+                <g.Item
+                  @value={{c.value}}
+                  aria-label={{c.label}}
+                  class="capture-cup {{if c.full 'is-full'}}"
+                >
+                  {{#if c.plus}}5+{{else}}<svg
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    ><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" /><path
+                        d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"
+                      /><path d="M8 3v3M12 3v3" /></svg>{{/if}}
+                </g.Item>
+              {{/each}}
+            </ToggleGroup>
+
+            <div class="capture-talk {{if this.talking 'is-on'}}">
               <button
                 type="button"
                 class="capture-mic"
+                aria-label={{if this.talking "Stop" "Talk"}}
                 disabled={{this.busy}}
-                {{on "click" this.talk}}
-              >Talk</button>
-              <p class="capture-hint">Tap "Talk" and say how it was. Tap "Stop"
-                when you are done.</p>
+                {{hold this.pressMic this.releaseMic}}
+                {{on "click" this.clickMic}}
+              ><svg
+                  class="capture-mic-icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                ><rect x="9" y="3" width="6" height="11" rx="3" /><path
+                    d="M5 11a7 7 0 0 0 14 0M12 18v3"
+                  /></svg></button>
+              <div class="capture-wave" aria-hidden="true"><span
+                  class="wave-bar"
+                ></span><span class="wave-bar"></span><span
+                  class="wave-bar"
+                ></span><span class="wave-bar"></span><span
+                  class="wave-bar"
+                ></span><span class="wave-bar"></span><span
+                  class="wave-bar"
+                ></span><span class="wave-bar"></span><span
+                  class="wave-bar"
+                ></span><span class="wave-bar"></span><span
+                  class="wave-bar"
+                ></span><span class="wave-bar"></span></div>
+              {{#if this.talking}}
+                <p
+                  class="capture-talk-text"
+                  data-testid="capture-talking"
+                >Listening ·
+                  {{this.talkTime}}</p>
+              {{else}}
+                <p class="capture-talk-text">Hold to talk, or tap to start and
+                  stop.</p>
+              {{/if}}
+            </div>
+            {{#if this.micMessage}}
+              <p class="capture-note">{{this.micMessage}}</p>
             {{/if}}
-          </div>
 
-          {{#if this.takes.length}}
-            <ul class="capture-takes" data-testid="capture-takes">
-              {{#each this.takes as |t|}}
-                <li>
-                  <span>Take
-                    {{t.n}}{{#if t.length}} · {{t.length}}{{/if}}
-                    ·
-                    {{t.state}}</span>
-                  {{#if t.canTranscribe}}
-                    <Button
-                      @size="sm"
-                      @variant="outline"
-                      aria-label="Transcribe take {{t.n}}"
-                      {{on "click" (fn this.transcribe t.id)}}
-                    >Transcribe</Button>
-                  {{/if}}
-                </li>
-              {{/each}}
-            </ul>
-          {{/if}}
-
-          {{#if this.polish}}
-            <p class="capture-hint">Struck out: the words that go. Tap "Keep" to
-              put one back.</p>
-            <ul class="capture-edits" data-testid="capture-edits">
-              {{#each this.edits as |e|}}
-                <li class={{if e.rejected "is-rejected"}}>
-                  <span><s>{{e.before}}</s> → {{e.after}}</span>
-                  {{#if e.revertible}}
-                    {{#unless e.rejected}}
-                      <Button
-                        @size="sm"
-                        @variant="ghost"
-                        aria-label="Reject edit {{e.n}}"
-                        {{on "click" (fn this.reject e.i)}}
-                      >Keep</Button>
-                    {{/unless}}
-                  {{/if}}
-                </li>
-              {{/each}}
-            </ul>
-            {{#if this.notes.length}}
-              <ul class="capture-notes" data-testid="capture-notes">
-                {{#each this.notes as |note|}}<li>{{note}}</li>{{/each}}
+            {{#if this.takes.length}}
+              <ul class="capture-takes" data-testid="capture-takes">
+                {{#each this.takes as |t|}}
+                  <li>
+                    <span>Take
+                      {{t.n}}{{#if t.length}} · {{t.length}}{{/if}}
+                      ·
+                      {{t.state}}</span>
+                    {{#if t.canTranscribe}}
+                      <button
+                        type="button"
+                        class="text-button"
+                        aria-label="Transcribe take {{t.n}}"
+                        {{on "click" (fn this.transcribe t.id)}}
+                      >Transcribe</button>
+                    {{/if}}
+                  </li>
+                {{/each}}
               </ul>
-            {{else}}
-              <p class="capture-ok">Tone check: sounds like you.</p>
             {{/if}}
-          {{/if}}
-          <Button
-            @variant="outline"
-            disabled={{if this.canPolish false true}}
-            {{on "click" this.runPolish}}
-          >
-            Polish my narration
-          </Button>
-          {{#if this.message}}
-            <p role="status" class="capture-hint">{{this.message}}</p>
-          {{/if}}
-        </section>
-        <Button class="capture-next" {{on "click" this.next}}>Next</Button>
-      {{/if}}
 
-      {{#if this.isPost}}
-        <section class="capture-sheet" aria-labelledby="capture-publish">
-          <h2 id="capture-publish">Post</h2>
-          {{#if this.cover}}
-            <img class="capture-cover" src={{this.cover}} alt="" />
+            {{#if this.polish}}
+              <div class="capture-card capture-script">
+                <p class="capture-script-text">{{this.caption}}</p>
+                <ul class="capture-edits" data-testid="capture-edits">
+                  {{#each this.edits as |e|}}
+                    <li class={{if e.rejected "is-rejected"}}>
+                      <span><s>{{e.before}}</s> → {{e.after}}</span>
+                      {{#if e.revertible}}
+                        {{#unless e.rejected}}
+                          <button
+                            type="button"
+                            class="text-button"
+                            aria-label="Reject edit {{e.n}}"
+                            {{on "click" (fn this.reject e.i)}}
+                          >Keep</button>
+                        {{/unless}}
+                      {{/if}}
+                    </li>
+                  {{/each}}
+                </ul>
+              </div>
+              {{#if this.notes.length}}
+                <ul class="capture-notes" data-testid="capture-notes">
+                  {{#each this.notes as |note|}}<li>{{note}}</li>{{/each}}
+                </ul>
+              {{else}}
+                <p class="capture-ok">Tone check: sounds like you.</p>
+              {{/if}}
+            {{/if}}
+            <button
+              type="button"
+              class="text-button"
+              disabled={{if this.canPolish false true}}
+              {{on "click" this.runPolish}}
+            >Polish my narration</button>
+            {{#if this.message}}
+              <p role="status" class="capture-note">{{this.message}}</p>
+            {{/if}}
+            <button
+              type="button"
+              class="pill-button capture-bottom"
+              {{on "click" this.next}}
+            >Next</button>
           {{/if}}
-          <p class="capture-rated">
-            {{this.rated}}
-          </p>
-          <label class="capture-field">Caption
-            <textarea
-              rows="4"
-              value={{this.caption}}
-              {{on "input" this.setCaption}}
-            ></textarea>
-          </label>
-          <p class="capture-hint">The post gets
-            {{TAG}}
-            if the caption has none.</p>
-          <label class="capture-field">Story
-            <textarea
-              rows="6"
-              value={{this.story}}
-              {{on "input" this.setStory}}
-            ></textarea>
-          </label>
-          <p role="status" data-testid="capture-status">{{this.status}}</p>
-          {{#if this.post.instagram.permalink}}
-            <a
-              href={{this.post.instagram.permalink}}
-              target="_blank"
-              rel="noopener noreferrer"
-            >See it on Instagram</a>
-          {{/if}}
-          {{#if this.countdown}}
-            <div
-              class="capture-countdown"
-              aria-hidden="true"
-            >{{this.countdown}}</div>
-            <Button @variant="outline" {{on "click" this.holdOff}}>Wait, let me
-              edit</Button>
-          {{else}}
-            <Button
-              disabled={{if this.canPublish false true}}
-              {{on "click" this.publish}}
+
+          {{#if this.isPost}}
+            <article
+              class="ig-card"
+              aria-label="Instagram preview"
+              data-testid="ig-preview"
             >
-              Publish to both
-            </Button>
-            <Button @variant="outline" {{on "click" this.saveText}}>Save the
-              text</Button>
+              <div class="ig-head" data-testid="ig-where">
+                <img class="ig-avatar" src="/joe.jpg" alt="" />
+                <span class="ig-who">
+                  <strong>joegaudet</strong>
+                  {{#if this.post.cafe}}
+                    <small>{{this.igPlace}}</small>
+                  {{/if}}
+                </span>
+              </div>
+              {{#if this.igSlides.length}}
+                <ol class="ig-slides" aria-label="Slides">
+                  {{#each this.igSlides as |slide|}}
+                    <li class="ig-slide" data-testid="ig-slide">
+                      {{#if slide.src}}
+                        <img src={{slide.src}} alt="" />
+                      {{/if}}
+                      {{#if slide.clip}}<span class="ig-clip">Clip</span>{{/if}}
+                    </li>
+                  {{/each}}
+                </ol>
+                {{#if this.igMany}}
+                  <p class="ig-dots" aria-hidden="true">
+                    {{#each this.igSlides as |slide|}}<span
+                        class="ig-dot {{if slide.first 'is-on'}}"
+                      ></span>{{/each}}
+                  </p>
+                {{/if}}
+              {{else}}
+                <div class="ig-empty">Instagram takes JPEG photos and MP4 or MOV
+                  clips. This post has none yet.</div>
+              {{/if}}
+              <div class="ig-actions" aria-hidden="true">
+                <svg class="ig-icon" viewBox="0 0 24 24"><path
+                    d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                  /></svg>
+                <svg class="ig-icon" viewBox="0 0 24 24"><path
+                    d="M20 12a8 8 0 1 1-3.1-6.3L20 5l-.7 3.1A8 8 0 0 1 20 12z"
+                  /></svg>
+                <svg class="ig-icon" viewBox="0 0 24 24"><path
+                    d="M21 3 10 14M21 3l-7 18-4-7-7-4z"
+                  /></svg>
+                <svg class="ig-icon ig-save" viewBox="0 0 24 24"><path
+                    d="M6 3h12v18l-6-4-6 4z"
+                  /></svg>
+              </div>
+              <p class="ig-caption" data-testid="ig-caption"><strong
+                >joegaudet</strong>
+                {{this.igCaption}}</p>
+              {{#if this.siteOnly}}
+                <p class="ig-note">{{this.siteOnly}}</p>
+              {{/if}}
+            </article>
+
+            <div class="capture-edit">
+              <p class="capture-rated">{{this.rated}}</p>
+              <textarea
+                class="capture-caption"
+                aria-label="Caption"
+                rows="4"
+                value={{this.caption}}
+                {{on "input" this.setCaption}}
+              ></textarea>
+              <label class="capture-story">The story for the site
+                <textarea
+                  rows="5"
+                  value={{this.story}}
+                  {{on "input" this.setStory}}
+                ></textarea>
+              </label>
+            </div>
+
+            <div class="capture-go">
+              {{#if this.countdown}}
+                <div class="capture-countdown" aria-hidden="true">
+                  <span>{{this.countdown}}</span>
+                </div>
+              {{/if}}
+              <p
+                class="capture-status"
+                role="status"
+                data-testid="capture-status"
+              >{{this.status}}</p>
+              {{#if this.post.instagram.permalink}}
+                <a
+                  href={{this.post.instagram.permalink}}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >See it on Instagram</a>
+              {{/if}}
+              {{#if this.countdown}}
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  {{on "click" this.holdOff}}
+                >Wait, let me edit</button>
+                {{#if @onSchedule}}
+                  <button
+                    type="button"
+                    class="text-button"
+                    {{on "click" this.chooseTime}}
+                  >Post later</button>
+                {{/if}}
+              {{else if this.post.publish_at}}
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  {{on "click" this.unschedule}}
+                >Do not post later</button>
+              {{else if this.choosingTime}}
+                <label class="capture-when">Post after
+                  <input
+                    type="datetime-local"
+                    value={{this.laterAt}}
+                    {{on "input" this.setLaterAt}}
+                  />
+                </label>
+                <button
+                  type="button"
+                  class="pill-button"
+                  disabled={{if this.canSchedule false true}}
+                  {{on "click" this.schedule}}
+                >Post later</button>
+              {{else}}
+                <button
+                  type="button"
+                  class="pill-button"
+                  disabled={{if this.canPublish false true}}
+                  {{on "click" this.publish}}
+                >Publish to both</button>
+                <div class="capture-row">
+                  {{#if @onSchedule}}
+                    <button
+                      type="button"
+                      class="text-button"
+                      disabled={{if this.canSchedule false true}}
+                      {{on "click" this.chooseTime}}
+                    >Post later</button>
+                  {{/if}}
+                  <button
+                    type="button"
+                    class="text-button"
+                    {{on "click" this.saveText}}
+                  >Save the text</button>
+                </div>
+              {{/if}}
+            </div>
           {{/if}}
-        </section>
+        </div>
       {{/if}}
     </section>
   </template>

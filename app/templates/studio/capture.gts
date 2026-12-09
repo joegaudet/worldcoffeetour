@@ -20,6 +20,7 @@ const Capture: TOC<{
       @onPolish={{m.polish}}
       @onSave={{m.save}}
       @onPublish={{m.publish}}
+      @onSchedule={{m.schedule}}
     />
   {{/each}}
 </template>;

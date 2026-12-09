@@ -10,7 +10,7 @@ import { memoryStore, type CommunityStore } from './community-store';
 import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import { IgError, igStep, type IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
-import { checkVoice, keepRevertible } from './voice-checks';
+import { checkVoice, keepRevertible, type Check } from './voice-checks';
 import {
   AUDIO_TYPES,
   baseType,
@@ -120,6 +120,152 @@ const kindOf = (payload: unknown): UploadKind => {
 };
 
 const NO_NARRATOR = 'The narration is not set up on this server.';
+
+type Publisher = { call: IgCall; igUserId: string; ledger: IgLedger };
+
+type Refusal = {
+  status: 409 | 422;
+  body: { error: string; needs?: string[]; checks?: Check[] };
+};
+
+/** Why the publish refuses the post now, before any Instagram call; null when it does not. */
+function refusal(post: PostDetail): Refusal | null {
+  if (post.status === 'archived')
+    return {
+      status: 409,
+      body: { error: 'An archived post cannot be published.' },
+    };
+  const needs = needsOfDetail(post).filter((n) => BLOCKERS.includes(n));
+  if (needs.length)
+    return {
+      status: 422,
+      body: { error: 'The post needs more before it can be published.', needs },
+    };
+  const failed = checkVoice({
+    caption: post.caption,
+    story: post.story ?? '',
+  }).filter((check) => !check.ok);
+  if (!post.instagram.media && (!post.caption.trim() || failed.length))
+    return {
+      status: 422,
+      body: {
+        error: 'The caption does not pass the voice checks.',
+        checks: failed,
+      },
+    };
+  return null;
+}
+
+type Step =
+  | { kind: 'working' }
+  | { kind: 'done'; post: PostDetail }
+  | { kind: 'refused'; status: 404 | 409 | 422 | 502; body: { error: string } };
+
+/**
+ * One step of the publish: Instagram first, then the site. The site blockers and the voice
+ * checks come before any Instagram call, so a post cannot be on Instagram and stuck as a draft
+ * here. The studio button and the runner of "Post later" both use it.
+ */
+export async function publishStep(
+  posts: PostsStore,
+  publisher: Publisher,
+  id: string,
+): Promise<Step> {
+  const post = await posts.get(id);
+  if (!post)
+    return { kind: 'refused', status: 404, body: { error: 'No such post.' } };
+  const refused = refusal(post);
+  if (refused) return { kind: 'refused', ...refused };
+  let ig = post.instagram;
+  if (!ig.media) {
+    try {
+      const step = await igStep(
+        { caption: post.caption, media: post.photos },
+        ig,
+        publisher,
+      );
+      ig = step.ig;
+    } catch (error) {
+      if (error instanceof IgError) await posts.setInstagram(post.id, error.ig);
+      return {
+        kind: 'refused',
+        status: 502,
+        body: { error: (error as Error).message },
+      };
+    }
+    await posts.setInstagram(post.id, ig);
+    if (!ig.media) return { kind: 'working' };
+  }
+  // The sync ledger, on each call until it has the media: a write that failed before is
+  // written now, so the daily sync never imports this post as a second draft.
+  const media = ig.media;
+  try {
+    if (!(await publisher.ledger.known([media])).has(media))
+      await publisher.ledger.record(
+        {
+          id: media,
+          caption: post.caption,
+          ...(ig.permalink ? { permalink: ig.permalink } : {}),
+          timestamp: ig.timestamp ?? new Date().toISOString(),
+        },
+        post.id,
+      );
+  } catch (error) {
+    return {
+      kind: 'refused',
+      status: 502,
+      body: {
+        error: `The post is on Instagram, but the sync ledger failed: ${(error as Error).message} Try again.`,
+      },
+    };
+  }
+  const done =
+    post.status === 'published'
+      ? await posts.get(post.id)
+      : await posts.setStatus(post.id, 'published');
+  return { kind: 'done', post: done! };
+}
+
+/**
+ * The runner of "Post later" (/api/cron/publish, every 15 minutes): it publishes each draft whose
+ * time has come. Instagram takes a while for a container, so it repeats the step with a pause,
+ * within `budgetMs`. A post that is still at work waits for the next run, which resumes from the
+ * Instagram state that the step saved.
+ */
+export async function publishDue(
+  { posts, publisher }: { posts: PostsStore; publisher: Publisher },
+  {
+    now = new Date(),
+    pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+    budgetMs = 240_000,
+  }: {
+    now?: Date;
+    pause?: (ms: number) => Promise<void>;
+    budgetMs?: number;
+  } = {},
+) {
+  const result = {
+    published: [] as string[],
+    failed: [] as string[],
+    waiting: [] as string[],
+  };
+  const end = Date.now() + budgetMs;
+  for (const id of await posts.due(now)) {
+    let step = await publishStep(posts, publisher, id);
+    while (step.kind === 'working' && Date.now() < end) {
+      await pause(5000);
+      step = await publishStep(posts, publisher, id);
+    }
+    if (step.kind === 'done') {
+      await posts.schedule(id, null);
+      result.published.push(id);
+    } else if (step.kind === 'refused') {
+      await posts.setPublishError(id, step.body.error);
+      result.failed.push(id);
+    } else result.waiting.push(id);
+  }
+  return result;
+}
 
 export function createStudioApi({
   posts,
@@ -426,77 +572,40 @@ export function createStudioApi({
   });
 
   // One step of the publish: Instagram first, then the site. The studio calls it again while it
-  // answers 202. The site blockers and the voice checks come before any Instagram call, so a post
-  // cannot be on Instagram and stuck as a draft here.
+  // answers 202 (server/studio-api.ts publishStep).
   app.post('/posts/:id/publish', async (c) => {
     if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
+    const step = await publishStep(posts, publisher, c.req.param('id'));
+    if (step.kind === 'working') return c.json({ state: 'instagram' }, 202);
+    if (step.kind === 'refused') return c.json(step.body, step.status);
+    onChange();
+    return c.json(show(step.post));
+  });
+
+  // "Post later": the runner (publishDue) publishes the draft after this time. The checks of the
+  // publish run now too, so a post does not fail in the night for a reason known today.
+  app.put('/posts/:id/schedule', async (c) => {
+    const input = await body(c);
+    const at = input?.['at'];
+    if (at !== null && (typeof at !== 'string' || Number.isNaN(Date.parse(at))))
+      return c.json(
+        { error: 'The time must be an ISO 8601 date, or null.' },
+        400,
+      );
     const post = await posts.get(c.req.param('id'));
     if (!post) return notFound(c);
-    if (post.status === 'archived')
-      return c.json({ error: 'An archived post cannot be published.' }, 409);
-    const needs = needsOfDetail(post).filter((n) => BLOCKERS.includes(n));
-    if (needs.length)
-      return c.json(
-        { error: 'The post needs more before it can be published.', needs },
-        422,
-      );
-    const failed = checkVoice({
-      caption: post.caption,
-      story: post.story ?? '',
-    }).filter((check) => !check.ok);
-    if (!post.instagram.media && (!post.caption.trim() || failed.length))
-      return c.json(
-        {
-          error: 'The caption does not pass the voice checks.',
-          checks: failed,
-        },
-        422,
-      );
-    let ig = post.instagram;
-    if (!ig.media) {
-      try {
-        const step = await igStep(
-          { caption: post.caption, media: post.photos },
-          ig,
-          publisher,
-        );
-        ig = step.ig;
-      } catch (error) {
-        if (error instanceof IgError)
-          await posts.setInstagram(post.id, error.ig);
-        return c.json({ error: (error as Error).message }, 502);
-      }
-      await posts.setInstagram(post.id, ig);
-      if (!ig.media) return c.json({ state: 'instagram' }, 202);
+    if (at !== null) {
+      if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
+      if (post.status !== 'draft')
+        return c.json({ error: 'Only a draft can be posted later.' }, 409);
+      const refused = refusal(post);
+      if (refused) return c.json(refused.body, refused.status);
     }
-    // The sync ledger, on each call until it has the media: a write that failed before is
-    // written now, so the daily sync never imports this post as a second draft.
-    const media = ig.media;
-    try {
-      if (!(await publisher.ledger.known([media])).has(media))
-        await publisher.ledger.record(
-          {
-            id: media,
-            caption: post.caption,
-            ...(ig.permalink ? { permalink: ig.permalink } : {}),
-            timestamp: ig.timestamp ?? new Date().toISOString(),
-          },
-          post.id,
-        );
-    } catch (error) {
-      return c.json(
-        {
-          error: `The post is on Instagram, but the sync ledger failed: ${(error as Error).message} Try again.`,
-        },
-        502,
-      );
-    }
-    const done =
-      post.status === 'published'
-        ? await posts.get(post.id)
-        : await posts.setStatus(post.id, 'published');
-    onChange();
-    return c.json(show(done!));
+    const saved = await posts.schedule(
+      post.id,
+      at === null ? null : new Date(at).toISOString(),
+    );
+    return c.json(show(saved!));
   });
 
   // The "Check Instagram" button of the studio: the same sync as the daily cron.

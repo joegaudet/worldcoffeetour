@@ -152,6 +152,10 @@ export default class StudioCaptureRoute extends Route {
       },
       save: async (fields: Partial<PostFields>) =>
         resultOf(await api<Answer>(this.store, url, fields, 'PATCH')),
+      schedule: async (at: string | null) =>
+        resultOf(
+          await api<Answer>(this.store, `${url}/schedule`, { at }, 'PUT'),
+        ),
       publish: async (): Promise<PublishAnswer> => {
         const answer = await api<Answer & { state?: string }>(
           this.store,

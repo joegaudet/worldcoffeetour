@@ -1,7 +1,7 @@
 // The routes of the cafe capture: media and voice takes, transcribe, polish, and the publish to
 // Instagram and to the site.
 import { describe, expect, it, vi } from 'vitest';
-import { createStudioApi } from './studio-api';
+import { createStudioApi, publishDue } from './studio-api';
 import { memoryPosts, type PostRow } from './posts-store';
 import type { IgLedger } from './ig-sync';
 import type { IgCall } from './ig-publish';
@@ -77,19 +77,15 @@ function setup({
     remove: () => Promise.resolve(),
     copy: () => Promise.reject(new Error('no')),
   };
-  const app = createStudioApi({
-    posts,
-    files,
-    narrator,
-    publisher: { call, igUserId: 'ig-1', ledger },
-  });
+  const publisher = { call, igUserId: 'ig-1', ledger };
+  const app = createStudioApi({ posts, files, narrator, publisher });
   const send = (method: string, path: string, body?: unknown) =>
     app.request(path, {
       method,
       headers: { 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  return { app, posts, files, recorded, send };
+  return { app, posts, files, recorded, send, publisher };
 }
 
 const addMedia = (
@@ -339,5 +335,83 @@ describe('publish to Instagram and the site', () => {
       { id: expect.any(String) as string, postId: 'p' },
     ]);
     expect(call.mock.calls.length).toBe(calls);
+  });
+});
+
+describe('publish later', () => {
+  const at = '2026-12-10T18:00:00.000Z';
+  const noPause = () => Promise.resolve();
+
+  async function ready(over: Partial<PostRow> = {}, call?: IgCall) {
+    const s = setup({ rows: [row(over)], ...(call ? { call } : {}) });
+    await s.send('PATCH', '/posts/p', {
+      caption: 'On point @pacecoffeecl #worldcoffeetour',
+    });
+    await addMedia(s.send, '1.jpg', 'image/jpeg');
+    return s;
+  }
+
+  type Shown = {
+    post: { publish_at: string | null; publish_error: string | null };
+  };
+
+  it('schedules a post that is ready, and a null time takes it off', async () => {
+    const { send } = await ready();
+    const res = await send('PUT', '/posts/p/schedule', { at });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Shown).post.publish_at).toBe(at);
+    const off = await send('PUT', '/posts/p/schedule', { at: null });
+    expect(((await off.json()) as Shown).post.publish_at).toBeNull();
+  });
+
+  it('refuses a time that is not a date', async () => {
+    const { send } = await ready();
+    expect(
+      (await send('PUT', '/posts/p/schedule', { at: 'soon' })).status,
+    ).toBe(400);
+  });
+
+  it('refuses to schedule what the publish would refuse: the blockers and the voice checks', async () => {
+    const blocked = await ready({ rating: null });
+    expect(
+      (await blocked.send('PUT', '/posts/p/schedule', { at })).status,
+    ).toBe(422);
+    const { send } = await ready();
+    await send('PATCH', '/posts/p', { caption: 'A hidden gem' });
+    expect((await send('PUT', '/posts/p/schedule', { at })).status).toBe(422);
+  });
+
+  it('the runner publishes a post when its time comes, and clears the time', async () => {
+    const { send, posts, publisher } = await ready();
+    await send('PUT', '/posts/p/schedule', { at });
+    const early = await publishDue(
+      { posts, publisher },
+      { now: new Date('2026-12-10T17:59:00Z'), pause: noPause },
+    );
+    expect(early).toEqual({ published: [], failed: [], waiting: [] });
+    expect((await posts.get('p'))!.status).toBe('draft');
+    const due = await publishDue(
+      { posts, publisher },
+      { now: new Date('2026-12-10T18:05:00Z'), pause: noPause },
+    );
+    expect(due.published).toEqual(['p']);
+    const post = (await posts.get('p'))!;
+    expect(post.status).toBe('published');
+    expect(post.publish_at).toBeNull();
+    expect(post.instagram.permalink).toBe('https://www.instagram.com/p/abc/');
+  });
+
+  it('the runner keeps the reason of a failure on the post', async () => {
+    const down: IgCall = () => Promise.reject(new Error('Instagram is down'));
+    const { send, posts, publisher } = await ready({}, down);
+    await send('PUT', '/posts/p/schedule', { at });
+    const result = await publishDue(
+      { posts, publisher },
+      { now: new Date('2026-12-10T18:05:00Z'), pause: noPause },
+    );
+    expect(result.failed).toEqual(['p']);
+    const post = (await posts.get('p'))!;
+    expect(post.status).toBe('draft');
+    expect(post.publish_error).toMatch(/Instagram is down/);
   });
 });
