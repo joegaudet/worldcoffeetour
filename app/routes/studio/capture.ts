@@ -139,6 +139,15 @@ export default class StudioCaptureRoute extends Route {
             {},
           ),
         ),
+      correct: async (narrationId: string, transcript: string) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/narrations/${encodeURIComponent(narrationId)}`,
+            { transcript },
+            'PATCH',
+          ),
+        ),
       polish: async (): Promise<PolishAnswer> => {
         const { status, data } = await api<
           Omit<Extract<PolishAnswer, { ok: true }>, 'ok'> & { error?: string }

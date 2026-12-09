@@ -42,6 +42,8 @@ interface Signature {
     /** Uploads a voice take, and records it. */
     onVoice: (take: Blob) => Promise<PostResult>;
     onTranscribe: (narrationId: string) => Promise<PostResult>;
+    /** Saves a correction of what a take said. */
+    onTranscript?: (narrationId: string, text: string) => Promise<PostResult>;
     onPolish: () => Promise<PolishAnswer>;
     onSave: (fields: Partial<PostFields>) => Promise<PostResult>;
     onPublish: () => Promise<PublishAnswer>;
@@ -118,6 +120,7 @@ export default class CapturePage extends Component<Signature> {
   @tracked story: string;
   @tracked rating: string;
   @tracked busy = false;
+  @tracked polishing = false;
   @tracked published: boolean;
   @tracked step: Step = 'shoot';
   /** The seconds left before the post goes out on its own; null when no countdown runs. */
@@ -464,8 +467,21 @@ export default class CapturePage extends Component<Signature> {
   }
 
   get canPolish(): boolean {
-    return !this.busy && this.post.narrations.some((n) => n.transcript);
+    return (
+      !this.busy &&
+      !this.polishing &&
+      this.post.narrations.some((n) => n.transcript)
+    );
   }
+
+  /** A correction of what a take said: saved when the box loses the focus. */
+  #correcting: Promise<unknown> = Promise.resolve();
+  correct = (id: string, event: Event) => {
+    const text = (event.target as HTMLTextAreaElement).value;
+    const save = this.args.onTranscript?.(id, text);
+    if (!save) return;
+    this.#correcting = save.then((result) => this.#took(result));
+  };
 
   get edits() {
     return (this.polish?.edits ?? []).map((e, i) => ({
@@ -579,10 +595,13 @@ export default class CapturePage extends Component<Signature> {
   };
 
   runPolish = async () => {
-    this.busy = true;
+    this.polishing = true;
+    this.message = 'Polishing in your voice. It takes up to a minute.';
+    await this.#correcting;
+    const answer = await this.args.onPolish().finally(() => {
+      this.polishing = false;
+    });
     this.message = '';
-    const answer = await this.args.onPolish();
-    this.busy = false;
     if (!answer.ok) {
       this.message = answer.message;
       return;
@@ -915,6 +934,15 @@ export default class CapturePage extends Component<Signature> {
                         {{on "click" (fn this.transcribe t.id)}}
                       >Transcribe</button>
                     {{/if}}
+                    {{#if t.transcript}}
+                      <textarea
+                        class="capture-transcript"
+                        rows="4"
+                        aria-label="What you said in take {{t.n}}"
+                        value={{t.transcript}}
+                        {{on "change" (fn this.correct t.id)}}
+                      ></textarea>
+                    {{/if}}
                   </li>
                 {{/each}}
               </ul>
@@ -922,7 +950,20 @@ export default class CapturePage extends Component<Signature> {
 
             {{#if this.polish}}
               <div class="capture-card capture-script">
-                <p class="capture-script-text">{{this.caption}}</p>
+                <label class="capture-field">Caption
+                  <textarea
+                    rows="4"
+                    value={{this.caption}}
+                    {{on "input" this.setCaption}}
+                  ></textarea>
+                </label>
+                <label class="capture-field">Story
+                  <textarea
+                    rows="6"
+                    value={{this.story}}
+                    {{on "input" this.setStory}}
+                  ></textarea>
+                </label>
                 <ul class="capture-edits" data-testid="capture-edits">
                   {{#each this.edits as |e|}}
                     <li class={{if e.rejected "is-rejected"}}>
@@ -952,9 +993,10 @@ export default class CapturePage extends Component<Signature> {
             <button
               type="button"
               class="text-button"
+              data-testid="capture-polish"
               disabled={{if this.canPolish false true}}
               {{on "click" this.runPolish}}
-            >Polish my narration</button>
+            >{{if this.polishing "Polishing…" "Polish my narration"}}</button>
             {{#if this.message}}
               <p role="status" class="capture-note">{{this.message}}</p>
             {{/if}}

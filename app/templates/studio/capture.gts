@@ -17,6 +17,7 @@ const Capture: TOC<{
       @onMedia={{m.media}}
       @onVoice={{m.voice}}
       @onTranscribe={{m.transcribe}}
+      @onTranscript={{m.correct}}
       @onPolish={{m.polish}}
       @onSave={{m.save}}
       @onPublish={{m.publish}}
