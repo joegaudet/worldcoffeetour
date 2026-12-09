@@ -494,3 +494,20 @@ describe('the credentials of a user', () => {
     expect(res.headers.get('location')).toMatch(/^\/studio\/login/);
   });
 });
+
+describe('a post route with no such post', () => {
+  it('answers 404 before the handler runs, for each role', async () => {
+    const { add, signIn, call, joe } = await setup();
+    await add('bo', 'moderator');
+    const bo = await signIn('bo');
+    for (const cookie of [joe, bo]) {
+      expect(
+        (await call(cookie, 'POST', '/posts/no-such-post/photos/token', {}))
+          .status,
+      ).toBe(404);
+      expect(
+        (await call(cookie, 'POST', '/posts/no-such-post/polish')).status,
+      ).toBe(404);
+    }
+  });
+});

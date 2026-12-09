@@ -177,23 +177,22 @@ export function createStudioApi({
       await next();
     };
   /**
-   * Checks `action` on the post of `:id`, with its author and status (the rule editor-own-post).
-   * With no such post, the handler answers 404.
+   * Checks `action` on the post of `:id`, with its author, status and source (the rule
+   * editor-own-post). With no such post, it answers 404 and the handler does not run.
    */
   const allowPost =
     (action: 'update' | 'publish'): MiddlewareHandler =>
     async (c, next) => {
       // shortcut: the handler loads the post again; pass it on when a request needs fewer queries.
       const post = await posts.get(c.req.param('id') ?? '');
-      if (post) {
-        const outcome = await authorize(
-          authz,
-          c.var.principal,
-          action,
-          postResource(post),
-        );
-        if (outcome.status !== 200) return deny(c, outcome);
-      }
+      if (!post) return notFound(c);
+      const outcome = await authorize(
+        authz,
+        c.var.principal,
+        action,
+        postResource(post),
+      );
+      if (outcome.status !== 200) return deny(c, outcome);
       await next();
     };
   /** A post with what it needs, and what the principal can do with it (for the buttons). */
