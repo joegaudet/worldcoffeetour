@@ -5,46 +5,72 @@ import { render } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import StudioShell from '../../../studio/studio-shell';
 import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
+import {
+  allowStudio,
+  OWNER_PAGES,
+  resetStudioAuthz,
+} from 'worldcoffeetour/tests/helpers/studio-authz';
+
+const JOE = { username: 'joe', name: 'Joe Gaudet', role: 'owner' } as const;
+const BO = { username: 'bo', name: null, role: 'moderator' } as const;
 
 module('Integration | Studio | shell', function (hooks) {
   setupRenderingTest(hooks);
 
   hooks.beforeEach(function () {
     (this.owner as ApplicationInstance).setupRouter();
+    allowStudio(...OWNER_PAGES);
   });
+  hooks.afterEach(resetStudioAuthz);
 
   test('the sidebar has the content and site groups, and the page beside it', async function (assert) {
     await render(
       <template>
-        <StudioShell @pending={{3}}><p>The page</p></StudioShell>
+        <StudioShell @pending={{3}} @user={{JOE}}><p>The page</p></StudioShell>
       </template>,
     );
     const shell = new StudioShellHarness(ember());
-    assert.deepEqual(await shell.groups(), ['Content', 'Site']);
+    assert.deepEqual(await shell.groups(), ['Content', 'Team', 'Site']);
     assert.deepEqual(await shell.links(), [
       'Posts',
       'Cafes',
       'Comments 3',
+      'Users',
       'The tour',
     ]);
     assert.strictEqual(await shell.page(), 'The page');
   });
 
   test('no badge when no comment waits', async function (assert) {
-    await render(<template><StudioShell @pending={{0}} /></template>);
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
     const shell = new StudioShellHarness(ember());
     assert.true((await shell.links()).includes('Comments'));
   });
 
   test('the user menu in the footer has the passkeys, the tour and sign out', async function (assert) {
-    await render(<template><StudioShell @pending={{0}} /></template>);
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
     const shell = new StudioShellHarness(ember());
-    assert.strictEqual(await shell.user(), 'joe Studio');
+    assert.strictEqual(await shell.user(), 'joe Owner');
     assert.deepEqual(await shell.openUserMenu(), [
       'Passkeys',
       'The tour',
       'Sign out',
     ]);
     assert.strictEqual(await shell.signOutAction(), '/studio/logout');
+  });
+
+  test('a moderator sees only the comments, and the name and role of the user', async function () {
+    allowStudio('read:comment');
+    await render(
+      <template><StudioShell @pending={{2}} @user={{BO}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await shell.groups.should.eql(['Content', 'Site']);
+    await shell.links.should.eql(['Comments 2', 'The tour']);
+    await shell.user.should.equal('bo Moderator');
   });
 });

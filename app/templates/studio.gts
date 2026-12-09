@@ -9,6 +9,7 @@ const Studio: TOC<{
 }> = <template>
   <@model.StudioShell
     @pending={{@controller.studioCounts.pending}}
+    @user={{@controller.user}}
   >{{outlet}}</@model.StudioShell>
 </template>;
 

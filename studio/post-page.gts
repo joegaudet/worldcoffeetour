@@ -142,8 +142,12 @@ export default class PostPage extends Component<Signature> {
     return STATUS_LABEL[this.post.status];
   }
 
+  /** The status buttons that the user can use: the server checks again. */
   get actions() {
-    return ACTIONS[this.post.status];
+    const { update, publish } = this.post.can;
+    return ACTIONS[this.post.status].filter((a) =>
+      isPublish(a.to) ? publish : update,
+    );
   }
 
   get blocked(): boolean {
@@ -284,6 +288,10 @@ export default class PostPage extends Component<Signature> {
             >{{a.label}}</Button>
           {{/each}}
         </div>
+        {{#unless this.post.can.update}}
+          <p class="muted studio-hint" data-testid="post-read-only">You can read
+            this post. Only its author or an owner can change it.</p>
+        {{/unless}}
         {{#if this.blocked}}
           <p class="muted studio-hint">To publish, give the post a title, a
             rating, and a cafe with a pin, a city, a country and a continent.</p>
@@ -298,6 +306,8 @@ export default class PostPage extends Component<Signature> {
           @submitText="Save"
           @onSubmit={{this.submit}}
           @disabled={{this.busy}}
+          @readonly={{if this.post.can.update false true}}
+          @noSubmit={{if this.post.can.update false true}}
           class="studio-form"
           as |s form|
         >
@@ -305,21 +315,23 @@ export default class PostPage extends Component<Signature> {
           <span hidden {{this.keepForm form}}></span>
         </SchemaForm>
 
-        <aside class="studio-post-side">
-          <CafePicker
-            @cafe={{this.post.cafe}}
-            @onSearch={{@onSearchCafes}}
-            @onPick={{this.pickCafe}}
-            @onNew={{this.newCafe}}
-          />
-          <PhotosPanel
-            @photos={{this.post.photos}}
-            @onOrder={{this.orderPhotos}}
-            @onCaption={{this.captionPhoto}}
-            @onRemove={{this.removePhoto}}
-            @onUpload={{this.uploadPhotos}}
-          />
-        </aside>
+        {{#if this.post.can.update}}
+          <aside class="studio-post-side">
+            <CafePicker
+              @cafe={{this.post.cafe}}
+              @onSearch={{@onSearchCafes}}
+              @onPick={{this.pickCafe}}
+              @onNew={{this.newCafe}}
+            />
+            <PhotosPanel
+              @photos={{this.post.photos}}
+              @onOrder={{this.orderPhotos}}
+              @onCaption={{this.captionPhoto}}
+              @onRemove={{this.removePhoto}}
+              @onUpload={{this.uploadPhotos}}
+            />
+          </aside>
+        {{/if}}
       </div>
     </article>
   </template>
