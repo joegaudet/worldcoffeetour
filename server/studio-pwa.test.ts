@@ -4,7 +4,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createServer } from './app';
 import { memoryStore } from './community-store';
-import type { Repo } from './data';
 
 const env = {
   STUDIO_PASSWORD: 'pw-for-tests',
