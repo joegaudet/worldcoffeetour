@@ -10,6 +10,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { PHOTO_KEY } from '../server/photo-rules.ts';
 import { closePools, connect } from '../server/sql.ts';
 
 const BLOB = 'https://[a-z0-9]+\\.public\\.blob\\.vercel-storage\\.com/';
@@ -29,6 +30,12 @@ export async function copyObjects(
   urls,
   { has, download, put, log, dryRun = false },
 ) {
+  // A key that the route refuses would be a broken photo after the change of its URL.
+  const refused = urls.map(keyOf).filter((key) => !PHOTO_KEY.test(key));
+  if (refused.length)
+    throw new Error(
+      `The /photos route refuses these keys: ${refused.join(', ')}`,
+    );
   const counts = { copied: 0, skipped: 0 };
   for (const url of urls) {
     const key = keyOf(url);

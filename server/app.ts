@@ -16,6 +16,7 @@ import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
 import { memoryPosts, type PostsStore } from './posts-store';
 import type { PhotoFiles } from './blob-files';
+import { PHOTO_KEY } from './photo-rules';
 import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import type { IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
@@ -202,14 +203,7 @@ export function createServer({
   // from the bucket. The signed URL stays the same for its hour, so the redirect can stay an hour.
   app.get('/photos/*', async (c) => {
     const key = c.req.path.slice('/photos/'.length);
-    // The two folders of the store: posts/<id>/ (the studio) and photos/<slug>/ (the first import).
-    if (
-      !files?.signedUrl ||
-      !/^(posts|photos)\/[\p{L}\p{N}_-]+\/[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)*$/u.test(
-        key,
-      )
-    )
-      return c.notFound();
+    if (!files?.signedUrl || !PHOTO_KEY.test(key)) return c.notFound();
     c.header('Cache-Control', 'public, max-age=3600');
     return c.redirect(await files.signedUrl(key), 302);
   });

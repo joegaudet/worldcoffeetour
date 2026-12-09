@@ -38,3 +38,11 @@ export const UPLOAD_RULES: Record<
 /** The media type without its parameters: `audio/webm;codecs=opus` → `audio/webm`. */
 export const baseType = (type: string) =>
   type.split(';')[0]!.trim().toLowerCase();
+
+/**
+ * A key in the photo bucket that the /photos route serves (server/app.ts): posts/<id>/<name>
+ * (the studio) or photos/<slug>/<name> (the first import). Letters with accents are allowed.
+ * scripts/copy-blob-to-bucket.mjs refuses to copy a key that does not match.
+ */
+export const PHOTO_KEY =
+  /^(posts|photos)\/[\p{L}\p{N}_-]+\/[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)*$/u;

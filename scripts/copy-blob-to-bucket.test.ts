@@ -62,6 +62,18 @@ describe('the copy of the Blob files to the bucket', () => {
     expect(io.put).not.toHaveBeenCalled();
   });
 
+  it('stops before it writes when a key is one that the /photos route refuses', async () => {
+    const io = fakes([]);
+    await expect(
+      copyObjects([`${BLOB}/posts/p1/b.jpg`, `${BLOB}/misc/a%20b.jpg`], {
+        ...io,
+        dryRun: true,
+      }),
+    ).rejects.toThrow('The /photos route refuses these keys: misc/a b.jpg');
+    expect(io.has).not.toHaveBeenCalled();
+    expect(io.put).not.toHaveBeenCalled();
+  });
+
   it('stops at a file that it cannot download', async () => {
     const io = fakes([]);
     await expect(
