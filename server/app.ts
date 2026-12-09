@@ -52,14 +52,14 @@ const TOUR_TTL_MS = 60_000;
  * The page of the studio app: the theme, the styles and the app script, and a body with only the
  * authz decisions of the user (`<!--decisions-->`, see `withDecisions`).
  */
-function studioShell(assets: ServerOptions['assets'], rum: string): string {
+function studioShell(assets: ServerOptions['assets']): string {
   const styles = (assets?.styles ?? [])
     .map((href) => `<link rel="stylesheet" href="${href}">`)
     .join('');
   const scripts = (assets?.scripts ?? [])
     .map((src) => `<script type="module" src="${src}"></script>`)
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}${rum}</head><body><!--decisions-->${scripts}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}</head><body><!--decisions-->${scripts}</body></html>`;
 }
 
 /** JSON in a script tag: a `<` in a user name cannot end the script. */
@@ -228,7 +228,8 @@ export function createServer({
     }),
   );
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
-  const shell = studioShell(assets, rumTag(env));
+  // No RUM in the studio: its pages show the data of the team (reader pages only).
+  const shell = studioShell(assets);
   const studioPage = async (c: Context) =>
     c.html(
       withDecisions(

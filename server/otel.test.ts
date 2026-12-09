@@ -55,7 +55,8 @@ describe('server monitoring', () => {
       .use(requestSpans(otel, after))
       .get('/coffee/:slug', (c) => c.text('ok'))
       .get('/boom', () => {
-        throw new Error('The cup broke');
+        // As a database error: its text can hold the values of a row.
+        throw new Error('The cup broke: Key (email)=(ana@example.com)');
       });
     expect((await app.request('/coffee/le-k')).status).toBe(200);
     expect((await app.request('/boom')).status).toBe(500);
@@ -71,6 +72,15 @@ describe('server monitoring', () => {
     });
     expect(boom?.status.code).toBe(2); // ERROR
     expect(boom?.events.map((e) => e.name)).toContain('exception');
+    // The type and a safe message, never the text of the error (it can hold data).
+    const exception = boom?.events.find((e) => e.name === 'exception');
+    expect(exception?.attributes).toMatchObject({
+      'exception.type': 'Error',
+      'exception.message': 'GET /boom failed',
+    });
+    expect(
+      JSON.stringify([boom?.attributes, boom?.events, boom?.status]),
+    ).not.toContain('ana@example.com');
   });
 
   it('gives `after` a promise that does not reject when the collector refuses the export', async () => {
@@ -124,7 +134,7 @@ describe('server monitoring', () => {
     expect(spans[0]?.spanContext().traceId).toBe(trace);
   });
 
-  it('puts the RUM script in the reader pages and the studio only when the URL is set', async () => {
+  it('puts the RUM script in the reader pages only when the URL is set, and never in the studio', async () => {
     const env = {
       STUDIO_PASSWORD: 'pw',
       STUDIO_API_TOKEN: 'token',
@@ -158,6 +168,7 @@ describe('server monitoring', () => {
     const studio = await app.request('/studio', {
       headers: { authorization: 'Bearer token' },
     });
-    expect(await studio.text()).toContain('/islands/rum.js');
+    expect(studio.status).toBe(200);
+    expect(await studio.text()).not.toContain('/islands/rum.js');
   });
 });

@@ -78,7 +78,10 @@ export function requestSpans(
               'http.route': route,
               'http.response.status_code': c.res.status,
             });
-            if (c.error) span.recordException(c.error);
+            if (c.error)
+              span.recordException(
+                safeException(c.error, `${c.req.method} ${route} failed`),
+              );
             if (c.res.status >= 500)
               span.setStatus({ code: SpanStatusCode.ERROR });
           } finally {
@@ -89,6 +92,24 @@ export function requestSpans(
         },
       ),
     );
+}
+
+/**
+ * The error as the span keeps it: its type, a message with no data, and the stack frames. The
+ * text of an error (for example of Postgres) can hold the values of a row, so it stays out.
+ */
+export function safeException(
+  error: Error,
+  message: string,
+): { name: string; message: string; stack: string } {
+  const frames = (error.stack ?? '')
+    .split('\n')
+    .filter((line) => /^\s+at /.test(line));
+  return {
+    name: error.name,
+    message,
+    stack: [`${error.name}: ${message}`, ...frames].join('\n'),
+  };
 }
 
 const attr = (value: string) =>
