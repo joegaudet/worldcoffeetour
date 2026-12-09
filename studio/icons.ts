@@ -222,3 +222,13 @@ export const Menu: Shape = [
   ['line', { x1: '4', x2: '20', y1: '6', y2: '6' }],
   ['line', { x1: '4', x2: '20', y1: '18', y2: '18' }],
 ];
+
+export const ArrowUp: Shape = [
+  ['path', { d: 'm5 12 7-7 7 7' }],
+  ['path', { d: 'M12 19V5' }],
+];
+
+export const ArrowDown: Shape = [
+  ['path', { d: 'M12 5v14' }],
+  ['path', { d: 'm19 12-7 7-7-7' }],
+];

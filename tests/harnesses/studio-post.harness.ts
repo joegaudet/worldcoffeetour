@@ -47,6 +47,15 @@ export const StudioPostHarness = host(
       await this.#q(role('textbox', { name: label })).fill(text);
     }
 
+    /** Whether the Save button shows the studio's Save icon (studio/form-icons.gts). */
+    async saveHasIcon(): Promise<boolean> {
+      return (
+        (await this.#q(testId('form-icon-submit'), [
+          role('button', { name: 'Save' }),
+        ]).count()) > 0
+      );
+    }
+
     async clickSave(): Promise<void> {
       await this.#q(role('button', { name: 'Save' })).click();
     }

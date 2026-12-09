@@ -39,11 +39,11 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       '@ember-formwright/ember':
-        specifier: 4.2.0
-        version: 4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
+        specifier: 4.4.0
+        version: 4.4.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
       '@ember-formwright/json-schema':
-        specifier: 4.2.0
-        version: 4.2.0(@babel/core@7.29.17)(@ember-formwright/ember@4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1)))(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+        specifier: 4.4.0
+        version: 4.4.0(@babel/core@7.29.17)(@ember-formwright/ember@4.4.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1)))(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
       '@ember-joinery/primitives':
         specifier: link:../wt-joinery-camera-field/packages/primitives
         version: link:../wt-joinery-camera-field/packages/primitives
@@ -1209,18 +1209,18 @@ packages:
   '@ember-data/rfc395-data@0.0.4':
     resolution: {integrity: sha512-tGRdvgC9/QMQSuSuJV45xoyhI0Pzjm7A9o/MVVA3HakXIImJbbzx/k/6dO9CUEQXIyS2y0fW6C1XaYOG7rY0FQ==}
 
-  '@ember-formwright/ember@4.2.0':
-    resolution: {integrity: sha512-9/tLqouAxw2fHlt2lKsWUHCbG8Ns+1q2ptj531weURkMGqLRCNw/9nr57yzPWU+Glw9Bdnphja+N7qi925jglQ==}
+  '@ember-formwright/ember@4.4.0':
+    resolution: {integrity: sha512-u+xbpQUGflw9FWIxto+n6jfwKjyzScmXbBwEnwhAIDMe2jfbTHvd0cQVb5JbuQN6+edDYPxztNNQVH219t1BFg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@glimmer/component': '>= 2.0.0'
       ember-source: '>= 6.12.0'
 
-  '@ember-formwright/json-schema@4.2.0':
-    resolution: {integrity: sha512-CNqSVSoa7uhEaUylraIIL/vIYwIImSQi+7WXt6Chvx2Jaw0hocV4PoKdsm3SffEOq9n9zy27Q0u9DOg7+KkMXQ==}
+  '@ember-formwright/json-schema@4.4.0':
+    resolution: {integrity: sha512-r11h1ECSDDHaxeRbcS0YWovh6BnUsEZn3xGESIsxSCMfcqmX2+7IMgYyfZhgKpq6NL7Es/jWzcOEdLTJJJkHIg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      '@ember-formwright/ember': ^4.2.0
+      '@ember-formwright/ember': ^4.4.0
       ember-source: '>= 6.12.0'
 
   '@ember-joinery/ember@1.1.0':
@@ -7980,7 +7980,7 @@ snapshots:
 
   '@ember-data/rfc395-data@0.0.4': {}
 
-  '@ember-formwright/ember@4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+  '@ember-formwright/ember@4.4.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))':
     dependencies:
       '@ember/test-waiters': 4.1.2
       '@embroider/addon-shim': 1.11.0
@@ -7998,10 +7998,10 @@ snapshots:
       - '@switchyard-ts/graph'
       - ember-resources
 
-  '@ember-formwright/json-schema@4.2.0(@babel/core@7.29.17)(@ember-formwright/ember@4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1)))(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))':
+  '@ember-formwright/json-schema@4.4.0(@babel/core@7.29.17)(@ember-formwright/ember@4.4.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1)))(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))':
     dependencies:
       '@cfworker/json-schema': 4.1.8
-      '@ember-formwright/ember': 4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-formwright/ember': 4.4.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))
       '@embroider/addon-shim': 1.11.0
       '@embroider/macros': 1.21.4(@babel/core@7.29.17)(@glint/template@1.11.2)
       '@sindresorhus/is': 8.1.0
