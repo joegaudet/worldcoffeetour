@@ -41,3 +41,6 @@ export interface NewStudioUser {
 export type UserResult =
   | { ok: true; user: import('../server/users-store').StudioUser }
   | { ok: false; message: string };
+
+/** The answer of a password change or a sign-out everywhere, for the account page. */
+export type AccountResult = { ok: true } | { ok: false; message: string };

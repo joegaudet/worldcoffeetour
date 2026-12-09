@@ -56,6 +56,7 @@ module('Integration | Studio | shell', function (hooks) {
     const shell = new StudioShellHarness(ember());
     assert.strictEqual(await shell.user(), 'joe Owner');
     assert.deepEqual(await shell.openUserMenu(), [
+      'Password',
       'Passkeys',
       'The tour',
       'Sign out',

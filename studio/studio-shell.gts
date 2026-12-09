@@ -91,6 +91,8 @@ export default class StudioShell extends Component<Signature> {
 
   go = (url: string) => location.assign(url);
 
+  toAccount = () => void this.router.transitionTo('studio.account');
+
   isJoe = (user: Signature['Args']['user']) => user?.username === 'joe';
   initial = (user: Signature['Args']['user']) =>
     (user?.username[0] ?? 'S').toUpperCase();
@@ -213,6 +215,11 @@ export default class StudioShell extends Component<Signature> {
                       <Icon @icon={{ChevronsUpDown}} class="studio-chevrons" />
                     </s.MenuButton>
                     <m.Content @side="top" @align="start" @sideOffset={{4}}>
+                      {{#if @user}}
+                        <m.Item @onSelect={{this.toAccount}}>
+                          <Icon @icon={{KeyRound}} />Password
+                        </m.Item>
+                      {{/if}}
                       <m.Item @onSelect={{fn this.go "/studio/passkeys"}}>
                         <Icon @icon={{KeyRound}} />Passkeys
                       </m.Item>

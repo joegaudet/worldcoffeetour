@@ -102,7 +102,7 @@ describe('GET /studio/api/comments', () => {
   });
 
   it('needs a studio session or the token', async () => {
-    const { app, auth } = await setup();
+    const { app } = await setup();
     const res = await app.request('/studio/api/comments');
     expect(res.status).not.toBe(200);
   });

@@ -212,6 +212,7 @@ export function createServer({
   app.use('/studio/*', auth.guard);
   app.route('/studio', passkeySignIn.manage);
   app.get('/studio/api/whoami', (c) => c.json({ ok: true, user: c.var.user }));
+  app.route('/studio/api', auth.me);
   app.route(
     '/studio/api',
     createStudioApi({

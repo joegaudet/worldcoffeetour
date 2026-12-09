@@ -36,7 +36,19 @@ export interface UsersStore {
    * `LastOwner` when the user is the last owner.
    */
   remove(id: string): Promise<boolean>;
+  /**
+   * The user of a session cookie, and the session epoch of the user. A cookie with another
+   * epoch is old: a password change or a sign-out everywhere ended it.
+   */
+  session(id: string): Promise<{ user: StudioUser; epoch: number } | null>;
+  /** Sets a new password hash, and ends all the sessions of the user (a new epoch). */
+  setPassword(id: string, passwordHash: string): Promise<void>;
+  /** Ends all the sessions of the user (a new epoch). */
+  endSessions(id: string): Promise<void>;
 }
+
+/** The shortest password that the studio takes. */
+export const MIN_PASSWORD = 12;
 
 /** The first owner. He signs in with STUDIO_PASSWORD while he has no password hash. */
 export const FIRST_OWNER = 'joe';
@@ -157,6 +169,20 @@ export function neonUsers(databaseUrl: string): UsersStore {
     },
     // The owner count is in the same statement as the change, so two changes at the same time
     // cannot remove the last two owners. No row: no such user, or the last owner.
+    async session(id) {
+      if (!UUID.test(id)) return null;
+      const [row] = await sql`select * from users where id = ${id}`;
+      return row
+        ? { user: toUser(row), epoch: Number(row['session_epoch']) }
+        : null;
+    },
+    async setPassword(id, passwordHash) {
+      await sql`update users set password_hash = ${passwordHash},
+        session_epoch = session_epoch + 1 where id = ${id}`;
+    },
+    async endSessions(id) {
+      await sql`update users set session_epoch = session_epoch + 1 where id = ${id}`;
+    },
     async setRole(id, role) {
       if (!UUID.test(id)) return null;
       const [row] = await sql`
@@ -185,7 +211,10 @@ export function neonUsers(databaseUrl: string): UsersStore {
 
 /** Starts with Joe as the owner (id `joe`), as the migration does. */
 export function memoryUsers(): UsersStore {
-  const users: (StudioUser & { passwordHash: string | null })[] = [
+  const users: (StudioUser & {
+    passwordHash: string | null;
+    epoch: number;
+  })[] = [
     {
       id: FIRST_OWNER,
       username: FIRST_OWNER,
@@ -193,6 +222,7 @@ export function memoryUsers(): UsersStore {
       role: 'owner',
       createdAt: new Date(0).toISOString(),
       passwordHash: null,
+      epoch: 0,
     },
   ];
   let next = 0;
@@ -210,15 +240,34 @@ export function memoryUsers(): UsersStore {
   return {
     all: () => Promise.resolve(users.map(plain)),
     get: (id) => Promise.resolve(find(id) ? plain(find(id)!) : null),
-    byUsername: (username) =>
-      Promise.resolve(
-        structuredClone(users.find((u) => u.username === username) ?? null),
-      ),
+    byUsername(username) {
+      const user = users.find((u) => u.username === username);
+      return Promise.resolve(
+        user ? { ...plain(user), passwordHash: user.passwordHash } : null,
+      );
+    },
+    session(id) {
+      const user = find(id);
+      return Promise.resolve(
+        user ? { user: plain(user), epoch: user.epoch } : null,
+      );
+    },
+    setPassword(id, passwordHash) {
+      const user = find(id);
+      if (user) Object.assign(user, { passwordHash, epoch: user.epoch + 1 });
+      return Promise.resolve();
+    },
+    endSessions(id) {
+      const user = find(id);
+      if (user) user.epoch++;
+      return Promise.resolve();
+    },
     add(user) {
       if (users.some((u) => u.username === user.username))
         return Promise.reject(new UsernameTaken(user.username));
       const added = {
         ...user,
+        epoch: 0,
         id: `user-${++next}`,
         createdAt: new Date().toISOString(),
       };

@@ -41,6 +41,7 @@ const post = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   narrations: [],
   instagram: { children: [], container: null, media: null, permalink: null },
   created_by: null,
+  source: 'studio',
   can: { update: true, publish: true },
   needs: ['title', 'rating'],
   ...over,

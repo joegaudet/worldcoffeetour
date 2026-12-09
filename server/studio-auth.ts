@@ -13,6 +13,8 @@ import {
   checkPassword,
   DUMMY_HASH,
   FIRST_OWNER,
+  hashPassword,
+  MIN_PASSWORD,
   type StudioUser,
   type UsersStore,
 } from './users-store';
@@ -171,20 +173,29 @@ export function createStudioAuth({
   salt,
   users,
 }: StudioAuthOptions) {
-  /** The user of a valid session, or null. A removed user has no session. */
+  /**
+   * The user of a valid session, or null. The cookie is `<user id>|<epoch>|<expiry>`. A removed
+   * user, an old epoch or a cookie of another format has no session.
+   */
   const sessionUser = async (c: Context) => {
     const value = await getSignedCookie(c, secret, COOKIE);
     if (typeof value !== 'string') return null;
+    const parts = value.split('|');
+    if (parts.length !== 3) return null;
+    const [userId = '', epoch, expiry] = parts;
     // The expiry is in the signed value: the browser's Max-Age alone does not end a session.
-    const [userId = '', expiry] = value.split('|');
-    return Number(expiry) > Date.now() ? users.get(userId) : null;
+    if (!(Number(expiry) > Date.now())) return null;
+    const found = await users.session(userId);
+    return found && String(found.epoch) === epoch ? found.user : null;
   };
   /** Sets the session cookie of the user: a password or a passkey sign-in passed. */
-  const startSession = (c: Context, userId: string) =>
-    setSignedCookie(
+  const startSession = async (c: Context, userId: string) => {
+    const found = await users.session(userId);
+    if (!found) throw new Error('No such user for the session.');
+    await setSignedCookie(
       c,
       COOKIE,
-      `${userId}|${Date.now() + SESSION_S * 1000}`,
+      `${userId}|${found.epoch}|${Date.now() + SESSION_S * 1000}`,
       secret,
       {
         path: HOME,
@@ -194,6 +205,7 @@ export function createStudioAuth({
         maxAge: SESSION_S,
       },
     );
+  };
   const hasToken = (c: Context) => {
     const header = c.req.header('authorization') ?? '';
     return header.startsWith('Bearer ') && same(header.slice(7), token);
@@ -269,5 +281,46 @@ export function createStudioAuth({
     return c.text('Sign in first.', 401);
   };
 
-  return { routes, guard, startSession };
+  /**
+   * The credentials of the signed-in user: mount at /studio/api after the guard. The bearer
+   * token has no user, so it gets 403.
+   */
+  const me = new Hono();
+  me.use('/me/*', async (c, next) => {
+    if (!c.var.user) return c.json({ error: 'Sign in as a user.' }, 403);
+    await next();
+  });
+
+  // A new password needs the current one. The other sessions end, and this one starts again.
+  me.post('/me/password', async (c) => {
+    const user = c.var.user!;
+    const body: unknown = await c.req.json().catch(() => null);
+    const field = (name: string) => {
+      const value =
+        body && typeof body === 'object'
+          ? (body as Record<string, unknown>)[name]
+          : undefined;
+      return typeof value === 'string' ? value : '';
+    };
+    const next = field('password');
+    if (next.length < MIN_PASSWORD)
+      return c.json(
+        { error: `The new password needs ${MIN_PASSWORD} characters or more.` },
+        400,
+      );
+    const stored = await users.byUsername(user.username);
+    if (!(await passwordOk(stored, field('current'), password)))
+      return c.json({ error: 'The current password is not correct.' }, 400);
+    await users.setPassword(user.id, await hashPassword(next));
+    await startSession(c, user.id);
+    return c.json({ ok: true });
+  });
+
+  me.post('/me/sign-out-everywhere', async (c) => {
+    await users.endSessions(c.var.user!.id);
+    deleteCookie(c, COOKIE, { path: HOME, secure: true });
+    return c.json({ ok: true });
+  });
+
+  return { routes, guard, startSession, me };
 }

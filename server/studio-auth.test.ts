@@ -267,7 +267,9 @@ describe('studio sign-in', () => {
 });
 
 describe('the password check of the sign-in', () => {
-  const check = vi.fn((_: string, __: string) => Promise.resolve(true));
+  const check = vi.fn<(password: string, hash: string) => Promise<boolean>>(
+    () => Promise.resolve(true),
+  );
   afterEach(() => check.mockClear());
 
   it('runs scrypt on a dummy hash for a user that does not exist, so the answer takes the same time', async () => {

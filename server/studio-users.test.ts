@@ -397,3 +397,100 @@ describe('the decisions in the studio page', () => {
     });
   });
 });
+
+describe('the credentials of a user', () => {
+  const NEW = 'a new password of ana';
+  const change = (
+    call: (
+      c: string,
+      m: string,
+      p: string,
+      b?: unknown,
+    ) => Response | Promise<Response>,
+    cookie: string,
+    body: unknown,
+  ) => call(cookie, 'POST', '/me/password', body);
+
+  it('a user changes the password with the current one: other sessions end, this one stays', async () => {
+    const { add, signIn, call, app } = await setup();
+    await add('ana', 'editor');
+    const here = await signIn('ana');
+    const there = await signIn('ana');
+    expect(
+      (await change(call, here, { current: 'wrong', password: NEW })).status,
+    ).toBe(400);
+    const res = await change(call, here, { current: PASSWORD, password: NEW });
+    expect(res.status).toBe(200);
+    const renewed = (res.headers.get('set-cookie') ?? '').split(';')[0]!;
+    expect(renewed).toMatch(/^wct_studio=/);
+    expect((await call(renewed, 'GET', '/whoami')).status).toBe(200);
+    const old = await app.request('/studio/comments', {
+      headers: { cookie: there },
+    });
+    expect(old.status).toBe(302);
+    expect(await signIn('ana')).toBe('');
+    expect(await signIn('ana', NEW)).toMatch(/^wct_studio=/);
+  });
+
+  it('refuses a short new password', async () => {
+    const { add, signIn, call } = await setup();
+    await add('ana', 'editor');
+    const cookie = await signIn('ana');
+    expect(
+      (await change(call, cookie, { current: PASSWORD, password: 'short' }))
+        .status,
+    ).toBe(400);
+  });
+
+  it('when Joe has a password of his own, STUDIO_PASSWORD no longer signs him in', async () => {
+    const { signIn, call, joe } = await setup();
+    const res = await change(call, joe, {
+      current: env.STUDIO_PASSWORD,
+      password: NEW,
+    });
+    expect(res.status).toBe(200);
+    expect(await signIn('joe', env.STUDIO_PASSWORD)).toBe('');
+    expect(await signIn('joe', NEW)).toMatch(/^wct_studio=/);
+  });
+
+  it('signs out everywhere: each session of the user ends', async () => {
+    const { add, signIn, call, app } = await setup();
+    await add('ana', 'editor');
+    const here = await signIn('ana');
+    const there = await signIn('ana');
+    expect((await call(here, 'POST', '/me/sign-out-everywhere')).status).toBe(
+      200,
+    );
+    for (const cookie of [here, there])
+      expect(
+        (await app.request('/studio/comments', { headers: { cookie } })).status,
+      ).toBe(302);
+  });
+
+  it('the bearer token has no password to change', async () => {
+    const { app } = await setup();
+    const res = await app.request('/studio/api/me/password', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${env.STUDIO_API_TOKEN}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ current: 'x', password: NEW }),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('refuses a cookie of the old format (an expiry, with no user and no epoch)', async () => {
+    const { app, joe } = await setup();
+    const { createHmac } = await import('node:crypto');
+    const value = String(Date.now() + 86_400_000);
+    const signature = createHmac('sha256', env.STUDIO_SESSION_SECRET)
+      .update(value)
+      .digest('base64');
+    const cookie = `wct_studio=${encodeURIComponent(`${value}.${signature}`)}`;
+    expect(joe).toMatch(/^wct_studio=/);
+    const res = await app.request('/studio/comments', { headers: { cookie } });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toMatch(/^\/studio\/login/);
+  });
+});

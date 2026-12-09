@@ -7,6 +7,7 @@ import '@meridian-ts/ember/theme.css';
 import './studio.css';
 
 export { can, currentUser } from './authz';
+export { default as AccountPage } from './account-page';
 export { default as CafePage } from './cafe-page';
 export { default as CafesPage } from './cafes-page';
 export { default as CommentsPage } from './comments-page';

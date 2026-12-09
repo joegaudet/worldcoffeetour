@@ -20,6 +20,7 @@ Router.map(function () {
     this.route('cafe', { path: '/cafes/:id' });
     this.route('comments');
     this.route('users');
+    this.route('account');
   });
   this.route('not-found', { path: '/*path' });
 });

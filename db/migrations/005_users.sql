@@ -12,6 +12,8 @@ create table users (
   name text,
   role text not null check (role in ('owner', 'editor', 'moderator')),
   password_hash text,
+  -- A new value ends each session cookie of the user (a password change, sign out everywhere).
+  session_epoch int not null default 0,
   created_at timestamptz not null default now()
 );
 

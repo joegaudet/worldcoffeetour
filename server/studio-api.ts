@@ -11,6 +11,7 @@ import {
   hashPassword,
   LastOwner,
   memoryUsers,
+  MIN_PASSWORD,
   UsernameTaken,
   type UsersStore,
 } from './users-store';
@@ -130,7 +131,6 @@ const NO_NARRATOR = 'The narration is not set up on this server.';
 
 /** A user name: lower-case letters, digits, dot, dash and underscore. */
 const USERNAME = /^[a-z0-9][a-z0-9._-]{1,31}$/;
-const MIN_PASSWORD = 12;
 
 export function createStudioApi({
   authz = studioAuthz(),
