@@ -7,6 +7,7 @@ import { LinkTo } from '@ember/routing';
 import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
 import PostActions from './post-actions';
+import StudioRailActions from './studio-rail-actions';
 import { Camera, Plus } from './icons';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
@@ -128,18 +129,20 @@ export default class PostsPage extends Component<Signature> {
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
-          {{#if @onNewCapture}}
-            <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New at
-              a cafe</Button>
-          {{/if}}
-          {{#if @onNewPost}}
-            <Button @variant="outline" {{on "click" @onNewPost}}><Icon
-                @icon={{Plus}}
-              />New post</Button>
-          {{/if}}
-          {{#if @onCheckInstagram}}
-            <InstagramCheck @onCheck={{@onCheckInstagram}} />
-          {{/if}}
+          <StudioRailActions>
+            {{#if @onNewCapture}}
+              <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New
+                at a cafe</Button>
+            {{/if}}
+            {{#if @onNewPost}}
+              <Button @variant="outline" {{on "click" @onNewPost}}><Icon
+                  @icon={{Plus}}
+                />New post</Button>
+            {{/if}}
+            {{#if @onCheckInstagram}}
+              <InstagramCheck @onCheck={{@onCheckInstagram}} />
+            {{/if}}
+          </StudioRailActions>
         </page.Actions>
       </page.Header>
       <page.Body class="studio-list-body">
@@ -153,6 +156,7 @@ export default class PostsPage extends Component<Signature> {
             {{on "input" this.search}}
           />
           <ToggleGroup
+            @spacing={{0}}
             class="studio-status"
             @type="single"
             @variant="outline"

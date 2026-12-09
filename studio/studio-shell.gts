@@ -17,6 +17,7 @@ import {
   FileText,
   Globe,
   KeyRound,
+  Menu,
   LogOut,
   MessageSquare,
   Store,
@@ -25,6 +26,7 @@ import {
 import { can } from './authz';
 import PassportStamp from '../app/components/passport-stamp';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
+import type StudioRailService from '../app/services/studio-rail';
 import type { StudioUser } from '../server/users-store';
 
 /** The pages of each group, and the kind that the user must read to see a page. */
@@ -71,6 +73,17 @@ interface Signature {
 export default class StudioShell extends Component<Signature> {
   @service declare router: RouterService;
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
+  @service('studio-rail') declare rail: StudioRailService;
+
+  /** The rail's slot for the actions of the page (studio-rail-actions.gts). */
+  railSlot = modifier((element: HTMLElement) => {
+    void Promise.resolve().then(() => {
+      if (element.isConnected) this.rail.slot = element;
+    });
+    return () => {
+      if (this.rail.slot === element) this.rail.slot = null;
+    };
+  });
 
   /** The crumb row: a page puts its breadcrumbs here (studio-crumbs.gts). */
   crumbSlot = modifier((element: HTMLElement) => {
@@ -123,7 +136,7 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
-        class="studio"
+        class="studio {{if this.rail.on 'has-rail'}}"
         data-testid="studio-shell"
         as |shell|
       >
@@ -270,7 +283,9 @@ export default class StudioShell extends Component<Signature> {
         <shell.Main>
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
-              <s.Trigger />
+              {{#unless this.rail.on}}
+                <s.Trigger />
+              {{/unless}}
               <a
                 class="studio-wordmark"
                 href="/studio"
@@ -284,6 +299,20 @@ export default class StudioShell extends Component<Signature> {
             <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
           </header>
           <div data-testid="studio-page">{{yield}}</div>
+          {{#if this.rail.on}}
+            <aside
+              class="studio-rail"
+              aria-label="Menu and actions"
+              data-testid="studio-rail"
+            >
+              <s.Trigger
+                @icon={{Menu}}
+                @label="Menu"
+                class="studio-rail-menu"
+              />
+              <div class="studio-rail-actions" {{this.railSlot}}></div>
+            </aside>
+          {{/if}}
         </shell.Main>
       </AppShell>
     </SidebarProvider>
