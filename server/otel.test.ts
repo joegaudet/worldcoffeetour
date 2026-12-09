@@ -73,6 +73,40 @@ describe('server monitoring', () => {
     expect(boom?.events.map((e) => e.name)).toContain('exception');
   });
 
+  it('gives `after` a promise that does not reject when the collector refuses the export', async () => {
+    const given: Promise<void>[] = [];
+    const refused = {
+      flush: () => Promise.reject(new Error('The collector refused')),
+    };
+    const app = new Hono()
+      .use(requestSpans(refused, (p) => given.push(p)))
+      .get('/x', (c) => c.text('ok'));
+    expect((await app.request('/x')).status).toBe(200);
+    expect(given).toHaveLength(1);
+    await expect(given[0]).resolves.toBeUndefined();
+  });
+
+  it('keeps the page up when a real exporter fails', async () => {
+    otel = startObserve(
+      { BENCHDOG_OTLP_URL: 'http://collector.test' },
+      {
+        spanExporter: {
+          export: (_: unknown, done: (r: { code: 1; error: Error }) => void) =>
+            done({ code: 1, error: new Error('503 from the collector') }),
+          shutdown: () => Promise.resolve(),
+        },
+        logExporter: noLogs,
+        batch: false,
+      },
+    )!;
+    const given: Promise<void>[] = [];
+    const app = new Hono()
+      .use(requestSpans(otel, (p) => given.push(p)))
+      .get('/x', (c) => c.text('ok'));
+    expect((await app.request('/x')).status).toBe(200);
+    await expect(given[0]).resolves.toBeUndefined();
+  });
+
   it('continues the trace of the browser (traceparent)', async () => {
     const { spans, exporter } = memoryExporter();
     otel = startObserve(

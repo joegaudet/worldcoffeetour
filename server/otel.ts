@@ -55,7 +55,7 @@ export function startObserve(
  */
 export function requestSpans(
   otel: Pick<BenchdogOtel, 'flush'>,
-  after: (exported: Promise<void>) => void = (p) => void p.catch(() => {}),
+  after: (exported: Promise<void>) => void = (p) => void p,
 ): MiddlewareHandler {
   return (c, next) =>
     withIncomingContext(Object.fromEntries(c.req.raw.headers), () =>
@@ -83,7 +83,8 @@ export function requestSpans(
               span.setStatus({ code: SpanStatusCode.ERROR });
           } finally {
             span.end();
-            after(otel.flush());
+            // A failed export must not fail the request or become an unhandled rejection.
+            after(otel.flush().catch(() => {}));
           }
         },
       ),
