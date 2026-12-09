@@ -1,7 +1,7 @@
 // The browser side of an upload: the file goes straight to Vercel Blob with a client token from
 // the studio API (server/blob-files.ts). It is in the studio chunk, not in the reader.
 import { upload } from '@vercel/blob/client';
-import type { UploadKind } from '../server/photo-rules';
+import { baseType, type UploadKind } from '../server/photo-rules';
 
 export interface UploadedPhoto {
   url: string;
@@ -29,6 +29,21 @@ async function sizeOf(file: Blob) {
   }
 }
 
+/**
+ * The options of an upload. The content type is the plain media type: the Blob token allows
+ * `audio/webm`, and MediaRecorder gives `audio/webm;codecs=opus`, which Blob refuses.
+ */
+export const uploadOptions = (
+  postId: string,
+  file: Blob,
+  kind: UploadKind,
+) => ({
+  access: 'public' as const,
+  contentType: baseType(file.type),
+  clientPayload: JSON.stringify({ kind }),
+  handleUploadUrl: `/studio/api/posts/${encodeURIComponent(postId)}/photos/token`,
+});
+
 /** Uploads a file of a post to Blob, and gives its URL. The studio API records it after. */
 export async function uploadFile(
   postId: string,
@@ -36,12 +51,11 @@ export async function uploadFile(
   name: string,
   kind: UploadKind,
 ): Promise<string> {
-  const blob = await upload(`posts/${postId}/${safeName(name)}`, file, {
-    access: 'public',
-    contentType: file.type,
-    clientPayload: JSON.stringify({ kind }),
-    handleUploadUrl: `/studio/api/posts/${encodeURIComponent(postId)}/photos/token`,
-  });
+  const blob = await upload(
+    `posts/${postId}/${safeName(name)}`,
+    file,
+    uploadOptions(postId, file, kind),
+  );
   return blob.url;
 }
 
