@@ -4,6 +4,7 @@ import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import StudioShell from '../../../studio/studio-shell';
+import StudioCrumbs from '../../../studio/studio-crumbs';
 import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
 import {
   allowStudio,
@@ -40,6 +41,30 @@ module('Integration | Studio | shell', function (hooks) {
       'The tour',
     ]);
     assert.strictEqual(await shell.page(), 'The page');
+  });
+
+  test('the top bar has the wordmark, and the crumbs of the page', async function (assert) {
+    const trail = [{ label: 'Posts', route: 'studio.index' }];
+    await render(
+      <template>
+        <StudioShell @pending={{0}} @user={{JOE}}>
+          <StudioCrumbs @trail={{trail}} @page="Cafe Ojo" />
+          <p>The page</p>
+        </StudioShell>
+      </template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    assert.strictEqual(await shell.brand(), 'World Coffee Tour Studio');
+    assert.deepEqual(await shell.crumbs(), ['Posts', 'Cafe Ojo']);
+    assert.strictEqual(await shell.page(), 'The page');
+  });
+
+  test('no crumbs when the page gives none', async function (assert) {
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    assert.deepEqual(await shell.crumbs(), []);
   });
 
   test('no badge when no comment waits', async function (assert) {

@@ -1,6 +1,7 @@
 import Component from '@glimmer/component';
 import { fn } from '@ember/helper';
 import { LinkTo } from '@ember/routing';
+import { modifier } from 'ember-modifier';
 import { service } from '@ember/service';
 import type RouterService from '@ember/routing/router-service';
 import {
@@ -22,6 +23,8 @@ import {
   Users,
 } from './icons';
 import { can } from './authz';
+import PassportStamp from '../app/components/passport-stamp';
+import type StudioCrumbsService from '../app/services/studio-crumbs';
 import type { StudioUser } from '../server/users-store';
 
 /** The pages of each group, and the kind that the user must read to see a page. */
@@ -67,6 +70,18 @@ interface Signature {
  */
 export default class StudioShell extends Component<Signature> {
   @service declare router: RouterService;
+  @service('studio-crumbs') declare crumbs: StudioCrumbsService;
+
+  /** The crumb row: a page puts its breadcrumbs here (studio-crumbs.gts). */
+  crumbSlot = modifier((element: HTMLElement) => {
+    // After the render: the page read the slot in this render, so it changes in the next one.
+    void Promise.resolve().then(() => {
+      if (element.isConnected) this.crumbs.slot = element;
+    });
+    return () => {
+      if (this.crumbs.slot === element) this.crumbs.slot = null;
+    };
+  });
 
   isActive = (route: string) =>
     route === 'studio.index'
@@ -253,9 +268,21 @@ export default class StudioShell extends Component<Signature> {
           </s.Sidebar>
         </shell.Sidebar>
         <shell.Main>
-          <div class="studio-topbar">
-            <s.Trigger />
-          </div>
+          <header class="studio-topbar" data-testid="studio-topbar">
+            <div class="studio-topbar-row">
+              <s.Trigger />
+              <a
+                class="studio-wordmark"
+                href="/studio"
+                data-testid="studio-brand"
+              >
+                <PassportStamp class="studio-wordmark-stamp" />
+                <span class="studio-wordmark-name">World Coffee Tour</span>
+                <span class="studio-wordmark-tag">Studio</span>
+              </a>
+            </div>
+            <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
+          </header>
           <div data-testid="studio-page">{{yield}}</div>
         </shell.Main>
       </AppShell>
