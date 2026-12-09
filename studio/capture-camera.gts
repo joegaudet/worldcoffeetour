@@ -19,13 +19,19 @@ interface Signature {
     onPhoto: (photo: Blob) => void;
     onClip: (clip: Blob) => void;
     onFiles: (files: File[]) => void;
+    /** The shots so far, and the uploads that are not done. */
+    count?: number;
+    /** The pictures of the last shots, in order (null: a clip with no still yet). */
+    recent?: (string | null)[];
+    /** An upload failed: the stack shows it, and its tray has "Retry". */
+    failed?: boolean;
   };
   Blocks: {
     /** Over the picture, at the top: the cafe and the step. */
     top: [];
-    /** In the sheet, above the shutter: the strip of shots. */
+    /** In the tray of the stack: the strip of shots. */
     strip: [];
-    /** At the end of the shutter row: "Next". */
+    /** At the right of the shutter: "Next". */
     next: [];
   };
 }
@@ -34,14 +40,14 @@ interface Signature {
 const HOLD_MS = 400;
 
 /**
- * The viewfinder of Option A: the camera fills the screen, and a glass sheet at the bottom has
- * the shots, PHOTO or VIDEO, the library, the shutter and "Next". Tap the shutter for a photo;
- * hold it for a clip. It uses Joinery's capture machine, not its `CameraCapture`, for its own
- * controls.
+ * The viewfinder (design B): the camera fills the screen, and the controls float on it. The
+ * stack of the last shots is at the left (a tap opens the tray, with the library), the shutter
+ * in the middle (tap for a photo, hold for a clip), and Next at the right. It uses Joinery's
+ * capture machine, not its `CameraCapture`, for its own controls.
  */
 export default class CaptureCamera extends Component<Signature> {
   readonly capture: CaptureMachine;
-  @tracked mode: 'photo' | 'video' = 'photo';
+  @tracked trayOpen = false;
   #video: HTMLVideoElement | null = null;
   #hold: ReturnType<typeof setTimeout> | undefined;
   #pressedAt = 0;
@@ -87,19 +93,25 @@ export default class CaptureCamera extends Component<Signature> {
     return this.capture.state === CaptureState.Denied;
   }
 
-  get isPhoto() {
-    return this.mode === 'photo';
-  }
-
-  get shutterLabel() {
-    if (this.isRecording) return 'Stop the clip';
-    return this.isPhoto ? 'Take photo' : 'Record a clip';
-  }
-
   get elapsed() {
     const s = this.capture.elapsed;
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
+
+  /** The last three shots, the newest on top, for the stack. */
+  get recent(): (string | null)[] {
+    return (this.args.recent ?? []).slice(-3);
+  }
+
+  get stackLabel(): string {
+    const n = this.args.count ?? 0;
+    if (this.args.failed) return 'Shots: an upload failed';
+    return n ? `${n} ${n === 1 ? 'shot' : 'shots'}` : 'Shots and the library';
+  }
+
+  toggleTray = () => {
+    this.trayOpen = !this.trayOpen;
+  };
 
   keep = modifier((video: HTMLVideoElement) => {
     this.#video = video;
@@ -110,21 +122,13 @@ export default class CaptureCamera extends Component<Signature> {
 
   start = () => this.capture.open();
 
-  photoMode = () => {
-    this.mode = 'photo';
-  };
-
-  videoMode = () => {
-    if (canRecord()) this.mode = 'video';
-  };
-
   async #photo() {
     const video = this.#video;
     if (!video || this.capture.state !== CaptureState.Live) return;
     this.args.onPhoto(await photoOf(video));
   }
 
-  /** Photo mode: a hold records a clip until the release. Video mode: a tap starts or stops. */
+  /** Tap for a photo; hold for a clip, until the release. A tap while it records stops it. */
   press = () => {
     this.#pressedAt = Date.now();
     if (!this.isLive) return;
@@ -132,13 +136,9 @@ export default class CaptureCamera extends Component<Signature> {
       this.capture.stopRecording();
       return;
     }
-    if (!this.isPhoto) {
-      this.capture.record();
-      return;
-    }
     this.#hold = setTimeout(() => {
       this.#hold = undefined;
-      this.capture.record();
+      if (canRecord()) this.capture.record();
     }, HOLD_MS);
   };
 
@@ -149,15 +149,15 @@ export default class CaptureCamera extends Component<Signature> {
       void this.#photo();
       return;
     }
-    if (this.isPhoto && this.isRecording) this.capture.stopRecording();
+    if (this.isRecording && Date.now() - this.#pressedAt > HOLD_MS)
+      this.capture.stopRecording();
   };
 
   /** A click with no press before it: the keyboard (Enter or Space). */
   clicked = () => {
     if (Date.now() - this.#pressedAt < 1000) return;
     if (this.isRecording) this.capture.stopRecording();
-    else if (this.isPhoto) void this.#photo();
-    else this.capture.record();
+    else void this.#photo();
   };
 
   chooseFiles = (event: Event) => {
@@ -209,55 +209,62 @@ export default class CaptureCamera extends Component<Signature> {
         </p>
       {{/if}}
 
-      <div class="viewfinder-sheet">
-        {{yield to="strip"}}
-        <div class="viewfinder-modes" role="group" aria-label="Mode">
+      {{#if this.trayOpen}}
+        <div
+          class="viewfinder-tray"
+          role="dialog"
+          aria-label="Shots"
+          data-testid="shot-tray"
+        >
+          {{yield to="strip"}}
           <button
             type="button"
-            class="mode-button"
-            aria-pressed={{if this.isPhoto "true" "false"}}
-            {{on "click" this.photoMode}}
-          >Photo</button>
-          <button
-            type="button"
-            class="mode-button"
-            aria-pressed={{if this.isPhoto "false" "true"}}
-            {{on "click" this.videoMode}}
-          >Video</button>
-        </div>
-        <div class="viewfinder-row">
-          <button
-            type="button"
-            class="round-button"
-            aria-label="Choose from the library"
+            class="glass-button"
             {{on "click" this.chooseFiles}}
-          ><svg viewBox="0 0 24 24" aria-hidden="true"><rect
-                x="3"
-                y="3"
-                width="18"
-                height="18"
-                rx="3"
-              /><circle cx="9" cy="9" r="2" /><path
-                d="M21 15l-5-5L5 21"
-              /></svg></button>
-          <button
-            type="button"
-            class="shutter
-              {{if this.isRecording 'is-recording'}}
-              {{if this.isPhoto 'is-photo' 'is-video'}}"
-            aria-label={{this.shutterLabel}}
-            data-testid="shutter"
-            disabled={{if this.isLive false true}}
-            {{hold this.press this.release}}
-            {{on "click" this.clicked}}
-          ><span class="shutter-dot" aria-hidden="true"></span></button>
-          {{yield to="next"}}
+          >Add from the library</button>
         </div>
-        <p class="viewfinder-hint">{{if
-            this.isPhoto
-            "Tap for a photo. Hold for a clip."
-            "Tap to start a clip, and again to stop."
-          }}</p>
+      {{/if}}
+      <div class="viewfinder-controls">
+        <button
+          type="button"
+          class="shot-stack {{if @failed 'has-failed'}}"
+          aria-label={{this.stackLabel}}
+          aria-expanded={{if this.trayOpen "true" "false"}}
+          data-testid="shot-stack"
+          {{on "click" this.toggleTray}}
+        >
+          {{#each this.recent as |shot|}}
+            <span class="shot-stack-card">{{#if shot}}<img
+                  src={{shot}}
+                  alt=""
+                />{{/if}}</span>
+          {{else}}
+            <span class="shot-stack-card is-empty"><svg
+                class="shot-stack-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              ><rect x="3" y="3" width="18" height="18" rx="3" /><circle
+                  cx="9"
+                  cy="9"
+                  r="2"
+                /><path d="M21 15l-5-5L5 21" /></svg></span>
+          {{/each}}
+          {{#if @count}}<span class="shot-stack-count">{{if
+                @failed
+                "!"
+                @count
+              }}</span>{{/if}}
+        </button>
+        <button
+          type="button"
+          class="shutter {{if this.isRecording 'is-recording'}}"
+          aria-label={{if this.isRecording "Stop the clip" "Take photo"}}
+          data-testid="shutter"
+          disabled={{if this.isLive false true}}
+          {{hold this.press this.release}}
+          {{on "click" this.clicked}}
+        ><span class="shutter-dot" aria-hidden="true"></span></button>
+        <div class="viewfinder-next">{{yield to="next"}}</div>
       </div>
       <input
         type="file"
