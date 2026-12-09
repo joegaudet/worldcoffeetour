@@ -1,0 +1,76 @@
+// The roles of the studio and what each role can do, for @benchdog-ts/authz. The users table
+// keeps one role for each user, and the role goes into the principal as a claim role. The
+// policy is in code, so there is no grant store.
+import { createAuthz, memoryEngine } from '@benchdog-ts/authz';
+import type { Policy, Resource, TracerLike } from '@benchdog-ts/authz';
+
+export const ROLES = ['owner', 'editor', 'moderator'] as const;
+export type Role = (typeof ROLES)[number];
+
+export const isRole = (r: unknown): r is Role =>
+  (ROLES as readonly unknown[]).includes(r);
+
+/**
+ * A permission is `<kind>.<action>`. The kinds are post, cafe, comment, instagram and user.
+ * The editor role does not have `post.update` or `post.publish`: the rule `editor-own-post`
+ * gives them for some posts only.
+ */
+export const POLICY: Policy = {
+  roles: {
+    owner: { permissions: ['*'], description: 'All of the studio.' },
+    editor: {
+      permissions: ['post.read', 'post.create', 'cafe.*', 'instagram.sync'],
+      description: 'Posts, cafes, photos and the Instagram sync.',
+    },
+    moderator: {
+      permissions: ['comment.*'],
+      description: 'The comments of the readers only.',
+    },
+  },
+  rules: [
+    {
+      // An editor changes a post (its fields, photos, voice takes, cafe and status) and
+      // publishes it when the editor made the post, or when the post is a draft with no
+      // author. The review skill and the Instagram sync make drafts with no author, so an
+      // editor can take one of them. A published post of another person stays as it is.
+      name: 'editor-own-post',
+      effect: 'allow',
+      permissions: ['post.update', 'post.publish'],
+      when: {
+        and: [
+          { in: ['editor', { ref: 'principal.roles' }] },
+          {
+            or: [
+              {
+                eq: [
+                  { ref: 'resource.attributes.created_by' },
+                  { ref: 'principal.id' },
+                ],
+              },
+              {
+                and: [
+                  { eq: [{ ref: 'resource.attributes.status' }, 'draft'] },
+                  { eq: [{ ref: 'resource.attributes.created_by' }, null] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+};
+
+export const studioAuthz = (tracer?: TracerLike) =>
+  createAuthz({ engine: memoryEngine(POLICY), ...(tracer ? { tracer } : {}) });
+
+/** A post as an authz resource: the rule reads its status and its author. */
+export const postResource = (post: {
+  id: string;
+  status: string;
+  created_by: string | null;
+}): Resource => ({
+  kind: 'post',
+  id: post.id,
+  attributes: { status: post.status, created_by: post.created_by },
+});
