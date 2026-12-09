@@ -1,4 +1,7 @@
 import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
+import type Owner from '@ember/owner';
+import { registerDestructor } from '@ember/destroyable';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { Badge, Button, Page, ToggleGroup } from '@ember-joinery/ember';
@@ -17,6 +20,8 @@ interface Signature {
     onCheckInstagram?: () => Promise<SyncAnswer>;
     /** Starts a cafe capture: the header action. */
     onNewCapture?: () => void;
+    /** Cards (a phone) or the table. Default: cards on a screen 640 px wide or less. */
+    layout?: 'cards' | 'table';
   };
 }
 
@@ -34,14 +39,50 @@ export const STATUS_LABEL = {
 } as const;
 
 const idOf = (post: StudioPost) => post.id;
+const eqStatus = (a: string, b: string) => a === b;
 // A cafe with no city is an import placeholder, not a real cafe yet.
 const placeOf = (post: StudioPost) =>
   post.city ? [post.city, post.country].filter(Boolean).join(', ') : 'No cafe';
 const statusOf = (post: StudioPost) => STATUS_LABEL[post.status];
 const ratingOf = (post: StudioPost) => post.rating ?? '–';
+const NARROW = '(max-width: 640px)';
 
 /** The studio home: the posts, with a filter by status and a search. */
 export default class PostsPage extends Component<Signature> {
+  @tracked narrow = false;
+
+  constructor(owner: Owner, args: Signature['Args']) {
+    super(owner, args);
+    if (typeof matchMedia === 'undefined') return;
+    const query = matchMedia(NARROW);
+    this.narrow = query.matches;
+    const change = (event: MediaQueryListEvent) =>
+      (this.narrow = event.matches);
+    query.addEventListener('change', change);
+    registerDestructor(this, () => query.removeEventListener('change', change));
+  }
+
+  get asCards(): boolean {
+    return (this.args.layout ?? (this.narrow ? 'cards' : 'table')) === 'cards';
+  }
+
+  /** The posts as the cards show them. */
+  get cards() {
+    return this.args.list.posts.map((post) => ({
+      post,
+      meta: [
+        placeOf(post),
+        post.visited,
+        post.rating
+          ? `${post.rating} ${post.rating === '1' ? 'cup' : 'cups'}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      status: statusOf(post),
+    }));
+  }
+
   get statuses() {
     return STATUSES.map((s) => ({
       ...s,
@@ -87,6 +128,7 @@ export default class PostsPage extends Component<Signature> {
             {{on "input" this.search}}
           />
           <ToggleGroup
+            class="studio-status"
             @type="single"
             @variant="outline"
             @value={{@status}}
@@ -101,95 +143,149 @@ export default class PostsPage extends Component<Signature> {
             {{/each}}
           </ToggleGroup>
         </div>
-        <div class="studio-grid">
-          <LatticeGrid
-            @data={{@list.posts}}
-            @label="Posts"
-            @getRowId={{idOf}}
-            @rowHeight={{64}}
-            as |g|
+        {{#if this.asCards}}
+          <ul
+            class="studio-post-cards"
+            aria-label="Posts"
+            data-testid="studio-post-cards"
           >
-            <g.Column
-              @id="cover"
-              @label="Photo"
-              @size={{72}}
-              @sortable={{false}}
-              @pinned="start"
-            >
-              <:cell as |c|>
-                {{#if c.data.cover}}
-                  <img
-                    class="studio-thumb"
-                    src={{c.data.cover}}
-                    alt=""
-                    loading="lazy"
-                  />
-                {{/if}}
-              </:cell>
-            </g.Column>
-            <g.Column
-              @id="title"
-              @label="Title"
-              @field="title"
-              @flex={{2}}
-              @minSize={{260}}
-              @pinned="start"
-            >
-              <:cell as |c|>
+            {{#each this.cards as |card|}}
+              <li class="studio-post-card">
                 <LinkTo
                   @route="studio.post"
-                  @model={{c.data.id}}
-                >{{c.data.title}}</LinkTo>
-              </:cell>
-            </g.Column>
-            <g.Column
-              @id="place"
-              @label="Place"
-              @value={{placeOf}}
-              @flex={{1}}
-              @minSize={{180}}
-            />
-            <g.Column
-              @id="visited"
-              @label="Visited"
-              @field="visited"
-              @size={{116}}
-            />
-            <g.Column
-              @id="rating"
-              @label="Rating"
-              @value={{ratingOf}}
-              @size={{84}}
-            />
-            <g.Column
-              @id="photos"
-              @label="Photos"
-              @field="photos"
-              @size={{84}}
-              @align="end"
-            />
-            <g.Column
-              @id="needs"
-              @label="Needs"
-              @flex={{1}}
-              @minSize={{190}}
-              @sortable={{false}}
+                  @model={{card.post.id}}
+                  class="studio-post-card-link"
+                >
+                  {{#if card.post.cover}}
+                    <img
+                      class="studio-post-card-thumb"
+                      src={{card.post.cover}}
+                      alt=""
+                      loading="lazy"
+                    />
+                  {{else}}
+                    <span
+                      class="studio-post-card-thumb is-empty"
+                      aria-hidden="true"
+                    ></span>
+                  {{/if}}
+                  <span class="studio-post-card-body">
+                    <strong
+                      class="studio-post-card-title"
+                    >{{card.post.title}}</strong>
+                    <span class="studio-post-card-meta">{{card.meta}}</span>
+                    <span class="studio-post-card-tags">
+                      <Badge
+                        @variant={{if
+                          (eqStatus card.post.status "published")
+                          "default"
+                          "outline"
+                        }}
+                      >{{card.status}}</Badge>
+                      {{#if card.post.needs.length}}
+                        <span class="studio-post-card-needs">Needs
+                          {{#each card.post.needs as |need|}}<Badge
+                              @variant="secondary"
+                            >{{need}}</Badge>
+                          {{/each}}</span>
+                      {{/if}}
+                    </span>
+                  </span>
+                </LinkTo>
+              </li>
+            {{/each}}
+          </ul>
+        {{else}}
+          <div class="studio-grid">
+            <LatticeGrid
+              @data={{@list.posts}}
+              @label="Posts"
+              @getRowId={{idOf}}
+              @rowHeight={{64}}
+              as |g|
             >
-              <:cell as |c|>
-                {{#each c.data.needs as |need|}}<Badge
-                    @variant="secondary"
-                  >{{need}}</Badge>
-                {{/each}}
-              </:cell>
-            </g.Column>
-            <g.Column
-              @id="status"
-              @label="Status"
-              @value={{statusOf}}
-              @size={{110}}
-            />
-          </LatticeGrid>
-        </div>
+              <g.Column
+                @id="cover"
+                @label="Photo"
+                @size={{72}}
+                @sortable={{false}}
+                @pinned="start"
+              >
+                <:cell as |c|>
+                  {{#if c.data.cover}}
+                    <img
+                      class="studio-thumb"
+                      src={{c.data.cover}}
+                      alt=""
+                      loading="lazy"
+                    />
+                  {{/if}}
+                </:cell>
+              </g.Column>
+              <g.Column
+                @id="title"
+                @label="Title"
+                @field="title"
+                @flex={{2}}
+                @minSize={{260}}
+                @pinned="start"
+              >
+                <:cell as |c|>
+                  <LinkTo
+                    @route="studio.post"
+                    @model={{c.data.id}}
+                  >{{c.data.title}}</LinkTo>
+                </:cell>
+              </g.Column>
+              <g.Column
+                @id="place"
+                @label="Place"
+                @value={{placeOf}}
+                @flex={{1}}
+                @minSize={{180}}
+              />
+              <g.Column
+                @id="visited"
+                @label="Visited"
+                @field="visited"
+                @size={{116}}
+              />
+              <g.Column
+                @id="rating"
+                @label="Rating"
+                @value={{ratingOf}}
+                @size={{84}}
+              />
+              <g.Column
+                @id="photos"
+                @label="Photos"
+                @field="photos"
+                @size={{84}}
+                @align="end"
+              />
+              <g.Column
+                @id="needs"
+                @label="Needs"
+                @flex={{1}}
+                @minSize={{190}}
+                @sortable={{false}}
+              >
+                <:cell as |c|>
+                  {{#each c.data.needs as |need|}}<Badge
+                      @variant="secondary"
+                    >{{need}}</Badge>
+                  {{/each}}
+                </:cell>
+              </g.Column>
+              <g.Column
+                @id="status"
+                @label="Status"
+                @value={{statusOf}}
+                @size={{110}}
+              />
+            </LatticeGrid>
+          </div>
+        {{/if}}
       </page.Body>
     </Page>
   </template>
