@@ -77,6 +77,7 @@ async function main(env, dryRun, http = globalThis.fetch) {
   const s3 = new S3Client({
     endpoint: env.AWS_ENDPOINT_URL,
     region: env.AWS_DEFAULT_REGION || 'auto',
+    forcePathStyle: env.AWS_S3_FORCE_PATH_STYLE === 'true',
     credentials: {
       accessKeyId: env.AWS_ACCESS_KEY_ID,
       secretAccessKey: env.AWS_SECRET_ACCESS_KEY,

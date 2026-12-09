@@ -25,10 +25,55 @@ function setup(http = vi.fn<(url: string) => Promise<Response>>()) {
 const SUFFIXED = /^posts\/p1\/cup-[0-9a-f]{12}\.jpg$/;
 
 describe('the photo bucket', () => {
-  it('needs all the bucket settings and the site URL', () => {
+  it('uses the bucket when all its settings are set, and Blob when none is', () => {
     expect(hasBucket(env)).toBe(true);
-    expect(hasBucket({ ...env, BUCKET: '' })).toBe(false);
-    expect(hasBucket({ ...env, SITE_URL: undefined })).toBe(false);
+    expect(hasBucket({ SITE_URL: env.SITE_URL })).toBe(false);
+    expect(hasBucket({})).toBe(false);
+  });
+
+  it('stops the start when only some bucket settings are set, and names the missing ones only', () => {
+    const partial = { ...env, BUCKET: '', AWS_SECRET_ACCESS_KEY: undefined };
+    expect(() => hasBucket(partial)).toThrow(
+      'The bucket settings are not complete. Set BUCKET, AWS_SECRET_ACCESS_KEY.',
+    );
+    expect(() => hasBucket({ ...env, SITE_URL: undefined })).toThrow(
+      'Set SITE_URL.',
+    );
+    try {
+      hasBucket(partial);
+    } catch (error) {
+      expect((error as Error).message).not.toContain(env.AWS_ACCESS_KEY_ID);
+      expect((error as Error).message).not.toContain(env.AWS_ENDPOINT_URL);
+    }
+  });
+
+  it('uses path-style URLs when AWS_S3_FORCE_PATH_STYLE is true', async () => {
+    const files = bucketFiles({ ...env, AWS_S3_FORCE_PATH_STYLE: 'true' });
+    const upload = await files.upload!(
+      'posts/p1/cup.jpg',
+      'photo',
+      'image/jpeg',
+    );
+    expect(upload.url).toBe('https://t3.storageapi.dev/wct-photos-abc123');
+    const read = new URL(await files.signedUrl!('posts/p1/cup-1.jpg'));
+    expect(read.host).toBe('t3.storageapi.dev');
+    expect(read.pathname).toBe('/wct-photos-abc123/posts/p1/cup-1.jpg');
+  });
+
+  it('gives an outside service a signed read of a file on the site, and keeps any other URL', async () => {
+    const { files } = setup();
+    const signed = new URL(
+      await files.readable!(
+        'https://worldcoffeetour.com/photos/photos/caf%C3%A9-x/1.jpg',
+      ),
+    );
+    expect(signed.host).toBe('wct-photos-abc123.t3.storageapi.dev');
+    expect(decodeURIComponent(signed.pathname)).toBe('/photos/café-x/1.jpg');
+    expect(signed.searchParams.get('X-Amz-Expires')).toBe('3600');
+    expect(signed.searchParams.get('X-Amz-Signature')).toBeTruthy();
+    expect(await files.readable!('https://cdn.instagram.com/x.jpg')).toBe(
+      'https://cdn.instagram.com/x.jpg',
+    );
   });
 
   it('gives the photos URLs on the site, under /photos', () => {

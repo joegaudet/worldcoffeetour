@@ -269,7 +269,7 @@ export function createServer({
     if (!env.CRON_SECRET || !same(header, `Bearer ${env.CRON_SECRET}`))
       return c.json({ error: 'No.' }, 401);
     if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
-    const result = await publishDue({ posts, publisher });
+    const result = await publishDue({ posts, publisher, files });
     if (result.published.length) cached = null;
     return c.json(result);
   });

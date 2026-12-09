@@ -7,7 +7,7 @@ Exploring the world through local cafés, roasters, and coffee culture. The Verc
 The site can run on Railway: a Node server, Railway Postgres and a Railway bucket. The env chooses the stores, so the same code runs on Vercel until the cutover.
 
 - **Database:** `DATABASE_URL` on a host of `neon.tech` uses the Neon HTTP driver. Any other URL uses `pg` (`server/sql.ts`).
-- **Photos:** with `BUCKET` and the `AWS_*` settings, the photos go to the bucket (`server/bucket-files.ts`). Without them, the photos go to Vercel Blob.
+- **Photos:** with `BUCKET` and the `AWS_*` settings, the photos go to the bucket (`server/bucket-files.ts`). Without them, the photos go to Vercel Blob. With only some of them, the server does not start, and its error names the missing settings. Instagram and the transcription get signed reads of the bucket, not the `/photos` redirect.
 - **Server:** `server/node.ts`. Railway cannot build from GitHub, because `@veneer-ts/*` and Joinery are `link:` dependencies. `scripts/railway-deploy.sh` builds `.railway/` here and uploads it with `railway up`.
 - **Crons:** two cron services run `cron.mjs`. It calls the cron route of the `web` service over the private network.
 
@@ -25,22 +25,23 @@ Also make a Postgres service (`Postgres`) and a bucket (`photos`). The Postgres 
 
 `web`:
 
-| Name                                                                                      | Value                                                        |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `PORT`                                                                                    | `8080`                                                       |
-| `DATABASE_URL`                                                                            | `${{Postgres.DATABASE_URL}}`                                 |
-| `SITE_URL`                                                                                | `https://worldcoffeetour.com` (the photo URLs use it)        |
-| `BUCKET`                                                                                  | `${{photos.BUCKET}}`                                         |
-| `AWS_ENDPOINT_URL`                                                                        | `${{photos.ENDPOINT}}`                                       |
-| `AWS_DEFAULT_REGION`                                                                      | `${{photos.REGION}}`                                         |
-| `AWS_ACCESS_KEY_ID`                                                                       | `${{photos.ACCESS_KEY_ID}}`                                  |
-| `AWS_SECRET_ACCESS_KEY`                                                                   | `${{photos.SECRET_ACCESS_KEY}}`                              |
-| `STUDIO_PASSWORD`, `STUDIO_API_TOKEN`, `STUDIO_SESSION_SECRET`                            | the values on Vercel                                         |
-| `IP_HASH_SALT`, `CRON_SECRET`                                                             | the values on Vercel                                         |
-| `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID`, `COMPOSIO_INSTAGRAM_ACCOUNT`, `INSTAGRAM_USER_ID` | the values on Vercel                                         |
-| `AI_GATEWAY_API_KEY`                                                                      | a key of the AI Gateway: Railway has no OIDC token of Vercel |
-| `BENCHDOG_OTLP_URL`                                                                       | the value on Vercel                                          |
-| `BENCHDOG_ENVIRONMENT`                                                                    | `production` (on Vercel, `VERCEL_ENV` gave it)               |
+| Name                                                                                      | Value                                                                        |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `PORT`                                                                                    | `8080`                                                                       |
+| `DATABASE_URL`                                                                            | `${{Postgres.DATABASE_URL}}`                                                 |
+| `SITE_URL`                                                                                | `https://worldcoffeetour.com` (the photo URLs use it)                        |
+| `BUCKET`                                                                                  | `${{photos.BUCKET}}`                                                         |
+| `AWS_ENDPOINT_URL`                                                                        | `${{photos.ENDPOINT}}`                                                       |
+| `AWS_DEFAULT_REGION`                                                                      | `${{photos.REGION}}`                                                         |
+| `AWS_ACCESS_KEY_ID`                                                                       | `${{photos.ACCESS_KEY_ID}}`                                                  |
+| `AWS_SECRET_ACCESS_KEY`                                                                   | `${{photos.SECRET_ACCESS_KEY}}`                                              |
+| `AWS_S3_FORCE_PATH_STYLE`                                                                 | `true` only if the Credentials tab of the bucket says to use path-style URLs |
+| `STUDIO_PASSWORD`, `STUDIO_API_TOKEN`, `STUDIO_SESSION_SECRET`                            | the values on Vercel                                                         |
+| `IP_HASH_SALT`, `CRON_SECRET`                                                             | the values on Vercel                                                         |
+| `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID`, `COMPOSIO_INSTAGRAM_ACCOUNT`, `INSTAGRAM_USER_ID` | the values on Vercel                                                         |
+| `AI_GATEWAY_API_KEY`                                                                      | a key of the AI Gateway: Railway has no OIDC token of Vercel                 |
+| `BENCHDOG_OTLP_URL`                                                                       | the value on Vercel                                                          |
+| `BENCHDOG_ENVIRONMENT`                                                                    | `production` (on Vercel, `VERCEL_ENV` gave it)                               |
 
 `cron-instagram` and `cron-publish`:
 

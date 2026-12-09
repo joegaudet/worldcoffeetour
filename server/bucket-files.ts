@@ -23,17 +23,33 @@ export interface BucketEnv {
   AWS_DEFAULT_REGION?: string;
   AWS_ACCESS_KEY_ID?: string;
   AWS_SECRET_ACCESS_KEY?: string;
+  /** `true` for path-style URLs (endpoint/bucket/key), which some older buckets need. */
+  AWS_S3_FORCE_PATH_STYLE?: string;
 }
 
-/** True when the server has all the settings of a bucket: then it uses the bucket, not Blob. */
-export const hasBucket = (env: BucketEnv) =>
-  Boolean(
-    env.SITE_URL &&
-    env.BUCKET &&
-    env.AWS_ENDPOINT_URL &&
-    env.AWS_ACCESS_KEY_ID &&
-    env.AWS_SECRET_ACCESS_KEY,
+const BUCKET_NAMES = [
+  'BUCKET',
+  'AWS_ENDPOINT_URL',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+] as const;
+
+/**
+ * True when the server has all the settings of a bucket: then it uses the bucket, not Blob.
+ * False when it has none. With only some, it throws with the names that are missing (never a
+ * value), so the server does not start and quietly put the photos in Blob.
+ */
+export function hasBucket(env: BucketEnv): boolean {
+  if (!BUCKET_NAMES.some((name) => env[name])) return false;
+  const missing = [...BUCKET_NAMES, 'SITE_URL' as const].filter(
+    (name) => !env[name],
   );
+  if (missing.length)
+    throw new Error(
+      `The bucket settings are not complete. Set ${missing.join(', ')}.`,
+    );
+  return true;
+}
 
 /** A signed read is good for 2 hours from the start of its hour, and the redirect for 1 hour. */
 export const READ_SECONDS = 2 * 60 * 60;
@@ -55,6 +71,7 @@ export function bucketFiles(
   const client = new S3Client({
     endpoint: env.AWS_ENDPOINT_URL ?? '',
     region: env.AWS_DEFAULT_REGION || 'auto',
+    forcePathStyle: env.AWS_S3_FORCE_PATH_STYLE === 'true',
     credentials: {
       accessKeyId: env.AWS_ACCESS_KEY_ID ?? '',
       secretAccessKey: env.AWS_SECRET_ACCESS_KEY ?? '',
@@ -86,6 +103,18 @@ export function bucketFiles(
         // The same URL for the whole hour, so the browser can keep the file in its cache.
         signingDate: new Date(Math.floor(now.getTime() / HOUR) * HOUR),
       }),
+    // A fresh signature (not the one of the hour): Instagram can read it for the whole hour.
+    readable: (url) =>
+      url.startsWith(`${base}/`)
+        ? getSignedUrl(
+            client,
+            new GetObjectCommand({
+              Bucket,
+              Key: decodeURIComponent(url.slice(base.length + 1)),
+            }),
+            { expiresIn: 60 * 60 },
+          )
+        : Promise.resolve(url),
     async remove(url) {
       if (!url.startsWith(`${base}/`)) return;
       await client.send(

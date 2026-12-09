@@ -8,6 +8,8 @@ import { memoryPosts, type PostRow } from './posts-store';
 import type { IgLedger } from './ig-sync';
 import type { IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
+import type { PhotoFiles } from './blob-files';
+import { bucketFiles } from './bucket-files';
 
 const host = 'store.public.blob.vercel-storage.com';
 const blob = (name: string) => `https://${host}/posts/p/${name}`;
@@ -50,7 +52,10 @@ function setup({
   call = finished,
   narrator,
   recordFails = 0,
+  store,
 }: {
+  /** The photo store, in place of the Blob fake. */
+  store?: PhotoFiles;
   rows?: PostRow[];
   call?: IgCall;
   narrator?: Narrator;
@@ -92,7 +97,10 @@ function setup({
       c.set('user', null);
       await next();
     })
-    .route('/', createStudioApi({ posts, files, narrator, publisher }));
+    .route(
+      '/',
+      createStudioApi({ posts, files: store ?? files, narrator, publisher }),
+    );
   const send = (method: string, path: string, body?: unknown) =>
     app.request(path, {
       method,
@@ -471,5 +479,99 @@ describe('publish later', () => {
     const post = (await posts.get('p'))!;
     expect(post.status).toBe('draft');
     expect(post.publish_error).toMatch(/Instagram is down/);
+  });
+});
+
+describe('a capture with its files in the bucket', () => {
+  const SITE = 'https://worldcoffeetour.com/photos';
+  const store = () =>
+    bucketFiles({
+      SITE_URL: 'https://worldcoffeetour.com',
+      BUCKET: 'wct-photos-abc123',
+      AWS_ENDPOINT_URL: 'https://t3.storageapi.dev',
+      AWS_ACCESS_KEY_ID: 'key-id-for-tests',
+      AWS_SECRET_ACCESS_KEY: 'secret-for-tests',
+    });
+  /** A signed read of the bucket for this file, not the /photos redirect of the site. */
+  const isSignedRead = (url: unknown, name: string) => {
+    const u = new URL(String(url));
+    return (
+      u.host === 'wct-photos-abc123.t3.storageapi.dev' &&
+      u.pathname === `/posts/p/${name}` &&
+      Boolean(u.searchParams.get('X-Amz-Signature'))
+    );
+  };
+
+  async function ready() {
+    const calls: Record<string, unknown>[] = [];
+    const call: IgCall = (tool, args) => {
+      if (tool === 'INSTAGRAM_POST_IG_USER_MEDIA') calls.push(args);
+      return finished(tool, args);
+    };
+    const s = setup({ call, store: store() });
+    await s.send('PATCH', '/posts/p', {
+      caption: 'On point @pacecoffeecl #worldcoffeetour',
+    });
+    for (const name of ['1.jpg', '2.jpg'])
+      await s.send('POST', '/posts/p/photos', {
+        url: `${SITE}/posts/p/${name}`,
+        width: 10,
+        height: 10,
+        media_type: 'image/jpeg',
+      });
+    return { ...s, calls };
+  }
+  const images = (calls: Record<string, unknown>[]) =>
+    calls.map((c) => c['image_url']).filter(Boolean);
+
+  it('gives Instagram signed reads of the bucket from the publish button', async () => {
+    const { send, calls } = await ready();
+    let res = await send('POST', '/posts/p/publish');
+    for (let i = 0; i < 10 && res.status === 202; i++)
+      res = await send('POST', '/posts/p/publish');
+    expect(res.status).toBe(200);
+    const urls = images(calls);
+    expect(urls).toHaveLength(2);
+    expect(isSignedRead(urls[0], '1.jpg')).toBe(true);
+    expect(isSignedRead(urls[1], '2.jpg')).toBe(true);
+  });
+
+  it('gives Instagram signed reads of the bucket from the runner of "Post later"', async () => {
+    const { send, posts, publisher, calls } = await ready();
+    await send('PUT', '/posts/p/schedule', { at: '2026-12-10T18:00:00Z' });
+    const due = await publishDue(
+      { posts, publisher, files: store() },
+      { now: new Date('2026-12-10T18:05:00Z'), pause: () => Promise.resolve() },
+    );
+    expect(due.published).toEqual(['p']);
+    const urls = images(calls);
+    expect(urls).toHaveLength(2);
+    expect(isSignedRead(urls[0], '1.jpg')).toBe(true);
+    expect(isSignedRead(urls[1], '2.jpg')).toBe(true);
+  });
+
+  it('gives the transcription a signed read of the voice take', async () => {
+    const transcribe = vi.fn(() => Promise.resolve('Good cup.'));
+    const narrator = {
+      transcribe,
+      polish: vi.fn(),
+    } as unknown as Narrator;
+    const { send } = setup({ narrator, store: store() });
+    const added = await send('POST', '/posts/p/narrations', {
+      url: `${SITE}/posts/p/voice-1.m4a`,
+      media_type: 'audio/mp4',
+      duration_seconds: 3,
+    });
+    const { post } = (await added.json()) as {
+      post: { narrations: { id: string }[] };
+    };
+    const res = await send(
+      'POST',
+      `/posts/p/narrations/${post.narrations[0]!.id}/transcribe`,
+    );
+    expect(res.status).toBe(200);
+    const [url, type] = transcribe.mock.calls[0] as unknown as [string, string];
+    expect(isSignedRead(url, 'voice-1.m4a')).toBe(true);
+    expect(type).toBe('audio/mp4');
   });
 });

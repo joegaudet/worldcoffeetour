@@ -17,7 +17,7 @@ import {
 } from './users-store';
 import postSchema from '../app/schema/post.json';
 import cafeSchema from '../app/schema/cafe.json';
-import { noFiles, type PhotoFiles } from './blob-files';
+import { noFiles, readableUrl, type PhotoFiles } from './blob-files';
 import { memoryStore, type CommunityStore } from './community-store';
 import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import { IgError, igStep, type IgCall } from './ig-publish';
@@ -183,6 +183,7 @@ export async function publishStep(
   posts: PostsStore,
   publisher: Publisher,
   id: string,
+  files?: PhotoFiles,
 ): Promise<Step> {
   const post = await posts.get(id);
   if (!post)
@@ -192,8 +193,15 @@ export async function publishStep(
   let ig = post.instagram;
   if (!ig.media) {
     try {
+      // Instagram reads each file itself: a bucket file needs a signed read.
+      const media = await Promise.all(
+        post.photos.map(async (m) => ({
+          ...m,
+          url: await readableUrl(files, m.url),
+        })),
+      );
       const step = await igStep(
-        { caption: post.caption, media: post.photos },
+        { caption: post.caption, media },
         ig,
         publisher,
       );
@@ -246,7 +254,11 @@ export async function publishStep(
  * Instagram state that the step saved.
  */
 export async function publishDue(
-  { posts, publisher }: { posts: PostsStore; publisher: Publisher },
+  {
+    posts,
+    publisher,
+    files,
+  }: { posts: PostsStore; publisher: Publisher; files?: PhotoFiles },
   {
     now = new Date(),
     pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
@@ -264,10 +276,10 @@ export async function publishDue(
   };
   const end = Date.now() + budgetMs;
   for (const id of await posts.due(now)) {
-    let step = await publishStep(posts, publisher, id);
+    let step = await publishStep(posts, publisher, id, files);
     while (step.kind === 'working' && Date.now() < end) {
       await pause(5000);
-      step = await publishStep(posts, publisher, id);
+      step = await publishStep(posts, publisher, id, files);
     }
     if (step.kind === 'done') {
       await posts.schedule(id, null);
@@ -653,7 +665,11 @@ export function createStudioApi({
       const take = (await posts.get(id))?.narrations.find((n) => n.id === nid);
       if (!take) return c.json({ error: 'No such voice take.' }, 404);
       try {
-        const text = await narrator.transcribe(take.url, take.media_type);
+        // The transcription reads the file itself: a bucket file needs a signed read.
+        const text = await narrator.transcribe(
+          await readableUrl(files, take.url),
+          take.media_type,
+        );
         return c.json(
           await show(
             c,
@@ -727,7 +743,7 @@ export function createStudioApi({
   // answers 202 (server/studio-api.ts publishStep).
   app.post('/posts/:id/publish', allowPost('publish'), async (c) => {
     if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
-    const step = await publishStep(posts, publisher, c.req.param('id'));
+    const step = await publishStep(posts, publisher, c.req.param('id'), files);
     if (step.kind === 'working') return c.json({ state: 'instagram' }, 202);
     if (step.kind === 'refused') return c.json(step.body, step.status);
     onChange();

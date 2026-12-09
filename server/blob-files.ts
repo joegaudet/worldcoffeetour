@@ -21,6 +21,11 @@ export interface PhotoFiles {
   ): Promise<{ url: string; fields: Record<string, string>; file: string }>;
   /** A short-lived URL that reads the file of a key (the bucket is private). */
   signedUrl?(key: string, now?: Date): Promise<string>;
+  /**
+   * The URL that an outside service (Instagram, the transcription) reads: a fresh signed read
+   * for a file of the bucket, so it does not depend on the /photos redirect. Not set: the URL.
+   */
+  readable?(url: string): Promise<string>;
   remove(url: string): Promise<void>;
   /** Copies a photo from another site (Instagram) into the store, and gives its URL. */
   copy(source: string, pathname: string): Promise<string>;
@@ -68,3 +73,7 @@ export const noFiles: PhotoFiles = {
   remove: () => Promise.resolve(),
   copy: () => Promise.reject(new Error('This server has no Blob store.')),
 };
+
+/** The URL of a file that an outside service can read (PhotoFiles.readable). */
+export const readableUrl = (files: PhotoFiles | undefined, url: string) =>
+  files?.readable ? files.readable(url) : Promise.resolve(url);
