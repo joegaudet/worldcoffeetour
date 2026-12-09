@@ -212,6 +212,17 @@ export class SlugTaken extends Error {
   }
 }
 
+/** One day of a post in the calendar of the studio: its visit, or the day it goes out. */
+export interface CalendarEntry {
+  id: string;
+  title: string;
+  status: PostStatus;
+  cover: string | null;
+  /** YYYY-MM-DD: the visit, or the day of "Post later" (UTC) for a scheduled draft. */
+  date: string;
+  kind: 'visit' | 'scheduled';
+}
+
 /** A published review, as the polish reads it for Joe's voice. */
 export interface Review {
   title: string;
@@ -278,6 +289,13 @@ export interface PostsStore {
   schedule(id: string, at: string | null): Promise<PostDetail | null>;
   /** Keeps why the runner could not publish the post. */
   setPublishError(id: string, error: string): Promise<PostDetail | null>;
+  /** Deletes the post, its photos and its voice takes (rows only). Null when no such post. */
+  remove(id: string): Promise<{ id: string } | null>;
+  /**
+   * The calendar from `from` to `to` (YYYY-MM-DD, both days in): each post that is not archived,
+   * once. A draft with a "Post later" time is on that day; the others are on the day of the visit.
+   */
+  calendar(from: string, to: string): Promise<CalendarEntry[]>;
   /** The published reviews with a caption, the newest visit first: the voice of the polish. */
   reviews(limit: number): Promise<Review[]>;
   /** The ids of the drafts whose time is at `now` or before, the oldest time first. */
@@ -366,6 +384,24 @@ const coverOf = (photos: PhotoDetail[]) => {
   const first = photos.find((p) => !isClip(p) || p.poster_url);
   return first ? (isClip(first) ? first.poster_url : first.url) : null;
 };
+
+/** The day of a post in the calendar (memory store). */
+const entryOf = (p: PostDetail): CalendarEntry => {
+  const scheduled = p.status === 'draft' && p.publish_at !== null;
+  return {
+    id: p.id,
+    title: p.title,
+    status: p.status,
+    cover: p.photos[0]?.url ?? null,
+    date: scheduled ? p.publish_at!.slice(0, 10) : p.visited_on,
+    kind: scheduled ? 'scheduled' : 'visit',
+  };
+};
+
+const sortEntries = (entries: CalendarEntry[]) =>
+  entries.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title),
+  );
 
 const toRow = (p: PostDetail): PostRow => ({
   id: p.id,
@@ -596,6 +632,23 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       const post = find(id);
       if (post) post.publish_error = error;
       return copy(post);
+    },
+    remove(id) {
+      const i = posts.findIndex((p) => p.id === id);
+      if (i < 0) return Promise.resolve(null);
+      posts.splice(i, 1);
+      cafeOf.delete(id);
+      return Promise.resolve({ id });
+    },
+    calendar(from, to) {
+      return Promise.resolve(
+        sortEntries(
+          posts
+            .filter((p) => p.status !== 'archived')
+            .map((p) => entryOf(p))
+            .filter((e) => e.date >= from && e.date <= to),
+        ),
+      );
     },
     reviews(limit) {
       return Promise.resolve(
@@ -930,6 +983,42 @@ export function neonPosts(databaseUrl: string): PostsStore {
         [id, error],
       );
       return rows.length ? get(id) : null;
+    },
+    async remove(id) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(
+        'delete from posts where id = $1 returning id',
+        [id],
+      );
+      return rows.length ? { id } : null;
+    },
+    async calendar(from, to) {
+      const rows = await sql.query(
+        `select p.id, p.title, p.status,
+          case when p.status = 'draft' and p.publish_at is not null
+            then to_char(p.publish_at at time zone 'UTC', 'YYYY-MM-DD')
+            else to_char(p.visited_on, 'YYYY-MM-DD') end as date,
+          (p.status = 'draft' and p.publish_at is not null) as scheduled,
+          (select coalesce(ph.blob_url, ph.source_url) from photos ph
+            where ph.post_id = p.id order by ph.position limit 1) as cover
+        from posts p
+        where p.status <> 'archived' and (
+          (p.status = 'draft' and p.publish_at is not null
+            and (p.publish_at at time zone 'UTC')::date between $1::date and $2::date)
+          or (not (p.status = 'draft' and p.publish_at is not null)
+            and p.visited_on between $1::date and $2::date))`,
+        [from, to],
+      );
+      return sortEntries(
+        rows.map((r) => ({
+          id: String(r['id']),
+          title: String(r['title']),
+          status: r['status'] as PostStatus,
+          cover: text(r['cover']),
+          date: String(r['date']),
+          kind: r['scheduled'] === true ? 'scheduled' : 'visit',
+        })),
+      );
     },
     async reviews(limit) {
       const rows = await sql.query(

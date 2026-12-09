@@ -189,4 +189,54 @@ module('Integration | Studio | posts page', function (hooks) {
       'Fitting that the first stop on the  in Valpo happened to be',
     );
   });
+
+  test('on a phone, each post is a card with its place, rating, status and needs', async function (assert) {
+    (this.owner as ApplicationInstance).setupRouter();
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @layout="cards"
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    await page.cards.should.deep.equal([
+      'Fitting that the first stop on the in Valpo happened to be No cafe · 2025-09-12 Draft Needs title cafe rating',
+      'WIP Coffee Valparaíso, Chile · 2025-08-29 · 5 cups Published Needs story',
+    ]);
+    const links = await page.cardLinks();
+    assert.true(links[0]!.endsWith('/studio/posts/b'), links[0]);
+    assert.dom('[data-testid="studio-posts"] [role="grid"]').doesNotExist();
+  });
+
+  test('"New post" is an action in the page header, and starts a draft', async function (assert) {
+    const noop = () => {};
+    let made = 0;
+    const newPost = () => {
+      made++;
+    };
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onNewCapture={{noop}}
+          @onNewPost={{newPost}}
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    assert.deepEqual(await page.actions(), ['New at a cafe', 'New post']);
+    await page.newPost();
+    assert.strictEqual(made, 1);
+  });
 });

@@ -37,12 +37,17 @@ interface Signature {
     onPhotoCaption: (id: string, caption: string) => Promise<PostResult>;
     onPhotoOrder: (ids: string[]) => Promise<PostResult>;
     onRemovePhoto: (id: string) => Promise<PostResult>;
+    /** Deletes the post (a draft or an archived post). Without it, no Delete. */
+    onDelete?: () => Promise<{ ok: true } | { ok: false; message: string }>;
   };
 }
 
 /** The status buttons of each status: the label and the status that it asks for. */
 const ACTIONS: Record<PostStatus, { label: string; to: PostStatus }[]> = {
-  draft: [{ label: 'Publish', to: 'published' }],
+  draft: [
+    { label: 'Publish', to: 'published' },
+    { label: 'Archive', to: 'archived' },
+  ],
   published: [
     { label: 'Unpublish', to: 'draft' },
     { label: 'Archive', to: 'archived' },
@@ -237,7 +242,37 @@ export default class PostPage extends Component<Signature> {
     ].join(' ');
   };
 
+  /** The first tap on Delete asks; the second deletes. */
+  @tracked confirming = false;
+
+  get canDelete(): boolean {
+    return (
+      Boolean(this.args.onDelete) &&
+      this.post.can.delete &&
+      this.post.status !== 'published'
+    );
+  }
+
+  remove = async () => {
+    if (!this.args.onDelete) return;
+    if (!this.confirming) {
+      this.confirming = true;
+      return;
+    }
+    this.busy = true;
+    try {
+      const answer = await this.args.onDelete();
+      if (!answer.ok) {
+        this.message = answer.message;
+        this.confirming = false;
+      }
+    } finally {
+      this.busy = false;
+    }
+  };
+
   change = async (to: PostStatus) => {
+    this.confirming = false;
     this.busy = true;
     try {
       this.#show(await this.args.onStatus(to), DONE[to]);
@@ -287,6 +322,13 @@ export default class PostPage extends Component<Signature> {
               {{on "click" (fn this.change a.to)}}
             >{{a.label}}</Button>
           {{/each}}
+          {{#if this.canDelete}}
+            <Button
+              @variant={{if this.confirming "destructive" "ghost"}}
+              disabled={{this.busy}}
+              {{on "click" this.remove}}
+            >{{if this.confirming "Delete for good" "Delete"}}</Button>
+          {{/if}}
         </div>
         {{#unless this.post.can.update}}
           <p class="muted studio-hint" data-testid="post-read-only">You can read

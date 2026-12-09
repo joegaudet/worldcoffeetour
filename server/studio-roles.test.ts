@@ -64,6 +64,7 @@ const ROWS: Row[] = [
   ['POST', '/studio/api/posts/:id/polish', POST_WRITE],
   ['POST', '/studio/api/posts/:id/publish', POST_WRITE],
   ['PUT', '/studio/api/posts/:id/schedule', POST_WRITE],
+  ['GET', '/studio/api/calendar?from=2026-01-01&to=2026-01-31', CONTENT],
   ['POST', '/studio/api/instagram/sync', CONTENT],
   ['GET', '/studio/api/comments', COMMENTS],
   ['GET', '/studio/api/comments/count', COMMENTS],
@@ -168,5 +169,20 @@ describe('the roles on each studio route', () => {
     });
     if (expected === 'deny') expect(res.status).toBe(403);
     else expect([401, 403]).not.toContain(res.status);
+  });
+});
+
+// A delete removes the post that the next actor checks, so each actor has its own world.
+describe('the roles on DELETE /studio/api/posts/:id', () => {
+  const outcome: Record<Actor, Expect> = POST_WRITE;
+  it.each(Object.entries(outcome))('%s is %s', async (actor, expected) => {
+    const world = await setup();
+    const { headers, post } = world.callers[actor as Actor];
+    const res = await world.app.request(`/studio/api/posts/${post}`, {
+      method: 'DELETE',
+      headers: { ...headers, origin: ORIGIN },
+    });
+    if (expected === 'deny') expect(res.status).toBe(403);
+    else expect(res.status).toBe(200);
   });
 });

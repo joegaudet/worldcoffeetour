@@ -10,7 +10,7 @@ export type StatusFilter = 'all' | PostStatus;
 export type StudioPostDetail = import('../server/posts-store').PostDetail & {
   needs: string[];
   /** What the signed-in user can do with this post (server/studio-policy.ts). */
-  can: { update: boolean; publish: boolean };
+  can: { update: boolean; publish: boolean; delete: boolean };
 };
 
 /** The answer of a save or a status change, for the post page. */

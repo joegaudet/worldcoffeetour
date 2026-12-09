@@ -68,6 +68,22 @@ export default class StudioIndexRoute extends Route {
         if (made.data?.post)
           void this.router.transitionTo('studio.capture', made.data.post.id);
       },
+      /** A new draft with no capture, then its editor. */
+      newPost: async () => {
+        const now = new Date();
+        const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const made = await api<{ post?: { id: string }; error?: string }>(
+          this.store,
+          '/studio/api/posts',
+          {
+            title: 'New post',
+            slug: `post-${now.toISOString().replace(/\D/g, '').slice(0, 14)}`,
+            visited_on: day,
+          },
+        );
+        if (made.data?.post)
+          void this.router.transitionTo('studio.post', made.data.post.id);
+      },
       ui: this.modelFor('studio') as typeof import('../../../studio/index'),
     };
   }

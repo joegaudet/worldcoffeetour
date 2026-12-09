@@ -21,6 +21,22 @@ export const StudioPostsHarness = host(
       return GridHarness.named(this._env, 'Posts', this._scope);
     }
 
+    /** The posts as cards (the phone layout), one line each: the text of the card. */
+    async cards(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [testId('studio-post-cards')]).texts()
+      ).map((t) => t.replace(/\s+/g, ' ').trim());
+    }
+
+    /** The links of the cards, by their names. */
+    async cardLinks(): Promise<string[]> {
+      const links = this.#q(role('link'), [testId('studio-post-cards')]);
+      const out: string[] = [];
+      for (let i = 0; i < (await links.count()); i++)
+        out.push((await links.nth(i).attribute('href')) ?? '');
+      return out;
+    }
+
     /** The status choices (radios of a Joinery toggle group), as "Label count", and which is on. */
     async statuses(): Promise<{ label: string; on: boolean }[]> {
       const out = [];
@@ -47,6 +63,10 @@ export const StudioPostsHarness = host(
 
     async newCapture(): Promise<void> {
       await this.#q(role('button', { name: 'New at a cafe' })).click();
+    }
+
+    async newPost(): Promise<void> {
+      await this.#q(role('button', { name: 'New post' })).click();
     }
 
     async search(words: string): Promise<void> {
