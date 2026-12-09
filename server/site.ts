@@ -1,76 +1,78 @@
-// The Vercel function (Node runtime, launcherType Nodejs): a (req, res) handler around Hono.
-import { getRequestListener } from '@hono/node-server';
-import { waitUntil } from '@vercel/functions';
+// The server of the site from the env, for both entries: the Vercel function (server/vercel.ts)
+// and the Node server of Railway (server/node.ts). The env chooses the stores: a Neon or a plain
+// Postgres URL (server/sql.ts), and a bucket or Vercel Blob for the photos.
 import { render } from '../app/ssr';
-import { createServer } from './app';
+import { createServer, type ServerOptions } from './app';
 import { neonRepo } from './data';
 import { neonStore } from './community-store';
 import { neonPasskeys } from './passkey-store';
 import { neonPosts } from './posts-store';
 import { blobFiles } from './blob-files';
+import { bucketFiles, hasBucket } from './bucket-files';
 import { composioSource, neonLedger, syncInstagram } from './ig-sync';
 import { composioCall } from './ig-publish';
 import { gatewayNarrator } from './narrate';
 import { neonUsers } from './users-store';
-import { startObserve } from './otel';
 
-// Benchdog Observe, when BENCHDOG_OTLP_URL is set. It starts before the first request.
-const otel = startObserve(process.env);
+export function siteServer(
+  env: NodeJS.ProcessEnv,
+  observe: Pick<ServerOptions, 'otel' | 'afterResponse'> = {},
+) {
+  const db = env.DATABASE_URL ?? '';
+  const files = hasBucket(env)
+    ? bucketFiles(env)
+    : blobFiles(env.BLOB_READ_WRITE_TOKEN ?? '');
+  const posts = neonPosts(db);
+  const { COMPOSIO_API_KEY, COMPOSIO_USER_ID, COMPOSIO_INSTAGRAM_ACCOUNT } =
+    env;
+  // Instagram through Composio, when the server has its settings.
+  const instagram =
+    COMPOSIO_API_KEY && COMPOSIO_USER_ID && COMPOSIO_INSTAGRAM_ACCOUNT
+      ? () =>
+          syncInstagram({
+            source: composioSource({
+              apiKey: COMPOSIO_API_KEY,
+              userId: COMPOSIO_USER_ID,
+              accountId: COMPOSIO_INSTAGRAM_ACCOUNT,
+              igUserId: env.INSTAGRAM_USER_ID ?? 'me',
+            }),
+            ledger: neonLedger(db),
+            posts,
+            copy: (source, pathname) => files.copy(source, pathname),
+          })
+      : undefined;
 
-const db = process.env.DATABASE_URL ?? '';
-const files = blobFiles(process.env.BLOB_READ_WRITE_TOKEN ?? '');
-const posts = neonPosts(db);
-const { COMPOSIO_API_KEY, COMPOSIO_USER_ID, COMPOSIO_INSTAGRAM_ACCOUNT } =
-  process.env;
-// Instagram through Composio, when the server has its settings.
-const instagram =
-  COMPOSIO_API_KEY && COMPOSIO_USER_ID && COMPOSIO_INSTAGRAM_ACCOUNT
-    ? () =>
-        syncInstagram({
-          source: composioSource({
+  // The publish to Instagram uses the same Composio account as the sync.
+  const publisher =
+    COMPOSIO_API_KEY && COMPOSIO_USER_ID && COMPOSIO_INSTAGRAM_ACCOUNT
+      ? {
+          call: composioCall({
             apiKey: COMPOSIO_API_KEY,
             userId: COMPOSIO_USER_ID,
             accountId: COMPOSIO_INSTAGRAM_ACCOUNT,
-            igUserId: process.env.INSTAGRAM_USER_ID ?? 'me',
           }),
+          igUserId: env.INSTAGRAM_USER_ID ?? 'me',
           ledger: neonLedger(db),
-          posts,
-          copy: (source, pathname) => files.copy(source, pathname),
-        })
-    : undefined;
+        }
+      : undefined;
 
-// The publish to Instagram uses the same Composio account as the sync.
-const publisher =
-  COMPOSIO_API_KEY && COMPOSIO_USER_ID && COMPOSIO_INSTAGRAM_ACCOUNT
-    ? {
-        call: composioCall({
-          apiKey: COMPOSIO_API_KEY,
-          userId: COMPOSIO_USER_ID,
-          accountId: COMPOSIO_INSTAGRAM_ACCOUNT,
-        }),
-        igUserId: process.env.INSTAGRAM_USER_ID ?? 'me',
-        ledger: neonLedger(db),
-      }
-    : undefined;
-
-const app = createServer({
-  render,
-  repo: neonRepo(process.env.DATABASE_URL ?? ''),
-  store: neonStore(process.env.DATABASE_URL ?? ''),
-  passkeys: neonPasskeys(process.env.DATABASE_URL ?? ''),
-  users: neonUsers(db),
-  ...(otel ? { otel, afterResponse: waitUntil } : {}),
-  posts,
-  files,
-  ...(instagram ? { instagram } : {}),
-  ...(publisher ? { publisher } : {}),
-  // The AI Gateway signs in with the OIDC token of the deployment.
-  narrator: gatewayNarrator,
-  env: process.env,
-  assets: {
-    styles: ['/scribe-palette.css', '/app.css'],
-    scripts: ['/islands/client.js'],
-  },
-});
-
-export default getRequestListener(app.fetch);
+  return createServer({
+    render,
+    repo: neonRepo(db),
+    store: neonStore(db),
+    passkeys: neonPasskeys(db),
+    users: neonUsers(db),
+    ...observe,
+    posts,
+    files,
+    ...(instagram ? { instagram } : {}),
+    ...(publisher ? { publisher } : {}),
+    // The AI Gateway signs in with the OIDC token of a Vercel deployment, else AI_GATEWAY_API_KEY.
+    narrator: gatewayNarrator,
+    env,
+    assets: {
+      styles: ['/scribe-palette.css', '/app.css'],
+      scripts: ['/islands/client.js'],
+    },
+  });
+}
