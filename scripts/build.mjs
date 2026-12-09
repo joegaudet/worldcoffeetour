@@ -13,21 +13,36 @@ import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const railway = process.argv[2] === 'railway';
-const out = '.vercel/output';
+const out = railway ? '.railway' : '.vercel/output';
 const func = join(out, 'functions', 'index.func');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'static'), { recursive: true });
 
-const ssr = (entry, outDir) =>
-  execFileSync(
-    'npx',
-    ['vite', 'build', '--ssr', entry, '--outDir', outDir, '--emptyOutDir'],
-    { stdio: 'inherit' },
-  );
-if (!railway) ssr('server/vercel.ts', func);
-execFileSync('npx', ['vite', 'build', '--config', 'vite.client.config.mjs'], {
-  stdio: 'inherit',
-});
+execFileSync(
+  'npx',
+  [
+    'vite',
+    'build',
+    '--ssr',
+    railway ? 'server/node.ts' : 'server/vercel.ts',
+    '--outDir',
+    railway ? join(out, 'server') : func,
+    '--emptyOutDir',
+  ],
+  { stdio: 'inherit' },
+);
+execFileSync(
+  'npx',
+  [
+    'vite',
+    'build',
+    '--config',
+    'vite.client.config.mjs',
+    '--outDir',
+    join(out, 'static'),
+  ],
+  { stdio: 'inherit' },
+);
 
 cpSync('public', join(out, 'static'), { recursive: true });
 cpSync('app/styles/app.css', join(out, 'static', 'app.css'));
@@ -44,18 +59,13 @@ cpSync(
 );
 
 if (railway) {
-  const dist = '.railway';
-  rmSync(dist, { recursive: true, force: true });
-  ssr('server/node.ts', join(dist, 'server'));
-  cpSync(join(out, 'static'), join(dist, 'static'), { recursive: true });
-  cpSync('scripts/cron.mjs', join(dist, 'cron.mjs'));
+  cpSync('scripts/cron.mjs', join(out, 'cron.mjs'));
   for (const file of readdirSync('railway'))
-    cpSync(join('railway', file), join(dist, file));
+    cpSync(join('railway', file), join(out, file));
   writeFileSync(
-    join(dist, 'package.json'),
+    join(out, 'package.json'),
     `${JSON.stringify({ private: true, type: 'module', engines: { node: '>= 24' } }, null, 2)}\n`,
   );
-  console.log(`built ${dist}`);
 } else {
   writeFileSync(
     join(func, '.vc-config.json'),
@@ -85,5 +95,5 @@ if (railway) {
       2,
     )}\n`,
   );
-  console.log(`built ${out}`);
 }
+console.log(`built ${out}`);
