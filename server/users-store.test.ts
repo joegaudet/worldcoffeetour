@@ -3,6 +3,7 @@ import {
   checkPassword,
   DUMMY_HASH,
   hashPassword,
+  LastOwner,
   memoryUsers,
   UsernameTaken,
 } from './users-store';
@@ -72,5 +73,21 @@ describe('the users in memory', () => {
     expect(await users.remove(bo.id)).toBe(true);
     expect(await users.get(bo.id)).toBeNull();
     expect(await users.remove(bo.id)).toBe(false);
+  });
+
+  it('refuses to demote or remove the last owner, in the same step as the change', async () => {
+    const users = memoryUsers();
+    await expect(users.setRole('joe', 'editor')).rejects.toBeInstanceOf(
+      LastOwner,
+    );
+    await expect(users.remove('joe')).rejects.toBeInstanceOf(LastOwner);
+    const al = await users.add({
+      username: 'al',
+      name: null,
+      role: 'owner',
+      passwordHash: 'h',
+    });
+    expect((await users.setRole('joe', 'editor'))?.role).toBe('editor');
+    await expect(users.remove(al.id)).rejects.toBeInstanceOf(LastOwner);
   });
 });

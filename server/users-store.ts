@@ -29,14 +29,24 @@ export interface UsersStore {
   ): Promise<(StudioUser & { passwordHash: string | null }) | null>;
   /** Throws `UsernameTaken`. */
   add(user: NewUser): Promise<StudioUser>;
-  /** Null when no user has the id. */
+  /** Null when no user has the id. Throws `LastOwner` when it would demote the last owner. */
   setRole(id: string, role: Role): Promise<StudioUser | null>;
-  /** Removes the user and the passkeys of the user. False when no user has the id. */
+  /**
+   * Removes the user and the passkeys of the user. False when no user has the id. Throws
+   * `LastOwner` when the user is the last owner.
+   */
   remove(id: string): Promise<boolean>;
 }
 
 /** The first owner. He signs in with STUDIO_PASSWORD while he has no password hash. */
 export const FIRST_OWNER = 'joe';
+
+/** The change would leave the studio with no owner. */
+export class LastOwner extends Error {
+  constructor() {
+    super('The studio needs one owner at least.');
+  }
+}
 
 export class UsernameTaken extends Error {
   constructor(username: string) {
@@ -145,17 +155,30 @@ export function neonUsers(databaseUrl: string): UsersStore {
         throw error;
       }
     },
+    // The owner count is in the same statement as the change, so two changes at the same time
+    // cannot remove the last two owners. No row: no such user, or the last owner.
     async setRole(id, role) {
       if (!UUID.test(id)) return null;
-      const [row] =
-        await sql`update users set role = ${role} where id = ${id} returning *`;
-      return row ? toUser(row) : null;
+      const [row] = await sql`
+        update users set role = ${role}
+        where id = ${id}
+          and (${role} = 'owner' or role <> 'owner'
+            or (select count(*) from users where role = 'owner') > 1)
+        returning *`;
+      if (row) return toUser(row);
+      if (await this.get(id)) throw new LastOwner();
+      return null;
     },
     async remove(id) {
       if (!UUID.test(id)) return false;
-      return (
-        (await sql`delete from users where id = ${id} returning id`).length > 0
-      );
+      const rows = await sql`
+        delete from users
+        where id = ${id}
+          and (role <> 'owner' or (select count(*) from users where role = 'owner') > 1)
+        returning id`;
+      if (rows.length) return true;
+      if (await this.get(id)) throw new LastOwner();
+      return false;
     },
   };
 }
@@ -181,6 +204,9 @@ export function memoryUsers(): UsersStore {
     createdAt,
   });
   const find = (id: string) => users.find((u) => u.id === id);
+  const lastOwner = (user: StudioUser) =>
+    user.role === 'owner' &&
+    users.filter((u) => u.role === 'owner').length === 1;
   return {
     all: () => Promise.resolve(users.map(plain)),
     get: (id) => Promise.resolve(find(id) ? plain(find(id)!) : null),
@@ -201,11 +227,15 @@ export function memoryUsers(): UsersStore {
     },
     setRole(id, role) {
       const user = find(id);
+      if (user && role !== 'owner' && lastOwner(user))
+        return Promise.reject(new LastOwner());
       if (user) user.role = role;
       return Promise.resolve(user ? plain(user) : null);
     },
     remove(id) {
       const i = users.findIndex((u) => u.id === id);
+      if (i >= 0 && lastOwner(users[i]!))
+        return Promise.reject(new LastOwner());
       if (i >= 0) users.splice(i, 1);
       return Promise.resolve(i >= 0);
     },

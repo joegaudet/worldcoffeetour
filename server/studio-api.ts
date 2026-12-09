@@ -9,6 +9,7 @@ import { authorize, deniedBody, type Authz } from '@benchdog-ts/authz';
 import { isRole, postResource, studioAuthz } from './studio-policy';
 import {
   hashPassword,
+  LastOwner,
   memoryUsers,
   UsernameTaken,
   type UsersStore,
@@ -745,12 +746,6 @@ export function createStudioApi({
     }
   });
 
-  /** True when the user is the last owner: the studio keeps one owner at least. */
-  const lastOwner = async (id: string) => {
-    const owners = (await users.all()).filter((u) => u.role === 'owner');
-    return owners.length === 1 && owners[0]!.id === id;
-  };
-
   app.patch('/users/:id', allow('update', 'user'), async (c) => {
     const id = c.req.param('id');
     const role = (await body(c))?.['role'];
@@ -759,10 +754,14 @@ export function createStudioApi({
         { error: 'The role must be owner, editor or moderator.' },
         400,
       );
-    if (role !== 'owner' && (await lastOwner(id)))
-      return c.json({ error: 'The studio needs one owner at least.' }, 409);
-    const user = await users.setRole(id, role);
-    return user ? c.json({ user }) : c.json({ error: 'No such user.' }, 404);
+    try {
+      const user = await users.setRole(id, role);
+      return user ? c.json({ user }) : c.json({ error: 'No such user.' }, 404);
+    } catch (error) {
+      if (error instanceof LastOwner)
+        return c.json({ error: error.message }, 409);
+      throw error;
+    }
   });
 
   // The posts of the removed user go to the owner who removes the user, so the rule
@@ -772,13 +771,17 @@ export function createStudioApi({
     const heir = c.var.user;
     if (!heir || heir.id === id)
       return c.json({ error: 'Another owner must remove this user.' }, 409);
-    if (await lastOwner(id))
-      return c.json({ error: 'The studio needs one owner at least.' }, 409);
     if (!(await users.get(id))) return c.json({ error: 'No such user.' }, 404);
     await posts.reassign(id, heir.id);
-    return (await users.remove(id))
-      ? c.json({ ok: true })
-      : c.json({ error: 'No such user.' }, 404);
+    try {
+      return (await users.remove(id))
+        ? c.json({ ok: true })
+        : c.json({ error: 'No such user.' }, 404);
+    } catch (error) {
+      if (error instanceof LastOwner)
+        return c.json({ error: error.message }, 409);
+      throw error;
+    }
   });
 
   return app;
