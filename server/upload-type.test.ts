@@ -1,7 +1,7 @@
 // The browser upload sends the plain media type: the Blob token allows `audio/webm`, not
 // `audio/webm;codecs=opus`, which is what MediaRecorder gives.
 import { describe, expect, it } from 'vitest';
-import { uploadOptions } from '../studio/upload';
+import { uploadOptions } from '../studio/upload-options';
 
 describe('uploadOptions', () => {
   it('sends a recorded take with its plain media type', () => {

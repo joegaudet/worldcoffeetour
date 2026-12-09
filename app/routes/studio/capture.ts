@@ -76,6 +76,7 @@ export default class StudioCaptureRoute extends Route {
               ? ui.sizeOf(body)
               : Promise.resolve({ width: null, height: null }),
             ui.uploadFile(
+              this.store,
               id,
               body,
               `${name}.${ui.extensionOf(body.type)}`,
@@ -84,7 +85,13 @@ export default class StudioCaptureRoute extends Route {
             kind === 'video' ? ui.posterOf(file) : Promise.resolve(null),
           ]);
           const poster_url = poster
-            ? await ui.uploadFile(id, poster, `${name}-poster.jpg`, 'photo')
+            ? await ui.uploadFile(
+                this.store,
+                id,
+                poster,
+                `${name}-poster.jpg`,
+                'photo',
+              )
             : null;
           return resultOf(
             await api<Answer>(this.store, `${url}/photos`, {
@@ -102,6 +109,7 @@ export default class StudioCaptureRoute extends Route {
         try {
           const [fileUrl, seconds] = await Promise.all([
             ui.uploadFile(
+              this.store,
               id,
               take,
               `voice-${stamp()}.${ui.extensionOf(take.type)}`,

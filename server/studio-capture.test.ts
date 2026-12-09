@@ -72,7 +72,7 @@ function setup({
     },
   };
   const files = {
-    host,
+    base: `https://${host}`,
     token: vi.fn((pathname: string, kind: string) =>
       Promise.resolve(`token:${kind}:${pathname}`),
     ),

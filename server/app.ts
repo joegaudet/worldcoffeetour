@@ -198,6 +198,19 @@ export function createServer({
 
   app.get('/health', (c) => c.json({ ok: true }));
 
+  // A photo in the bucket (server/bucket-files.ts): a redirect to a signed read, so the file comes
+  // from the bucket. The signed URL stays the same for its hour, so the redirect can stay an hour.
+  app.get('/photos/*', async (c) => {
+    const key = c.req.path.slice('/photos/'.length);
+    if (
+      !files?.signedUrl ||
+      !/^posts\/[\w-]+\/[A-Za-z0-9][\w-]*(\.[\w-]+)*$/.test(key)
+    )
+      return c.notFound();
+    c.header('Cache-Control', 'public, max-age=3600');
+    return c.redirect(await files.signedUrl(key), 302);
+  });
+
   // The studio: nothing behind the sign-in may stay in a cache (Vercel's edge or the browser).
   const noStore: MiddlewareHandler = async (c, next) => {
     await next();

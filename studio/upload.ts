@@ -1,21 +1,18 @@
-// The browser side of an upload: the file goes straight to Vercel Blob with a client token from
-// the studio API (server/blob-files.ts). It is in the studio chunk, not in the reader.
+// The browser side of an upload: the file goes straight to the store. With a bucket, the studio
+// API gives a signed form (server/bucket-files.ts). With Vercel Blob, the API answers 409 and the
+// Blob client gets a client token (server/blob-files.ts). It is in the studio chunk, not in the reader.
 import { upload } from '@vercel/blob/client';
+import { SkipCache } from '@warp-drive/core/types/request';
+import type Store from '../app/services/store';
+import { api } from '../app/utils/api';
 import { baseType, type UploadKind } from '../server/photo-rules';
+import { safeName, uploadOptions } from './upload-options';
 
 export interface UploadedPhoto {
   url: string;
   width: number | null;
   height: number | null;
 }
-
-/** A file name that the token route takes: lower case, letters, digits, dots and dashes. */
-export const safeName = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]+/g, '-')
-    .replace(/^[^a-z0-9]+/, '')
-    .replace(/\.{2,}/g, '.') || 'photo';
 
 /** The size of the photo as the browser shows it, or null when it cannot read it. */
 async function sizeOf(file: Blob) {
@@ -29,44 +26,65 @@ async function sizeOf(file: Blob) {
   }
 }
 
-/**
- * The options of an upload. The content type is the plain media type: the Blob token allows
- * `audio/webm`, and MediaRecorder gives `audio/webm;codecs=opus`, which Blob refuses.
- */
-export const uploadOptions = (
-  postId: string,
-  file: Blob,
-  kind: UploadKind,
-) => ({
-  access: 'public' as const,
-  contentType: baseType(file.type),
-  clientPayload: JSON.stringify({ kind }),
-  handleUploadUrl: `/studio/api/posts/${encodeURIComponent(postId)}/photos/token`,
-});
-
-/** Uploads a file of a post to Blob, and gives its URL. The studio API records it after. */
+/** Uploads a file of a post to the store, and gives its URL. The studio API records it after. */
 export async function uploadFile(
+  store: Store,
   postId: string,
   file: Blob,
   name: string,
   kind: UploadKind,
 ): Promise<string> {
-  const blob = await upload(
-    `posts/${postId}/${safeName(name)}`,
-    file,
-    uploadOptions(postId, file, kind),
-  );
-  return blob.url;
+  const pathname = `posts/${postId}/${safeName(name)}`;
+  const type = baseType(file.type);
+  const signed = await api<{
+    error?: string;
+    url: string;
+    fields: Record<string, string>;
+    file: string;
+  }>(store, `/studio/api/posts/${encodeURIComponent(postId)}/photos/upload`, {
+    pathname,
+    kind,
+    type,
+  });
+  if (signed.status === 409) {
+    const blob = await upload(
+      pathname,
+      file,
+      uploadOptions(postId, file, kind),
+    );
+    return blob.url;
+  }
+  const form = signed.data;
+  if (signed.status !== 200 || !form?.fields)
+    throw new Error(form?.error ?? `The server answered ${signed.status}.`);
+  const body = new FormData();
+  for (const [key, value] of Object.entries(form.fields))
+    body.append(key, value);
+  // The file is the last field of the form: the bucket reads no field after it.
+  body.append('file', new Blob([file], { type }));
+  try {
+    await store.requestManager.request({
+      url: form.url,
+      method: 'POST',
+      body,
+      cacheOptions: { [SkipCache]: true },
+    });
+  } catch (error) {
+    const status = (error as { status?: number }).status ?? 0;
+    throw new Error(`The bucket refused the file (${status}).`);
+  }
+  return form.file;
 }
 
-/** Uploads a photo of a post to Blob. The studio API records it after. */
+/** Uploads a photo of a post to the store. The studio API records it after. */
 export async function uploadPhoto(
+  store: Store,
   postId: string,
   file: File,
 ): Promise<UploadedPhoto> {
   const [size, url] = await Promise.all([
     sizeOf(file),
-    uploadFile(postId, file, file.name, 'photo'),
+    uploadFile(store, postId, file, file.name, 'photo'),
   ]);
   return { url, ...size };
 }

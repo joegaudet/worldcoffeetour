@@ -403,6 +403,14 @@ export function createStudioApi({
     saveCafe(c, c.req.param('id')),
   );
 
+  /** True for one file name in the folder of the post: no `..`, no other folder. */
+  const inPostFolder = (id: string, pathname: unknown): pathname is string =>
+    typeof pathname === 'string' &&
+    pathname.startsWith(`posts/${id}/`) &&
+    /^[A-Za-z0-9][\w-]*(\.[\w-]+)*$/.test(
+      pathname.slice(`posts/${id}/`.length),
+    );
+
   // The upload of a photo: @vercel/blob/client asks for a token for one file in the folder of
   // the post. Blob checks the type and the size (server/blob-files.ts).
   app.post('/posts/:id/photos/token', allowPost('update'), async (c) => {
@@ -411,18 +419,42 @@ export function createStudioApi({
     const payload = event?.['payload'] as
       { pathname?: unknown; clientPayload?: unknown } | undefined;
     const pathname = payload?.pathname;
-    const folder = `posts/${id}/`;
     if (
       event?.['type'] !== 'blob.generate-client-token' ||
-      typeof pathname !== 'string' ||
-      !pathname.startsWith(folder) ||
-      !/^[A-Za-z0-9][\w-]*(\.[\w-]+)*$/.test(pathname.slice(folder.length))
+      !inPostFolder(id, pathname)
     )
-      return c.json({ error: `Upload one file to ${folder}<name>.` }, 400);
+      return c.json({ error: `Upload one file to posts/${id}/<name>.` }, 400);
     if (!(await posts.get(id))) return notFound(c);
     return c.json({
       clientToken: await files.token(pathname, kindOf(payload?.clientPayload)),
     });
+  });
+
+  // The upload to a bucket (server/bucket-files.ts): a signed form for one file in the folder of
+  // the post. The policy of the form makes the bucket check the type and the size. With Blob,
+  // 409 tells the browser to use the Blob client (studio/upload.ts).
+  app.post('/posts/:id/photos/upload', allowPost('update'), async (c) => {
+    const id = c.req.param('id');
+    if (!files.upload)
+      return c.json({ error: 'This store takes Blob client uploads.' }, 409);
+    const input = await body(c);
+    const pathname = input?.['pathname'];
+    const kind = input?.['kind'];
+    const type = typeof input?.['type'] === 'string' ? input['type'] : '';
+    if (
+      !inPostFolder(id, pathname) ||
+      typeof kind !== 'string' ||
+      !(kind in UPLOAD_RULES) ||
+      !UPLOAD_RULES[kind as UploadKind].types.includes(type)
+    )
+      return c.json(
+        {
+          error: `Upload one file to posts/${id}/<name>, with a media type of its kind.`,
+        },
+        400,
+      );
+    if (!(await posts.get(id))) return notFound(c);
+    return c.json(await files.upload(pathname, kind as UploadKind, type));
   });
 
   app.post('/posts/:id/photos', allowPost('update'), async (c) => {
@@ -431,8 +463,8 @@ export function createStudioApi({
     const url = typeof input?.['url'] === 'string' ? input['url'] : '';
     const caption = captionOf(input?.['caption']);
     const inFolder = (u: string) =>
-      files.host !== '' &&
-      u.startsWith(`https://${files.host}/posts/${id}/`) &&
+      files.base !== '' &&
+      u.startsWith(`${files.base}/posts/${id}/`) &&
       !u.includes('..');
     const mediaType =
       typeof input?.['media_type'] === 'string'
@@ -509,7 +541,7 @@ export function createStudioApi({
     onChange();
     // Only a file of the studio store is deleted. A failed delete leaves a file with no photo,
     // which is better than a photo with no file.
-    if (files.host && removed.url.startsWith(`https://${files.host}/`))
+    if (files.base && removed.url.startsWith(`${files.base}/`))
       await files.remove(removed.url).catch((error: unknown) => {
         console.error('The Blob delete failed', removed.url, error);
       });
@@ -552,8 +584,8 @@ export function createStudioApi({
         ? baseType(input['media_type'])
         : '';
     if (
-      !files.host ||
-      !url.startsWith(`https://${files.host}/posts/${id}/`) ||
+      !files.base ||
+      !url.startsWith(`${files.base}/posts/${id}/`) ||
       url.includes('..') ||
       !AUDIO_TYPES.includes(type) ||
       !isSize(input?.['duration_seconds'])

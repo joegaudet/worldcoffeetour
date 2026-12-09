@@ -4,7 +4,7 @@ import { createServer } from './app';
 import type { Repo } from './data';
 import { memoryStore } from './community-store';
 import { memoryPosts, type PostRow } from './posts-store';
-import { blobHost } from './blob-files';
+import { blobHost, type PhotoFiles } from './blob-files';
 
 const env = {
   STUDIO_PASSWORD: 'pw-for-tests',
@@ -35,7 +35,7 @@ const row = (over: Partial<PostRow>): PostRow => ({
   ...over,
 });
 
-function setup() {
+function setup(store: Partial<PhotoFiles> = {}) {
   const render = vi.fn<Render>((request) =>
     Promise.resolve({
       status: 200,
@@ -62,7 +62,7 @@ function setup() {
     }),
   ]);
   const files = {
-    host: 'store.public.blob.vercel-storage.com',
+    base: 'https://store.public.blob.vercel-storage.com',
     token: vi.fn((pathname: string) =>
       Promise.resolve(`token-for-${pathname}`),
     ),
@@ -75,7 +75,7 @@ function setup() {
     repo,
     store: memoryStore(),
     posts,
-    files,
+    files: { ...files, ...store },
     assets: { scripts: ['/islands/client.js'] },
   });
   const call = (method: string, path: string, body?: unknown) =>
@@ -257,6 +257,112 @@ describe('the photos of a post', () => {
     expect(files.remove).not.toHaveBeenCalled();
     await call('DELETE', `/posts/ready/photos/${added[2]!.id}`);
     expect(files.remove).toHaveBeenCalledWith(`${BLOB}/posts/ready/z.jpg`);
+  });
+});
+
+describe('the photos of a post in a bucket', () => {
+  const SITE = 'https://worldcoffeetour.com/photos';
+  const bucket = () => {
+    const upload = vi.fn((pathname: string, _kind: string, type: string) =>
+      Promise.resolve({
+        url: 'https://bucket.example/',
+        fields: { key: `${pathname}-k`, 'Content-Type': type },
+        file: `${SITE}/${pathname}-k`,
+      }),
+    );
+    const signedUrl = vi.fn((key: string) =>
+      Promise.resolve(`https://bucket.example/${key}?X-Amz-Signature=s`),
+    );
+    return { base: SITE, upload, signedUrl };
+  };
+
+  it('signs a form upload of one file under the folder of the post', async () => {
+    const store = bucket();
+    const { call } = setup(store);
+    const res = await call('POST', '/posts/ready/photos/upload', {
+      pathname: 'posts/ready/cup.jpg',
+      kind: 'photo',
+      type: 'image/jpeg',
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      url: 'https://bucket.example/',
+      fields: { key: 'posts/ready/cup.jpg-k', 'Content-Type': 'image/jpeg' },
+      file: `${SITE}/posts/ready/cup.jpg-k`,
+    });
+    expect(store.upload).toHaveBeenCalledWith(
+      'posts/ready/cup.jpg',
+      'photo',
+      'image/jpeg',
+    );
+  });
+
+  it('refuses an upload to another folder, of another type, or for an unknown post', async () => {
+    const store = bucket();
+    const { call } = setup(store);
+    const ask = (id: string, pathname: string, kind: string, type: string) =>
+      call('POST', `/posts/${id}/photos/upload`, { pathname, kind, type });
+    expect(
+      (await ask('ready', 'posts/ig/cup.jpg', 'photo', 'image/jpeg')).status,
+    ).toBe(400);
+    expect(
+      (await ask('ready', 'posts/ready/../x.jpg', 'photo', 'image/jpeg'))
+        .status,
+    ).toBe(400);
+    expect(
+      (await ask('ready', 'posts/ready/a.html', 'photo', 'text/html')).status,
+    ).toBe(400);
+    expect(
+      (await ask('ready', 'posts/ready/a.mp4', 'photo', 'video/mp4')).status,
+    ).toBe(400);
+    expect(
+      (await ask('ready', 'posts/ready/a.mp4', 'video', 'video/mp4')).status,
+    ).toBe(200);
+    expect(
+      (await ask('nope', 'posts/nope/cup.jpg', 'photo', 'image/jpeg')).status,
+    ).toBe(404);
+    expect(store.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the browser to use the Blob client when the store is Blob', async () => {
+    const { call } = setup();
+    const res = await call('POST', '/posts/ready/photos/upload', {
+      pathname: 'posts/ready/cup.jpg',
+      kind: 'photo',
+      type: 'image/jpeg',
+    });
+    expect(res.status).toBe(409);
+  });
+
+  it('records a photo in the bucket folder of the post', async () => {
+    const { call } = setup(bucket());
+    const res = await call('POST', '/posts/ready/photos', {
+      url: `${SITE}/posts/ready/cup-k.jpg`,
+      width: 10,
+      height: 10,
+    });
+    expect(res.status).toBe(201);
+  });
+
+  it('redirects a photo URL to a signed read of the bucket, which the browser keeps for an hour', async () => {
+    const store = bucket();
+    const { app } = setup(store);
+    const res = await app.request('/photos/posts/ready/cup-k.jpg');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(
+      'https://bucket.example/posts/ready/cup-k.jpg?X-Amz-Signature=s',
+    );
+    expect(res.headers.get('cache-control')).toBe('public, max-age=3600');
+    expect(store.signedUrl).toHaveBeenCalledWith('posts/ready/cup-k.jpg');
+  });
+
+  it('gives no photo for a key outside the posts, or with no bucket', async () => {
+    const { app } = setup(bucket());
+    expect((await app.request('/photos/secret.txt')).status).toBe(404);
+    expect((await app.request('/photos/posts/../secret.txt')).status).toBe(404);
+    expect(
+      (await setup().app.request('/photos/posts/ready/cup-k.jpg')).status,
+    ).toBe(404);
   });
 });
 
