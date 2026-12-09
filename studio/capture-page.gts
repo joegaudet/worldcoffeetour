@@ -4,7 +4,7 @@ import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import type Owner from '@ember/owner';
-import { Button, CameraCapture } from '@ember-joinery/ember';
+import { Button, CameraCapture, ToggleGroup } from '@ember-joinery/ember';
 import CafePicker from './cafe-picker';
 import { igTakes } from '../server/ig-publish';
 import type { Check, Edit } from '../server/voice-checks';
@@ -153,10 +153,14 @@ export default class CapturePage extends Component<Signature> {
     ];
   }
 
+  /** What the site still needs. The title comes from the cafe, and Publish saves the text. */
   get missing(): string[] {
+    const cafe = Boolean(this.post.cafe?.name);
     return [
-      ...this.post.needs.filter((n) => BLOCKERS.includes(n)),
-      ...(this.post.caption.trim() ? [] : ['caption']),
+      ...this.post.needs.filter(
+        (n) => BLOCKERS.includes(n) && !(n === 'title' && cafe),
+      ),
+      ...(this.caption.trim() ? [] : ['caption']),
     ];
   }
 
@@ -260,29 +264,41 @@ export default class CapturePage extends Component<Signature> {
     this.story = (event.target as HTMLTextAreaElement).value;
   };
 
-  setRating = (event: Event) => {
-    this.rating = (event.target as HTMLSelectElement).value;
+  /** A tap on a rating saves it at once. */
+  setRating = async (value: string) => {
+    if (!value || value === this.rating) return;
+    this.rating = value;
+    this.message = '';
+    this.#took(await this.args.onSave({ rating: value }));
   };
 
-  /** Saves the text, and a title and a slug from the cafe while the post has the capture ones. */
-  useCaption = async () => {
+  /** The text, and a title and a slug from the cafe while the post has the capture ones. */
+  #textFields(): Partial<PostFields> {
     const cafe = this.post.cafe?.name;
     const fields: Partial<PostFields> = {
       ...(cafe && this.post.title === 'New capture' ? { title: cafe } : {}),
       ...(cafe && this.post.slug.startsWith('capture-')
         ? { slug: `${this.post.visited_on}-${slugOf(cafe)}` }
         : {}),
-      ...(this.rating ? { rating: this.rating } : {}),
       caption: this.caption,
       story: this.story,
     };
+    return fields;
+  }
+
+  saveText = async () => {
     this.message = '';
-    if (this.#took(await this.args.onSave(fields)))
-      this.message = 'Saved. Check the preview, then publish.';
+    if (this.#took(await this.args.onSave(this.#textFields())))
+      this.message = 'Saved.';
   };
 
   publish = async () => {
     this.busy = true;
+    this.message = 'Saving…';
+    if (!this.#took(await this.args.onSave(this.#textFields()))) {
+      this.busy = false;
+      return;
+    }
     this.message = 'Posting to Instagram…';
     for (;;) {
       const answer = await this.args.onPublish();
@@ -432,21 +448,23 @@ export default class CapturePage extends Component<Signature> {
             {{on "input" this.setStory}}
           ></textarea>
         </label>
-        <label class="capture-field">Rating
-          <select {{on "change" this.setRating}}>
-            <option
-              value=""
-              selected={{if this.rating false true}}
-            >Choose</option>
+        <div class="capture-field">
+          <span id="capture-rating-label">Rating</span>
+          <ToggleGroup
+            @type="single"
+            @variant="outline"
+            @value={{this.rating}}
+            @onValueChange={{this.setRating}}
+            aria-labelledby="capture-rating-label"
+            data-testid="capture-rating"
+            as |g|
+          >
             {{#each RATINGS as |r|}}
-              <option
-                value={{r}}
-                selected={{isSame r this.rating}}
-              >{{r}}</option>
+              <g.Item @value={{r}}>{{r}}</g.Item>
             {{/each}}
-          </select>
-        </label>
-        <Button {{on "click" this.useCaption}}>Use this caption</Button>
+          </ToggleGroup>
+        </div>
+        <Button @variant="outline" {{on "click" this.saveText}}>Save the text</Button>
       </section>
 
       <section class="capture-sheet" aria-labelledby="capture-publish">
@@ -469,5 +487,3 @@ export default class CapturePage extends Component<Signature> {
     </section>
   </template>
 }
-
-const isSame = (a: string, b: string) => a === b;

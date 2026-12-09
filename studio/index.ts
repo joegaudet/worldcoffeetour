@@ -11,6 +11,7 @@ export { default as CafesPage } from './cafes-page';
 export { default as CommentsPage } from './comments-page';
 export { default as CapturePage } from './capture-page';
 export { durationOf, extensionOf, jpegOf, posterOf } from './capture-media';
+export { locateCafe } from './locate-cafe';
 export { default as InstagramCheck } from './instagram-check';
 export { default as PostPage } from './post-page';
 export { default as PostsPage } from './posts-page';
