@@ -61,3 +61,25 @@ describe('the studio as an app', () => {
     for (const tag of APP_TAGS) expect(html).toContain(tag);
   });
 });
+
+describe('the studio while it loads', () => {
+  const shell = async () =>
+    (
+      await app().request('/studio', {
+        headers: { authorization: `Bearer ${env.STUDIO_API_TOKEN}` },
+      })
+    ).text();
+
+  it('shows the stamp in the middle of the screen until the app draws', async () => {
+    const html = await shell();
+    expect(html).toContain('data-testid="studio-boot"');
+    expect(html).toMatch(
+      /<div id="studio-boot"[^>]*>\s*<svg[^>]*class="stamp"/,
+    );
+  });
+
+  it('has a plain background, not the gradient of the site', async () => {
+    const html = await shell();
+    expect(html).toMatch(/html,\s*body\s*\{\s*background:\s*var\(--background/);
+  });
+});
