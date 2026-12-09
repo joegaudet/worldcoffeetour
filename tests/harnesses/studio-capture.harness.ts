@@ -183,6 +183,13 @@ export const StudioCaptureHarness = host(
       return (await this.#q(testId('capture-polish')).text()).trim();
     }
 
+    /** The card that shows while the polish works: its title, timer and steps. */
+    async polishProgress(): Promise<string> {
+      return (await this.#q(testId('capture-polishing')).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     /** The note under the narration ("Polishing in your voice…", an error). */
     async note(): Promise<string> {
       return (await this.#q(role('status')).text()).replace(/\s+/g, ' ').trim();

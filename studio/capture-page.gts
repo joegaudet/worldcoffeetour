@@ -6,6 +6,7 @@ import { LinkTo } from '@ember/routing';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
+import { modifier } from 'ember-modifier';
 import { ButtonGroup, Icon, ToggleGroup } from '@ember-joinery/ember';
 import CaptureCamera from './capture-camera';
 import CafePicker from './cafe-picker';
@@ -167,6 +168,12 @@ export default class CapturePage extends Component<Signature> {
   @tracked rating: string;
   @tracked busy = false;
   @tracked polishing = false;
+  /** The seconds since the polish started: its timer and its steps. */
+  @tracked polishSeconds = 0;
+  #polishTimer: ReturnType<typeof setInterval> | undefined;
+  /** The level meter of the microphone while Joe talks: it moves the bars. */
+  #meter: { stop: () => void } | null = null;
+  #waveEl: HTMLElement | null = null;
   @tracked phase: Phase = 'talk';
   /** The takes that show as they were said, with their fillers. */
   @tracked putBack: string[] = [];
@@ -215,6 +222,8 @@ export default class CapturePage extends Component<Signature> {
   willDestroy() {
     super.willDestroy();
     clearTimeout(this.#timer);
+    clearInterval(this.#polishTimer);
+    this.#meter?.stop();
     // A shot removed just before the page closes is still deleted.
     if (this.removing) void this.#commitRemove();
     if (this.#recorder?.state === 'recording') this.#recorder.stop();
@@ -457,6 +466,8 @@ export default class CapturePage extends Component<Signature> {
     });
     recorder.addEventListener('stop', () => {
       clearInterval(timer);
+      this.#meter?.stop();
+      this.#meter = null;
       this.#recorder = null;
       this.talking = false;
       const take = new Blob(chunks, {
@@ -465,6 +476,7 @@ export default class CapturePage extends Component<Signature> {
       void (this.phase === 'direct' ? this.#directed(take) : this.#spoke(take));
     });
     recorder.start();
+    this.#meter = this.#startMeter(stream);
     this.#recorder = recorder;
     this.talked = 0;
     this.talking = true;
@@ -472,6 +484,44 @@ export default class CapturePage extends Component<Signature> {
     if (this.#heldFrom === 0 && Date.now() - this.#pressedAt > 400)
       recorder.stop();
   };
+
+  /** Measures the voice: `--level` (0 to 1) on the bars, about 60 times a second. */
+  #startMeter(stream: MediaStream): { stop: () => void } | null {
+    try {
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      let frame = 0;
+      const tick = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (const v of data) sum += ((v - 128) / 128) ** 2;
+        const level = Math.min(1, Math.sqrt(sum / data.length) * 4);
+        this.#waveEl?.style.setProperty('--level', level.toFixed(3));
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      return {
+        stop: () => {
+          cancelAnimationFrame(frame);
+          this.#waveEl?.style.setProperty('--level', '0');
+          void context.close();
+        },
+      };
+    } catch {
+      // No Web Audio: the bars keep their own beat.
+      return null;
+    }
+  }
+
+  wave = modifier((element: HTMLElement) => {
+    this.#waveEl = element;
+    return () => {
+      if (this.#waveEl === element) this.#waveEl = null;
+    };
+  });
 
   stopTalking = () => {
     this.#recorder?.stop();
@@ -818,12 +868,36 @@ export default class CapturePage extends Component<Signature> {
       direction,
     );
 
+  /**
+   * The steps of the polish, for the card that shows while it works. The server does not report
+   * its progress: the reviews are read in the first seconds, then the model writes.
+   */
+  get polishSteps() {
+    const read = this.polishSeconds >= 2;
+    return [
+      { label: 'Reading your 6 newest reviews', done: read, now: !read },
+      { label: 'Writing the caption and story', done: false, now: read },
+      { label: 'Tone check', done: false, now: false },
+    ];
+  }
+
+  get polishClock(): string {
+    return clock(this.polishSeconds);
+  }
+
   async #polishWith(input: PolishRequest, direction: string | null) {
     this.polishing = true;
+    this.polishSeconds = 0;
+    const started = Date.now();
+    clearInterval(this.#polishTimer);
+    this.#polishTimer = setInterval(() => {
+      this.polishSeconds = Math.floor((Date.now() - started) / 1000);
+    }, 500);
     this.message = 'Polishing in your voice. It takes up to a minute.';
     await this.#correcting;
     const answer = await this.args.onPolish(input).finally(() => {
       this.polishing = false;
+      clearInterval(this.#polishTimer);
     });
     this.message = '';
     if (!answer.ok) {
@@ -1171,14 +1245,17 @@ export default class CapturePage extends Component<Signature> {
                   disabled={{this.busy}}
                   {{hold this.pressMic this.releaseMic}}
                   {{on "click" this.clickMic}}
-                ><svg
-                    class="capture-mic-icon"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  ><rect x="9" y="3" width="6" height="11" rx="3" /><path
-                      d="M5 11a7 7 0 0 0 14 0M12 18v3"
-                    /></svg></button>
-                <div class="capture-wave" aria-hidden="true"><span
+                >{{#if this.talking}}<span
+                      class="capture-stop"
+                      aria-hidden="true"
+                    ></span>{{else}}<svg
+                      class="capture-mic-icon"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    ><rect x="9" y="3" width="6" height="11" rx="3" /><path
+                        d="M5 11a7 7 0 0 0 14 0M12 18v3"
+                      /></svg>{{/if}}</button>
+                <div class="capture-wave" aria-hidden="true" {{this.wave}}><span
                     class="wave-bar"
                   ></span><span class="wave-bar"></span><span
                     class="wave-bar"
@@ -1195,7 +1272,8 @@ export default class CapturePage extends Component<Signature> {
                   <p
                     class="capture-talk-text"
                     data-testid="capture-talking"
-                  >Listening ·
+                  ><span class="capture-rec-dot" aria-hidden="true">●</span>
+                    Listening ·
                     {{this.talkTime}}</p>
                 {{else}}
                   <p class="capture-talk-text">{{if
@@ -1209,6 +1287,50 @@ export default class CapturePage extends Component<Signature> {
                 <p class="capture-note">{{this.micMessage}}</p>
               {{/if}}
 
+            {{/if}}
+
+            {{#if this.polishing}}
+              <div
+                class="capture-card capture-polishing"
+                aria-live="polite"
+                data-testid="capture-polishing"
+              >
+                <p class="capture-polishing-head">
+                  <strong>Polishing in your voice</strong>
+                  <span
+                    class="capture-polishing-clock"
+                  >{{this.polishClock}}</span>
+                </p>
+                <ol class="capture-polishing-steps">
+                  {{#each this.polishSteps as |step|}}
+                    <li
+                      class="{{if step.done 'is-done'}}
+                        {{if step.now 'is-now'}}"
+                    >
+                      {{#if step.done}}
+                        <Icon @icon={{CheckMark}} class="capture-step-mark" />
+                      {{else if step.now}}
+                        <svg
+                          class="capture-spinner capture-step-mark"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        ><circle cx="12" cy="12" r="9" /><path
+                            d="M21 12a9 9 0 0 0-9-9"
+                          /></svg>
+                      {{else}}
+                        <span
+                          class="capture-step-mark capture-step-wait"
+                          aria-hidden="true"
+                        ></span>
+                      {{/if}}
+                      {{step.label}}
+                    </li>
+                  {{/each}}
+                </ol>
+                <div class="capture-shimmer" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              </div>
             {{/if}}
 
             {{#if this.isTalkPhase}}
@@ -1265,11 +1387,15 @@ export default class CapturePage extends Component<Signature> {
                   data-testid="capture-polish"
                   disabled={{if this.canPolish false true}}
                   {{on "click" this.runPolish}}
-                >{{if
-                    this.polishing
-                    "Polishing…"
-                    "Suggest a caption and story"
-                  }}</button>
+                >{{#if this.polishing}}<svg
+                      class="capture-spinner"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    ><circle cx="12" cy="12" r="9" /><path
+                        d="M21 12a9 9 0 0 0-9-9"
+                      /></svg>Polishing…{{else}}<Icon
+                      @icon={{Sparkles}}
+                    />Suggest a caption and story{{/if}}</button>
               </div>
             {{/if}}
 

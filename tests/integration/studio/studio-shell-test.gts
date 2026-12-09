@@ -1,10 +1,12 @@
 import { module, test } from 'qunit';
 import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render } from '@ember/test-helpers';
+import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import StudioShell from '../../../studio/studio-shell';
 import StudioCrumbs from '../../../studio/studio-crumbs';
+import StudioRailActions from '../../../studio/studio-rail-actions';
+import 'worldcoffeetour/services/studio-rail';
 import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
 import {
   allowStudio,
@@ -57,6 +59,39 @@ module('Integration | Studio | shell', function (hooks) {
     assert.strictEqual(await shell.brand(), 'World Coffee Tour Studio');
     assert.deepEqual(await shell.crumbs(), ['Posts', 'Cafe Ojo']);
     assert.strictEqual(await shell.page(), 'The page');
+  });
+
+  test('on the Duo outer screen the rail holds the menu and the actions of the page', async function (assert) {
+    this.owner.lookup('service:studio-rail').on = true;
+    await render(
+      <template>
+        <StudioShell @pending={{0}} @user={{JOE}}>
+          <StudioRailActions>
+            <button type="button">New post</button>
+          </StudioRailActions>
+          <p>The page</p>
+        </StudioShell>
+      </template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    assert.deepEqual(await shell.rail(), ['Menu', 'New post']);
+    assert.strictEqual(await shell.page(), 'The page');
+  });
+
+  test('without the rail, the actions stay in the page', async function (assert) {
+    await render(
+      <template>
+        <StudioShell @pending={{0}} @user={{JOE}}>
+          <StudioRailActions>
+            <button type="button">New post</button>
+          </StudioRailActions>
+        </StudioShell>
+      </template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    assert.deepEqual(await shell.rail(), []);
+    assert.strictEqual(await shell.page(), 'New post');
   });
 
   test('no crumbs when the page gives none', async function (assert) {

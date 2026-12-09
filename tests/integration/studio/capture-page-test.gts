@@ -508,6 +508,7 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.polish();
     await page.polishLabel.should.equal('Polishing…');
     await page.note.should.contain('Polishing in your voice');
+    await page.polishProgress.should.contain('Writing the caption and story');
     assert.deepEqual(asked, [
       { transcript: 'So this place is right on the corner' },
     ]);

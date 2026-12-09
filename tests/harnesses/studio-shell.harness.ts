@@ -71,6 +71,21 @@ export const StudioShellHarness = host(
       ).map((t) => t.trim());
     }
 
+    /** The buttons in the rail of the iPhone Duo outer screen, by name. Empty without a rail. */
+    async rail(): Promise<string[]> {
+      const names: string[] = [];
+      if (await this.#q(testId('studio-rail')).isAbsent()) return names;
+      for (const b of await this.#q(role('button'), [
+        testId('studio-rail'),
+      ]).all())
+        names.push(
+          ((await b.attribute('aria-label')) ?? (await b.text()))
+            .replace(/\s+/g, ' ')
+            .trim(),
+        );
+      return names;
+    }
+
     /** The text of the page in the shell. */
     async page(): Promise<string> {
       return (await this.#q(testId('studio-page')).text()).trim();
