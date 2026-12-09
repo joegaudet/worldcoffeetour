@@ -1,7 +1,7 @@
 import { module, test } from 'qunit';
 import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render } from '@ember/test-helpers';
+import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import PostsPage from '../../../studio/posts-page';
 import type { StudioPostList } from '../../../studio/types';
@@ -72,6 +72,62 @@ module('Integration | Studio | posts page', function (hooks) {
     await grid.cell(0, 'Status').text.should.equal('Draft');
     await grid.cell(1, 'Place').text.should.equal('Valparaíso, Chile');
     await grid.cell(1, 'Rating').text.should.equal('5');
+  });
+
+  test('a draft can be deleted from the grid after a second tap; a published post cannot', async function (assert) {
+    const deleted: string[] = [];
+    const remove = (id: string) => {
+      deleted.push(id);
+      return Promise.resolve({ ok: true as const });
+    };
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onDelete={{remove}}
+          @layout="table"
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    await page.deletable.should.deep.equal([
+      'Delete Fitting that the first stop on the  in Valpo happened to be',
+    ]);
+    await page.deletePost(
+      'Fitting that the first stop on the  in Valpo happened to be',
+    );
+    await settled();
+    assert.deepEqual(deleted, ['b']);
+  });
+
+  test('a card has Delete too, and a refused delete says why', async function (assert) {
+    const remove = () =>
+      Promise.resolve({ ok: false as const, message: 'Not your post.' });
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onDelete={{remove}}
+          @layout="cards"
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    await page.deletePost(
+      'Fitting that the first stop on the  in Valpo happened to be',
+    );
+    await settled();
+    assert.strictEqual(await page.alert(), 'Not your post.');
   });
 
   test('the status buttons show the counts, and a click asks for that status', async function (assert) {

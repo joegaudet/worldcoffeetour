@@ -1438,6 +1438,23 @@
   list-style: none;
 }
 
+.studio-post-card {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* Delete, then "Delete for good": on a card under the link, in the table the last column. */
+.studio-post-delete {
+  display: flex;
+  gap: 0.25rem;
+  justify-self: end;
+}
+
+.studio-error {
+  margin: 0 0 0.75rem;
+  color: var(--destructive);
+}
+
 .studio-post-card-link {
   display: flex;
   gap: 0.75rem;
@@ -1702,4 +1719,16 @@
 
 .jn-sidebar-mobile .jn-sidebar-group-label {
   font-size: 0.875rem;
+}
+
+/*
+ * Lattice's column resize handle is 8 px wide and shows only on hover, so a finger cannot find
+ * it. On a touch screen it is 24 px wide and always shows its line.
+ */
+@media (pointer: coarse) {
+  .studio-grid .lt-resize-handle {
+    inline-size: 24px;
+    opacity: 1;
+    background-position: right 4px center;
+  }
 }
