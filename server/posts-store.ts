@@ -131,6 +131,10 @@ export interface PostDetail {
   narrations: NarrationDetail[];
   /** The Instagram publish of the studio (server/ig-publish.ts). */
   instagram: IgState;
+  /** "Post later": the runner publishes the draft after this time (ISO 8601), or null. */
+  publish_at: string | null;
+  /** Why the last publish of the runner failed, or null. */
+  publish_error: string | null;
 }
 
 export const NARRATION_STATUSES = [
@@ -240,6 +244,12 @@ export interface PostsStore {
     status: NarrationStatus,
   ): Promise<PostDetail | null>;
   setInstagram(id: string, ig: IgState): Promise<PostDetail | null>;
+  /** "Post later": sets the time (null: none). It clears the last error. */
+  schedule(id: string, at: string | null): Promise<PostDetail | null>;
+  /** Keeps why the runner could not publish the post. */
+  setPublishError(id: string, error: string): Promise<PostDetail | null>;
+  /** The ids of the drafts whose time is at `now` or before, the oldest time first. */
+  due(now: Date): Promise<string[]>;
 }
 
 const plain = (s: string) =>
@@ -295,6 +305,8 @@ const fromRow = (r: PostRow): PostDetail => ({
   visited_on: r.visited ?? '',
   tasting: null,
   published_at: r.status === 'draft' ? null : '2025-01-01T00:00:00.000Z',
+  publish_at: null,
+  publish_error: null,
   cafe: null,
   photos: Array.from({ length: r.photos }, (_, i) => ({
     id: `${r.id}-photo-${i + 1}`,
@@ -451,6 +463,8 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
           visited_on: '',
           tasting: null,
           published_at: null,
+          publish_at: null,
+          publish_error: null,
           photos: [],
           cafe: null,
           narrations: [],
@@ -532,6 +546,29 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       const post = find(id);
       if (post) post.instagram = structuredClone(ig);
       return copy(post);
+    },
+    schedule(id, at) {
+      const post = find(id);
+      if (post) Object.assign(post, { publish_at: at, publish_error: null });
+      return copy(post);
+    },
+    setPublishError(id, error) {
+      const post = find(id);
+      if (post) post.publish_error = error;
+      return copy(post);
+    },
+    due(now) {
+      return Promise.resolve(
+        posts
+          .filter(
+            (p) =>
+              p.status === 'draft' &&
+              p.publish_at !== null &&
+              Date.parse(p.publish_at) <= now.getTime(),
+          )
+          .sort((a, b) => a.publish_at!.localeCompare(b.publish_at!))
+          .map((p) => p.id),
+      );
     },
     setPhotoCaption(id, photoId, caption) {
       const photo = find(id)?.photos.find((p) => p.id === photoId);
@@ -822,6 +859,31 @@ export function neonPosts(databaseUrl: string): PostsStore {
       const post = rows.length ? await get(id) : null;
       return post ? { post, url: String(rows[0]!['url']) } : null;
     },
+    async schedule(id, at) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(
+        `update posts set publish_at = $2, publish_error = null, updated_at = now()
+        where id = $1 returning id`,
+        [id, at],
+      );
+      return rows.length ? get(id) : null;
+    },
+    async setPublishError(id, error) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(
+        `update posts set publish_error = $2 where id = $1 returning id`,
+        [id, error],
+      );
+      return rows.length ? get(id) : null;
+    },
+    async due(now) {
+      const rows = await sql.query(
+        `select id from posts where status = 'draft' and publish_at <= $1
+        order by publish_at`,
+        [now.toISOString()],
+      );
+      return rows.map((r) => String(r['id']));
+    },
     async setStatus(id, status) {
       if (!UUID.test(id)) return null;
       const rows = await sql.query(
@@ -852,7 +914,9 @@ export function neonPosts(databaseUrl: string): PostsStore {
             'duration_seconds', n.duration_seconds, 'transcript', n.transcript,
             'status', n.status) order by n.created_at)
           from narrations n where n.post_id = p.id), '[]') as narrations,
-        p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink
+        p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink,
+        to_char(p.publish_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as publish_at,
+        p.publish_error
       from posts p left join cafes c on c.id = p.cafe_id
       where p.id = $1`,
       [id],
@@ -887,6 +951,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
         media: text(r['ig_media_id']),
         permalink: text(r['ig_permalink']),
       },
+      publish_at: text(r['publish_at']),
+      publish_error: text(r['publish_error']),
     };
   }
 }

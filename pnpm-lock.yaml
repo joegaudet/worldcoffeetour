@@ -32,6 +32,9 @@ importers:
       '@ember-formwright/json-schema':
         specifier: 4.2.0
         version: 4.2.0(@babel/core@7.29.17)(@ember-formwright/ember@4.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1)))(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))
+      '@ember-joinery/primitives':
+        specifier: link:../wt-joinery-camera-field/packages/primitives
+        version: link:../wt-joinery-camera-field/packages/primitives
       '@ember-lattice/core':
         specifier: 1.2.0
         version: 1.2.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(ember-source@7.4.2(@glimmer/component@2.2.1))

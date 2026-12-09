@@ -56,6 +56,15 @@ writeFileSync(
       // The Instagram sync, each day at 15:00 UTC (server/ig-sync.ts). A prebuilt deploy reads
       // no vercel.json, so the cron is here.
       crons: [{ path: '/api/cron/instagram', schedule: '0 15 * * *' }],
+      // "Post later" (server/studio-api.ts publishDue): every 15 minutes, the most that Hobby
+      // allows. The route checks CRON_SECRET, as the Instagram one does.
+      schedules: {
+        'publish-later': {
+          schedule: '*/15 * * * *',
+          path: '/api/cron/publish',
+          requestMethod: 'GET',
+        },
+      },
     },
     null,
     2,

@@ -19,6 +19,8 @@ const draft = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   visited_on: '2025-09-12',
   tasting: null,
   published_at: null,
+  publish_at: null,
+  publish_error: null,
   cafe: {
     id: 'c-ig',
     name: 'Fitting that the first stop',
