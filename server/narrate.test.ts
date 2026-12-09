@@ -43,4 +43,17 @@ describe('gatewayNarrator.polish', () => {
     });
     expect(args['model']).toBe('alibaba/qwen3.7-flash');
   });
+
+  it('sends the direction and the version before it in the user turn', async () => {
+    await gatewayNarrator.polish({
+      transcript: 'So the pour over was on point.',
+      cafe: { name: 'Pace Coffee' },
+      reviews: [],
+      direction: 'Make it more lively',
+      previous: { caption: 'On point', story: 'A corner cafe.' },
+    });
+    const messages = calls[0]!['messages'] as { content: string }[];
+    expect(messages[0]!.content).toContain('Make it more lively');
+    expect(messages[0]!.content).toContain('A corner cafe.');
+  });
 });

@@ -19,6 +19,10 @@ export interface PolishInput {
   };
   /** Joe's published reviews, the newest first: the voice that the result must match. */
   reviews: Review[];
+  /** What Joe wants changed ("make it more lively"), in the Direct phase. */
+  direction?: string;
+  /** The version that the direction changes. */
+  previous?: { caption: string; story: string };
 }
 
 export interface PolishResult {
@@ -59,7 +63,11 @@ Do these steps in order:
 Each edit: "before" is the text as Joe said it, "after" is the text in the result. Give each
 edit enough of the words around it that its "after" text is in the caption or the story only
 once, so that Joe can reject the edit. A speech edit is never an empty "after": include the
-next word.`;
+next word.
+
+When the user turn has a direction from Joe, change the previous version as he says. The
+direction changes how it reads, not the facts: still add no fact, taste, person or opinion
+that he did not say.`;
 
 const SCHEMA = jsonSchema<PolishResult>({
   type: 'object',
@@ -105,7 +113,10 @@ export const gatewayNarrator: Narrator = {
     });
     return text;
   },
-  async polish({ transcript, cafe, reviews }) {
+  async polish({ transcript, cafe, reviews, direction, previous }) {
+    const directed = direction
+      ? `\n\nThe previous version:\nCaption: ${previous?.caption ?? ''}\nStory: ${previous?.story ?? ''}\n\nJoe's direction for the next version:\n${direction}`
+      : '';
     const { output } = await generateText({
       model: MODEL,
       output: Output.object({ schema: SCHEMA }),
@@ -128,7 +139,7 @@ export const gatewayNarrator: Narrator = {
             )
             .join(
               '\n\n',
-            )}\n\nThe cafe record:\n${JSON.stringify(cafe)}\n\nThe narration, as Joe said it:\n${transcript}`,
+            )}\n\nThe cafe record:\n${JSON.stringify(cafe)}\n\nThe narration, as Joe said it:\n${transcript}${directed}`,
         },
       ],
     });

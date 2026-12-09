@@ -640,6 +640,42 @@ export function createStudioApi({
     },
   );
 
+  // A spoken direction of the Direct phase: the text only. It is not a take, so its audio goes.
+  app.post('/posts/:id/direction', allowPost('update'), async (c) => {
+    if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
+    const id = c.req.param('id');
+    const input = await body(c);
+    const url = typeof input?.['url'] === 'string' ? input['url'] : '';
+    const type =
+      typeof input?.['media_type'] === 'string'
+        ? baseType(input['media_type'])
+        : '';
+    if (
+      !files.host ||
+      // Only a direction file: this route deletes the file that it is given.
+      !url.startsWith(`https://${files.host}/posts/${id}/direction-`) ||
+      url.includes('..') ||
+      !AUDIO_TYPES.includes(type)
+    )
+      return c.json(
+        {
+          error:
+            'Give the url of an audio file in the Blob folder of the post, and its audio media type.',
+        },
+        400,
+      );
+    try {
+      const text = await narrator.transcribe(url, type);
+      return c.json({ text });
+    } catch (error) {
+      return c.json({ error: (error as Error).message }, 502);
+    } finally {
+      await files.remove(url).catch((error: unknown) => {
+        console.error('The Blob delete failed', url, error);
+      });
+    }
+  });
+
   // Joe corrects a transcript by hand.
   app.patch('/posts/:id/narrations/:nid', allowPost('update'), async (c) => {
     const transcript = (await body(c))?.['transcript'];
@@ -658,14 +694,41 @@ export function createStudioApi({
 
   // The polish of the transcripts. Nothing is saved: Joe accepts the result in the studio,
   // which saves the caption and the story with PATCH /posts/:id.
+  // The body may give the words (the Talk phase box), and a direction with the version that it
+  // changes (the Direct phase). Without words, the transcripts of the takes.
   app.post('/posts/:id/polish', allowPost('update'), async (c) => {
     if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
     const post = await posts.get(c.req.param('id'));
     if (!post) return notFound(c);
-    const transcript = post.narrations
-      .map((n) => n.transcript?.trim())
-      .filter(Boolean)
-      .join('\n\n');
+    const input = (await body(c)) ?? {};
+    const given = input['transcript'];
+    const direction = input['direction'];
+    const previous = input['previous'] as
+      { caption?: unknown; story?: unknown } | undefined;
+    if (
+      (given !== undefined &&
+        (typeof given !== 'string' || given.length > 20000)) ||
+      (direction !== undefined &&
+        (typeof direction !== 'string' || direction.length > 1000)) ||
+      (previous !== undefined &&
+        (typeof previous?.caption !== 'string' ||
+          typeof previous.story !== 'string' ||
+          previous.caption.length + previous.story.length > 20000))
+    )
+      return c.json(
+        {
+          error:
+            'Give the words and the direction as text, and the previous version as a caption and a story.',
+        },
+        400,
+      );
+    const transcript =
+      typeof given === 'string' && given.trim()
+        ? given.trim()
+        : post.narrations
+            .map((n) => n.transcript?.trim())
+            .filter(Boolean)
+            .join('\n\n');
     if (!transcript)
       return c.json(
         { error: 'Record and transcribe a voice take first.' },
@@ -679,6 +742,17 @@ export function createStudioApi({
       const result = await narrator.polish({
         transcript,
         reviews,
+        ...(typeof direction === 'string' && direction.trim()
+          ? { direction: direction.trim() }
+          : {}),
+        ...(previous
+          ? {
+              previous: {
+                caption: previous.caption as string,
+                story: previous.story as string,
+              },
+            }
+          : {}),
         cafe: {
           name: cafe?.name ?? post.title,
           ...(cafe?.instagram ? { instagram: cafe.instagram } : {}),

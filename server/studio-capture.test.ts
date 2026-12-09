@@ -76,7 +76,7 @@ function setup({
     token: vi.fn((pathname: string, kind: string) =>
       Promise.resolve(`token:${kind}:${pathname}`),
     ),
-    remove: () => Promise.resolve(),
+    remove: vi.fn(() => Promise.resolve()),
     copy: () => Promise.reject(new Error('no')),
   };
   const publisher = { call, igUserId: 'ig-1', ledger };
@@ -302,6 +302,75 @@ describe('voice takes', () => {
       'New one #worldcoffeetour',
       'Old one #worldcoffeetour',
     ]);
+  });
+
+  it('polishes the words that Joe gives, with no take saved', async () => {
+    const n = narrator();
+    const { send } = setup({ narrator: n });
+    const res = await send('POST', '/posts/p/polish', {
+      transcript: 'So the pour over was on point.',
+    });
+    expect(res.status).toBe(200);
+    expect(vi.mocked(n.polish).mock.calls[0]![0]).toMatchObject({
+      transcript: 'So the pour over was on point.',
+    });
+  });
+
+  it('gives a direction and the version before it to the polish', async () => {
+    const n = narrator();
+    const { send } = setup({ narrator: n });
+    const res = await send('POST', '/posts/p/polish', {
+      transcript: 'So the pour over was on point.',
+      direction: 'Make it more lively',
+      previous: { caption: 'On point', story: 'A corner cafe.' },
+    });
+    expect(res.status).toBe(200);
+    expect(vi.mocked(n.polish).mock.calls[0]![0]).toMatchObject({
+      direction: 'Make it more lively',
+      previous: { caption: 'On point', story: 'A corner cafe.' },
+    });
+  });
+
+  it('refuses a direction that is too long', async () => {
+    const { send } = setup({ narrator: narrator() });
+    const res = await send('POST', '/posts/p/polish', {
+      transcript: 'On point.',
+      direction: 'x'.repeat(1001),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('turns a spoken direction into text, and deletes its audio', async () => {
+    const n = narrator();
+    const { send, files } = setup({ narrator: n });
+    const res = await send('POST', '/posts/p/direction', {
+      url: blob('direction-1.m4a'),
+      media_type: 'audio/mp4',
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      text: 'Um, so the pour over was on point.',
+    });
+    expect(files.remove).toHaveBeenCalledWith(blob('direction-1.m4a'));
+  });
+
+  it('refuses to take a voice take or a photo as a direction: the route deletes its file', async () => {
+    const { send, files } = setup({ narrator: narrator() });
+    const res = await send('POST', '/posts/p/direction', {
+      url: blob('voice-1.m4a'),
+      media_type: 'audio/mp4',
+    });
+    expect(res.status).toBe(400);
+    expect(files.remove).not.toHaveBeenCalled();
+  });
+
+  it('refuses a spoken direction from outside the folder of the post', async () => {
+    const { send } = setup({ narrator: narrator() });
+    const res = await send('POST', '/posts/p/direction', {
+      url: 'https://evil.example/x.m4a',
+      media_type: 'audio/mp4',
+    });
+    expect(res.status).toBe(400);
   });
 
   it('refuses a polish with no transcript', async () => {
