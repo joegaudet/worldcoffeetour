@@ -33,8 +33,10 @@ export interface Narrator {
   polish: (input: PolishInput) => Promise<PolishResult>;
 }
 
-const MODEL = 'anthropic/claude-opus-5.5';
-const SPEECH = 'openai/gpt-transcribe';
+// The cheapest models of the AI Gateway that do the job (Joe's choice, 2026-12-09): Haiku for
+// the polish, and Microsoft's speech to text at about $0.10 an hour of audio.
+const MODEL = 'anthropic/claude-haiku-5.5';
+const SPEECH = 'microsoft/mai-transcribe-2.5';
 
 const INSTRUCTIONS = `You polish a spoken narration of a cafe visit into a World Coffee Tour post.
 Joe said these words. The result must still sound like Joe.

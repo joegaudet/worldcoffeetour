@@ -229,6 +229,7 @@ export default class PostsPage extends Component<Signature> {
               </g.Column>
               <g.Column
                 @id="title"
+                @resizable={{true}}
                 @label="Title"
                 @field="title"
                 @flex={{2}}
@@ -244,6 +245,7 @@ export default class PostsPage extends Component<Signature> {
               </g.Column>
               <g.Column
                 @id="place"
+                @resizable={{true}}
                 @label="Place"
                 @value={{placeOf}}
                 @flex={{1}}
@@ -251,18 +253,21 @@ export default class PostsPage extends Component<Signature> {
               />
               <g.Column
                 @id="visited"
+                @resizable={{true}}
                 @label="Visited"
                 @field="visited"
                 @size={{116}}
               />
               <g.Column
                 @id="rating"
+                @resizable={{true}}
                 @label="Rating"
                 @value={{ratingOf}}
                 @size={{84}}
               />
               <g.Column
                 @id="photos"
+                @resizable={{true}}
                 @label="Photos"
                 @field="photos"
                 @size={{84}}
@@ -270,6 +275,7 @@ export default class PostsPage extends Component<Signature> {
               />
               <g.Column
                 @id="needs"
+                @resizable={{true}}
                 @label="Needs"
                 @flex={{1}}
                 @minSize={{190}}
@@ -284,6 +290,7 @@ export default class PostsPage extends Component<Signature> {
               </g.Column>
               <g.Column
                 @id="status"
+                @resizable={{true}}
                 @label="Status"
                 @value={{statusOf}}
                 @size={{110}}
