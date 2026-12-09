@@ -107,15 +107,16 @@ export const gatewayNarrator: Narrator = {
     const { output } = await generateText({
       model: MODEL,
       output: Output.object({ schema: SCHEMA }),
-      messages: [
-        {
-          role: 'system',
-          // The rules do not change between calls: the cache keeps them.
-          content: `${INSTRUCTIONS}\n\n# Polish-review rules\n\n${polishRules}\n\n# Style guide\n\n${styleGuide}\n\n# Voice samples\n\n${voiceSamples}`,
-          providerOptions: {
-            anthropic: { cacheControl: { type: 'ephemeral' } },
-          },
+      // AI SDK 7 takes the system prompt here only. The rules do not change between calls: the
+      // cache keeps them.
+      instructions: {
+        role: 'system',
+        content: `${INSTRUCTIONS}\n\n# Polish-review rules\n\n${polishRules}\n\n# Style guide\n\n${styleGuide}\n\n# Voice samples\n\n${voiceSamples}`,
+        providerOptions: {
+          anthropic: { cacheControl: { type: 'ephemeral' } },
         },
+      },
+      messages: [
         {
           role: 'user',
           content: `Joe's published reviews, the newest first (match this voice):\n${reviews
