@@ -8,16 +8,18 @@ The site can run on Railway: a Node server, Railway Postgres and a Railway bucke
 
 - **Database:** `DATABASE_URL` on a host of `neon.tech` uses the Neon HTTP driver. Any other URL uses `pg` (`server/sql.ts`).
 - **Photos:** with `BUCKET` and the `AWS_*` settings, the photos go to the bucket (`server/bucket-files.ts`). Without them, the photos go to Vercel Blob. With only some of them, the server does not start, and its error names the missing settings. Instagram and the transcription get signed reads of the bucket, not the `/photos` redirect.
-- **Server:** `server/node.ts`. Railway cannot build from GitHub, because `@veneer-ts/*` and Joinery are `link:` dependencies. `scripts/railway-deploy.sh` builds `.railway/` here and uploads it with `railway up`.
+- **Server:** `server/node.ts`. Railway cannot build from GitHub, because `@veneer-ts/*` and Joinery are `link:` dependencies. `scripts/railway-deploy.sh` builds `dist-railway/` here and uploads it with `railway up`.
 - **Crons:** two cron services run `cron.mjs`. It calls the cron route of the `web` service over the private network.
 
 ### Services
 
-| Service          | Settings file (service settings, "Config as code") | Start command                       | Schedule (UTC)   |
-| ---------------- | -------------------------------------------------- | ----------------------------------- | ---------------- |
-| `web`            | `/railway.json`                                    | `node server/node.mjs`              | none (`/health`) |
-| `cron-instagram` | `/railway.cron-instagram.json`                     | `node cron.mjs /api/cron/instagram` | `0 15 * * *`     |
-| `cron-publish`   | `/railway.cron-publish.json`                       | `node cron.mjs /api/cron/publish`   | `*/15 * * * *`   |
+Railway does not take `railway.json` any more, so the settings are on the services (the dashboard or the API). The Dockerfile at the root of the upload builds the image of all three.
+
+| Service          | Start command                       | Schedule (UTC) | Healthcheck | Restart      |
+| ---------------- | ----------------------------------- | -------------- | ----------- | ------------ |
+| `web`            | `node server/node.mjs`              | none           | `/health`   | `ON_FAILURE` |
+| `cron-instagram` | `node cron.mjs /api/cron/instagram` | `0 15 * * *`   | none        | `NEVER`      |
+| `cron-publish`   | `node cron.mjs /api/cron/publish`   | `*/15 * * * *` | none        | `NEVER`      |
 
 Also make a Postgres service (`Postgres`) and a bucket (`photos`). The Postgres major version must be the same as Neon's, or newer.
 
@@ -54,23 +56,23 @@ Also make a Postgres service (`Postgres`) and a bucket (`photos`). The Postgres 
 
 Do the steps in this order. Keep Vercel, Neon and Blob until step 7 is done.
 
-1. Configure the project one time: the services, the variables, and the settings file of each cron service. Then link this checkout:
+1. Configure the project one time: the services with their settings, and the variables. Then link this checkout:
 
    ```sh
    railway link
    ```
 
-2. Let the browser of the studio upload to the bucket. Use the bucket settings in `.env.railway` (not in git):
+2. Let the browser of the studio upload to the bucket. Use the bucket settings in `.env.railway.local` (not in git):
 
    ```sh
-   set -a; . ./.env.railway; set +a
+   set -a; . ./.env.railway.local; set +a
    aws s3api put-bucket-cors --endpoint-url "$AWS_ENDPOINT_URL" --bucket "$BUCKET" \
      --cors-configuration '{"CORSRules":[{"AllowedOrigins":["https://worldcoffeetour.com"],"AllowedMethods":["POST"],"AllowedHeaders":["*"],"MaxAgeSeconds":3600}]}'
    ```
 
 3. Start the write freeze. Do not use the studio from now until step 7 is done.
 
-   Stop the crons on Vercel first. If you do not, Vercel can publish a due "post later" draft from Neon, and Railway publishes it again from its copy. Put the value of `CRON_SECRET` in `.env.railway` for Railway. Then remove `CRON_SECRET` from Production on Vercel, and redeploy the production deployment. Without the secret, the cron routes answer 401 (`server/app.ts`). Make sure:
+   Stop the crons on Vercel first. If you do not, Vercel can publish a due "post later" draft from Neon, and Railway publishes it again from its copy. Put the value of `CRON_SECRET` in `.env.railway.local` for Railway. Then remove `CRON_SECRET` from Production on Vercel, and redeploy the production deployment. Without the secret, the cron routes answer 401 (`server/app.ts`). Make sure:
 
    ```sh
    curl -s -o /dev/null -w '%{http_code}\n' -H "authorization: Bearer $CRON_SECRET" https://worldcoffeetour.com/api/cron/publish
@@ -84,11 +86,11 @@ Do the steps in this order. Keep Vercel, Neon and Blob until step 7 is done.
      bash scripts/copy-neon-to-railway.sh
    ```
 
-4. Copy the photos to the bucket and change their URLs in the Railway database. `.env.railway` has `DATABASE_URL` (the Railway public URL), `SITE_URL` and the bucket settings. Do a dry run first:
+4. Copy the photos to the bucket and change their URLs in the Railway database. `.env.railway.local` has `DATABASE_URL` (the Railway public URL), `SITE_URL` and the bucket settings. Do a dry run first:
 
    ```sh
-   node --env-file=.env.railway scripts/copy-blob-to-bucket.mjs --dry-run
-   node --env-file=.env.railway scripts/copy-blob-to-bucket.mjs
+   node --env-file=.env.railway.local scripts/copy-blob-to-bucket.mjs --dry-run
+   node --env-file=.env.railway.local scripts/copy-blob-to-bucket.mjs
    ```
 
    The script stops before it writes if the `/photos` route cannot serve a key. Then make sure that no Blob URL is left in any table. The count must be `0`:

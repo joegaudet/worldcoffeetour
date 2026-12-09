@@ -3,17 +3,18 @@
 //   functions/index.func the Hono server with the Ember renderer in one bundle
 // The build runs here, not on Vercel, because @veneer-ts/* are local links until Veneer is on npm.
 //
-// `node scripts/build.mjs railway` builds .railway/ for `railway up` (scripts/railway-deploy.sh):
+// `node scripts/build.mjs railway` builds dist-railway/ for `railway up` (scripts/railway-deploy.sh):
 //   server/node.mjs  the Node server (server/node.ts) in one bundle, with no node_modules
 //   static/          the same static files as above
 //   cron.mjs         the cron services (scripts/cron.mjs)
-//   Dockerfile, railway*.json  the image and the settings of each service (railway/)
+//   Dockerfile       the image of the three services (railway/). Their settings are on the services.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const railway = process.argv[2] === 'railway';
-const out = railway ? '.railway' : '.vercel/output';
+// Not .railway/: that is the Infrastructure as Code folder of Railway.
+const out = railway ? 'dist-railway' : '.vercel/output';
 const func = join(out, 'functions', 'index.func');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'static'), { recursive: true });
@@ -60,8 +61,7 @@ cpSync(
 
 if (railway) {
   cpSync('scripts/cron.mjs', join(out, 'cron.mjs'));
-  for (const file of readdirSync('railway'))
-    cpSync(join('railway', file), join(out, file));
+  cpSync('railway/Dockerfile', join(out, 'Dockerfile'));
   writeFileSync(
     join(out, 'package.json'),
     `${JSON.stringify({ private: true, type: 'module', engines: { node: '>= 24' } }, null, 2)}\n`,

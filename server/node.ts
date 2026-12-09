@@ -1,6 +1,6 @@
 // The Node server of the site, for Railway: the files of static/ (the islands, the styles and
-// public/), then the Hono server. `node scripts/build.mjs railway` builds it to .railway/.
-//   cd .railway && PORT=3000 node server/node.mjs
+// public/), then the Hono server. `node scripts/build.mjs railway` builds it to dist-railway/.
+//   cd dist-railway && PORT=3000 node server/node.mjs
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';

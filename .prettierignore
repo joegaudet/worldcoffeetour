@@ -17,3 +17,4 @@ design/mock-src/
 design/
 .vercel/
 dist-ssr/
+dist-railway/

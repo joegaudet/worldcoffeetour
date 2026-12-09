@@ -1,7 +1,7 @@
 // Copies every Vercel Blob file that the database names into the bucket, then changes the URLs in
 // the database to SITE_URL/photos/<key>. The key is the path of the Blob file, so a second run
 // finds no Blob URL and changes nothing. Run it on the Railway database, after the database copy.
-//   node --env-file=.env.railway scripts/copy-blob-to-bucket.mjs [--dry-run]
+//   node --env-file=.env.railway.local scripts/copy-blob-to-bucket.mjs [--dry-run]
 // Env: DATABASE_URL, SITE_URL, BUCKET, AWS_ENDPOINT_URL, AWS_DEFAULT_REGION, AWS_ACCESS_KEY_ID,
 // AWS_SECRET_ACCESS_KEY. The Blob files are public: no Blob token. It prints no URL or secret.
 import { pathToFileURL } from 'node:url';
