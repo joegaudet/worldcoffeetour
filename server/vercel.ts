@@ -1,5 +1,6 @@
 // The Vercel function (Node runtime, launcherType Nodejs): a (req, res) handler around Hono.
 import { getRequestListener } from '@hono/node-server';
+import { waitUntil } from '@vercel/functions';
 import { render } from '../app/ssr';
 import { createServer } from './app';
 import { neonRepo } from './data';
@@ -10,6 +11,11 @@ import { blobFiles } from './blob-files';
 import { composioSource, neonLedger, syncInstagram } from './ig-sync';
 import { composioCall } from './ig-publish';
 import { gatewayNarrator } from './narrate';
+import { neonUsers } from './users-store';
+import { startObserve } from './otel';
+
+// Benchdog Observe, when BENCHDOG_OTLP_URL is set. It starts before the first request.
+const otel = startObserve(process.env);
 
 const db = process.env.DATABASE_URL ?? '';
 const files = blobFiles(process.env.BLOB_READ_WRITE_TOKEN ?? '');
@@ -52,6 +58,8 @@ const app = createServer({
   repo: neonRepo(process.env.DATABASE_URL ?? ''),
   store: neonStore(process.env.DATABASE_URL ?? ''),
   passkeys: neonPasskeys(process.env.DATABASE_URL ?? ''),
+  users: neonUsers(db),
+  ...(otel ? { otel, afterResponse: waitUntil } : {}),
   posts,
   files,
   ...(instagram ? { instagram } : {}),

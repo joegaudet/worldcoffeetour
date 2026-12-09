@@ -153,6 +153,7 @@
     "@tiptap/starter-kit": "3.35.2",
     "@tiptap/y-tiptap": "^3.3.2",
     "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "3.12.2",
     "ai": "^7.1.2",
     "hono": "^4.13.23",
     "maplibre-gl": "^6.21.0",

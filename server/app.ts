@@ -5,6 +5,8 @@ import type { Render } from '@veneer-ts/ssr';
 import type { Repo } from './data';
 import { createApi } from './api';
 import { decisionsFor, type Authz } from '@benchdog-ts/authz';
+import { honoServerTiming, type BenchdogOtel } from '@benchdog-ts/otel';
+import { requestSpans, rumTag, type ObserveEnv } from './otel';
 import { createStudioAuth, same } from './studio-auth';
 import { STUDIO_CHECKS, studioAuthz } from './studio-policy';
 import { memoryUsers, type UsersStore } from './users-store';
@@ -50,14 +52,14 @@ const TOUR_TTL_MS = 60_000;
  * The page of the studio app: the theme, the styles and the app script, and a body with only the
  * authz decisions of the user (`<!--decisions-->`, see `withDecisions`).
  */
-function studioShell(assets: ServerOptions['assets']): string {
+function studioShell(assets: ServerOptions['assets'], rum: string): string {
   const styles = (assets?.styles ?? [])
     .map((href) => `<link rel="stylesheet" href="${href}">`)
     .join('');
   const scripts = (assets?.scripts ?? [])
     .map((src) => `<script type="module" src="${src}"></script>`)
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}</head><body><!--decisions-->${scripts}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}${rum}</head><body><!--decisions-->${scripts}</body></html>`;
 }
 
 /** JSON in a script tag: a `<` in a user name cannot end the script. */
@@ -83,7 +85,7 @@ function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
   return false;
 }
 
-export interface Env {
+export interface Env extends ObserveEnv {
   STUDIO_PASSWORD?: string;
   STUDIO_API_TOKEN?: string;
   /** The salt of the IP hashes of the rate limits (server/api.ts, server/studio-auth.ts). */
@@ -101,8 +103,12 @@ export interface ServerOptions {
   store: CommunityStore;
   /** The studio users and their roles. Default: Joe as the owner, in memory. */
   users?: UsersStore;
-  /** The checks of the studio policy. Default: the policy with no tracer. */
+  /** The checks of the studio policy. Default: the policy, with the tracer of `otel`. */
   authz?: Authz;
+  /** Benchdog Observe (server/otel.ts). Default: none, no spans. */
+  otel?: Pick<BenchdogOtel, 'flush' | 'tracer'>;
+  /** Keeps the function up until a promise ends (Vercel's `waitUntil`), for the span export. */
+  afterResponse?: (work: Promise<void>) => void;
   /** The passkeys of the studio sign-in. Default: none, in memory. */
   passkeys?: PasskeyStore;
   /** The WebAuthn checks. Default: @simplewebauthn/server. */
@@ -133,7 +139,9 @@ export function createServer({
   repo,
   store,
   users = memoryUsers(),
-  authz = studioAuthz(),
+  otel,
+  afterResponse,
+  authz = studioAuthz(otel?.tracer),
   passkeys = memoryPasskeys(),
   webauthn = simpleWebAuthn,
   posts = memoryPosts([]),
@@ -166,7 +174,7 @@ export function createServer({
     lang: 'en',
     assets: {
       ...assets,
-      head: `${THEME_SCRIPT}${ICON_LINKS}${SHARE_META}${assets?.head ?? ''}`,
+      head: `${THEME_SCRIPT}${ICON_LINKS}${SHARE_META}${rumTag(env)}${assets?.head ?? ''}`,
     },
     fallback: false,
   });
@@ -181,6 +189,12 @@ export function createServer({
   };
 
   const app = new Hono();
+
+  if (otel) {
+    app.use(requestSpans(otel, afterResponse));
+    // The page load of the browser joins the trace of its HTML (Server-Timing).
+    app.use(honoServerTiming());
+  }
 
   app.get('/health', (c) => c.json({ ok: true }));
 
@@ -213,7 +227,7 @@ export function createServer({
     }),
   );
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
-  const shell = studioShell(assets);
+  const shell = studioShell(assets, rumTag(env));
   const studioPage = async (c: Context) =>
     c.html(
       withDecisions(
