@@ -2313,3 +2313,30 @@ button.capture-phase {
     animation: none;
   }
 }
+
+/* The numbers of ?rail=debug: what the device tells the page about its screen and its rail. */
+.studio-rail-debug {
+  position: fixed;
+  inset-inline: 0.75rem;
+  inset-block-end: calc(env(safe-area-inset-bottom) + 0.75rem);
+  z-index: 50;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  font: 0.75rem/1.4 var(--font-mono, monospace);
+}
+
+.studio-rail-debug dt {
+  color: var(--muted-foreground);
+}
+
+.studio-rail-debug dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

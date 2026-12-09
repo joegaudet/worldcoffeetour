@@ -313,6 +313,14 @@ export default class StudioShell extends Component<Signature> {
               <div class="studio-rail-actions" {{this.railSlot}}></div>
             </aside>
           {{/if}}
+          {{#if this.rail.debug}}
+            <dl class="studio-rail-debug" data-testid="studio-rail-debug">
+              {{#each-in this.rail.numbers as |name value|}}
+                <dt>{{name}}</dt>
+                <dd>{{value}}</dd>
+              {{/each-in}}
+            </dl>
+          {{/if}}
         </shell.Main>
       </AppShell>
     </SidebarProvider>

@@ -94,6 +94,28 @@ module('Integration | Studio | shell', function (hooks) {
     assert.strictEqual(await shell.page(), 'New post');
   });
 
+  test('?rail=debug shows what the device tells the page', async function (assert) {
+    const rail = this.owner.lookup('service:studio-rail');
+    rail.debug = true;
+    rail.numbers = { window: '466 × 678', safe: 'right 84 left 0' };
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    assert.strictEqual(
+      await shell.railDebug(),
+      'window 466 × 678 safe right 84 left 0',
+    );
+  });
+
+  test('no readout without ?rail=debug', async function (assert) {
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    assert.strictEqual(await shell.railDebug(), null);
+  });
+
   test('no crumbs when the page gives none', async function (assert) {
     await render(
       <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
