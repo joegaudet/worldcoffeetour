@@ -41,6 +41,6 @@ describe('gatewayNarrator.polish', () => {
       role: 'system',
       providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
     });
-    expect(args['model']).toBe('anthropic/claude-haiku-5.5');
+    expect(args['model']).toBe('alibaba/qwen3.7-flash');
   });
 });

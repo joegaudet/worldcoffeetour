@@ -33,9 +33,11 @@ export interface Narrator {
   polish: (input: PolishInput) => Promise<PolishResult>;
 }
 
-// The cheapest models of the AI Gateway that do the job (Joe's choice, 2026-12-09): Haiku for
-// the polish, and Microsoft's speech to text at about $0.10 an hour of audio.
-const MODEL = 'anthropic/claude-haiku-5.5';
+// The cheapest models of the AI Gateway (Joe's choice, 2026-12-09). The account is on the free
+// tier, which has no Claude model, so the polish uses Qwen 3.7 Flash (free). With gateway credit,
+// 'anthropic/claude-haiku-5.5' is the cheapest Claude. The speech to text is Microsoft's, at
+// about $0.10 an hour of audio, which the free tier allows.
+const MODEL = 'alibaba/qwen3.7-flash';
 const SPEECH = 'microsoft/mai-transcribe-2.5';
 
 const INSTRUCTIONS = `You polish a spoken narration of a cafe visit into a World Coffee Tour post.
