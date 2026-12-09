@@ -59,7 +59,7 @@ Do the steps in this order. Keep Vercel, Neon and Blob until step 7 is done.
    railway link
    ```
 
-2. Let the browser upload to the bucket. Use the bucket settings in `.env.railway` (not in git). Add the `*.up.railway.app` domain of `web` to the origins for the checks of step 6:
+2. Let the browser of the studio upload to the bucket. Use the bucket settings in `.env.railway` (not in git):
 
    ```sh
    set -a; . ./.env.railway; set +a
@@ -67,7 +67,16 @@ Do the steps in this order. Keep Vercel, Neon and Blob until step 7 is done.
      --cors-configuration '{"CORSRules":[{"AllowedOrigins":["https://worldcoffeetour.com"],"AllowedMethods":["POST"],"AllowedHeaders":["*"],"MaxAgeSeconds":3600}]}'
    ```
 
-3. Start the write freeze. Do not use the studio. Start just after a run of the publish cron (:00, :15, :30 or :45 UTC). Then copy the database to an empty Railway Postgres. Use the public URL of Railway Postgres (`DATABASE_PUBLIC_URL`):
+3. Start the write freeze. Do not use the studio from now until step 7 is done.
+
+   Stop the crons on Vercel first. If you do not, Vercel can publish a due "post later" draft from Neon, and Railway publishes it again from its copy. Put the value of `CRON_SECRET` in `.env.railway` for Railway. Then remove `CRON_SECRET` from Production on Vercel, and redeploy the production deployment. Without the secret, the cron routes answer 401 (`server/app.ts`). Make sure:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' -H "authorization: Bearer $CRON_SECRET" https://worldcoffeetour.com/api/cron/publish
+   # 401
+   ```
+
+   Then copy the database to an empty Railway Postgres. Use the public URL of Railway Postgres (`DATABASE_PUBLIC_URL`):
 
    ```sh
    SOURCE_DATABASE_URL='<Neon URL>' TARGET_DATABASE_URL='<Railway public URL>' \
@@ -79,6 +88,12 @@ Do the steps in this order. Keep Vercel, Neon and Blob until step 7 is done.
    ```sh
    node --env-file=.env.railway scripts/copy-blob-to-bucket.mjs --dry-run
    node --env-file=.env.railway scripts/copy-blob-to-bucket.mjs
+   ```
+
+   The script stops before it writes if the `/photos` route cannot serve a key. Then make sure that no Blob URL is left in any table. The count must be `0`:
+
+   ```sh
+   pg_dump --data-only "$DATABASE_URL" | grep -c 'blob.vercel-storage.com'
    ```
 
 5. Deploy the three services:
