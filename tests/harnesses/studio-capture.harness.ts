@@ -61,12 +61,19 @@ export const StudioCaptureHarness = host(
       return this.#q(role('textbox', { name: label })).inputValue();
     }
 
+    /** Taps a rating in the Rating button group. */
     async rate(rating: string): Promise<void> {
-      await this.#q(role('combobox', { name: 'Rating' })).selectOption(rating);
+      await this.#q(role('radio', { name: rating }), [
+        testId('capture-rating'),
+      ]).click();
     }
 
-    async useCaption(): Promise<void> {
-      await this.#q(role('button', { name: 'Use this caption' })).click();
+    async typeCaption(text: string): Promise<void> {
+      await this.#q(role('textbox', { name: 'Caption' })).fill(text);
+    }
+
+    async saveText(): Promise<void> {
+      await this.#q(role('button', { name: 'Save the text' })).click();
     }
 
     async canPublish(): Promise<boolean> {

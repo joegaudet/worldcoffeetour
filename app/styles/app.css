@@ -549,8 +549,10 @@ kbd {
 .globe-deck {
   position: fixed;
   z-index: 10;
-  top: calc(4.5rem + env(safe-area-inset-top));
-  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+
+  /* About 1rem of room below the header and above the dock. */
+  top: calc(5.6rem + env(safe-area-inset-top));
+  bottom: calc(6.2rem + env(safe-area-inset-bottom));
   left: max(16px, 1.5rem);
   width: min(30rem, calc(100vw - 2rem));
   display: flex;
@@ -1565,10 +1567,10 @@ body.has-sheet .dock {
   }
 
   .globe-deck {
-    left: 12px;
-    width: min(36rem, calc(100vw - 24px));
-    top: calc(4rem + env(safe-area-inset-top));
-    bottom: calc(4.4rem + env(safe-area-inset-bottom));
+    left: max(16px, 1.25rem);
+    width: min(36rem, calc(100vw - 2 * max(16px, 1.25rem)));
+    top: calc(5rem + env(safe-area-inset-top));
+    bottom: calc(5.6rem + env(safe-area-inset-bottom));
   }
 
   .globe-intro h1 {
@@ -1845,9 +1847,9 @@ body.has-sheet .dock {
    the deck at the bottom left. */
 @media (height <= 640px) and (orientation: landscape) {
   .globe-deck {
-    top: calc(3.6rem + env(safe-area-inset-top));
-    bottom: calc(4rem + env(safe-area-inset-bottom));
-    left: max(12px, env(safe-area-inset-left));
+    top: calc(5rem + env(safe-area-inset-top));
+    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+    left: max(16px, 1.5rem, env(safe-area-inset-left));
     width: min(26rem, 46vw);
   }
 

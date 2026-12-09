@@ -236,7 +236,7 @@ module('Integration | Studio | capture page', function (hooks) {
     );
   });
 
-  test('"Use this caption" saves the caption, the story, the rating and a title from the cafe', async function (assert) {
+  test('"Save the text" saves the caption, the story, the rating and a title from the cafe', async function (assert) {
     const saved: Partial<PostFields>[] = [];
     const p = spoken();
     const save = (fields: Partial<PostFields>) => {
@@ -269,13 +269,14 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.polish();
     await settled();
     await page.rate('5');
-    await page.useCaption();
+    await settled();
+    await page.saveText();
     await settled();
     assert.deepEqual(saved, [
+      { rating: '5' },
       {
         title: 'Pace Coffee',
         slug: '2026-12-08-pace-coffee',
-        rating: '5',
         caption: polished.ok ? polished.caption : '',
         story: polished.ok ? polished.story : '',
       },
@@ -290,6 +291,7 @@ module('Integration | Studio | capture page', function (hooks) {
       needs: [],
       photos: [media('a', 'image/jpeg'), media('b', 'image/jpeg')],
     });
+    const saved = () => Promise.resolve<PostResult>({ ok: true, post: p });
     let calls = 0;
     const publish = () => {
       calls++;
@@ -324,7 +326,7 @@ module('Integration | Studio | capture page', function (hooks) {
           @onVoice={{fail}}
           @onTranscribe={{fail}}
           @onPolish={{noPolish}}
-          @onSave={{fail}}
+          @onSave={{saved}}
           @onPublish={{publish}}
           @pollMs={{0}}
         />
@@ -366,5 +368,60 @@ module('Integration | Studio | capture page', function (hooks) {
     const page = new StudioCaptureHarness(ember());
     await page.canPublish.should.equal(false);
     await page.status.should.equal('Before you publish, add: rating.');
+  });
+
+  test('Publish saves the typed caption and the rating first, then publishes', async function (assert) {
+    const steps: string[] = [];
+    let current = post({ title: 'Pace Coffee', needs: ['rating'] });
+    const save = (fields: Partial<PostFields>) => {
+      steps.push(`save ${Object.keys(fields).sort().join(',')}`);
+      current = {
+        ...current,
+        ...fields,
+        needs: fields.rating ? [] : current.needs,
+      };
+      return Promise.resolve<PostResult>({ ok: true, post: current });
+    };
+    const publish = () => {
+      steps.push('publish');
+      return Promise.resolve<PublishAnswer>({
+        ok: true,
+        post: { ...current, status: 'published' },
+      });
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const p = current;
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{save}}
+          @onPublish={{publish}}
+          @pollMs={{0}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.canPublish.should.equal(false);
+    await page.rate('4');
+    await settled();
+    await page.typeCaption('Good spro #worldcoffeetour');
+    await settled();
+    await page.canPublish.should.equal(true);
+    await page.publish();
+    await settled();
+    assert.deepEqual(steps, [
+      'save rating',
+      'save caption,slug,story',
+      'publish',
+    ]);
   });
 });

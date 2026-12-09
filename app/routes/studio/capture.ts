@@ -50,10 +50,11 @@ export default class StudioCaptureRoute extends Route {
         ).data?.cafes ?? [],
       setCafe,
       newCafe: async (name: string): Promise<PostResult> => {
+        // The phone is at the cafe: its position gives the pin, the city and the country.
         const made = await api<{ cafe?: CafeDetail; error?: string }>(
           this.store,
           '/studio/api/cafes',
-          { name },
+          await ui.locateCafe(name),
         );
         return made.data?.cafe
           ? setCafe(made.data.cafe.id)
