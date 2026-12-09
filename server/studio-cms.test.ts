@@ -25,11 +25,11 @@ const row = (over: Partial<PostRow> = {}): PostRow => ({
   ...over,
 });
 
-function setup(rows: PostRow[] = [row()]) {
+function setup(rows: PostRow[] = [row()], base = `https://${host}`) {
   const posts = memoryPosts(rows);
   const removed: string[] = [];
   const files = {
-    host,
+    base,
     token: () => Promise.resolve('t'),
     remove: vi.fn((url: string) => {
       removed.push(url);
@@ -90,6 +90,18 @@ describe('delete', () => {
     expect((await send('GET', '/posts/p')).status).toBe(404);
     expect(removed.sort()).toEqual([blob('1.jpg'), blob('voice.m4a')]);
     expect(changed).toHaveBeenCalled();
+  });
+
+  it('deletes the files of a post in the bucket too', async () => {
+    const SITE = 'https://worldcoffeetour.com/photos';
+    const { send, removed } = setup([row()], SITE);
+    await send('POST', '/posts/p/photos', {
+      url: `${SITE}/posts/p/1-ab.jpg`,
+      width: 10,
+      height: 10,
+    });
+    expect((await send('DELETE', '/posts/p')).status).toBe(200);
+    expect(removed).toEqual([`${SITE}/posts/p/1-ab.jpg`]);
   });
 
   it('deletes an archived post', async () => {

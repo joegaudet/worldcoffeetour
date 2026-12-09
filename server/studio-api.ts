@@ -408,21 +408,16 @@ export function createStudioApi({
     return c.json({ entries: await posts.calendar(from, to) });
   });
 
-  // Deletes a draft or an archived post, with its photos and voice takes in Blob. A published
+  // Deletes a draft or an archived post, with its photos and voice takes in the store. A published
   // post is on the globe and on Instagram: unpublish it first.
   app.delete('/posts/:id', allowPost('delete'), async (c) => {
     const post = (await posts.get(c.req.param('id')))!;
     if (post.status === 'published')
       return c.json({ error: 'Unpublish the post before you delete it.' }, 409);
+    // Only the files of the store: Blob, or the bucket under SITE_URL/photos.
     const urls = [...post.photos, ...post.narrations]
       .map((m) => m.url)
-      .filter((url) => {
-        try {
-          return new URL(url).host === files.host;
-        } catch {
-          return false;
-        }
-      });
+      .filter((url) => files.base !== '' && url.startsWith(`${files.base}/`));
     await posts.remove(post.id);
     // The rows are gone: a file that Blob does not delete now is only space, not a broken post.
     await Promise.allSettled(urls.map((url) => files.remove(url)));
