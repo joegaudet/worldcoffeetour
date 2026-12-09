@@ -1,7 +1,9 @@
 // The routes of the cafe capture: media and voice takes, transcribe, polish, and the publish to
 // Instagram and to the site.
 import { describe, expect, it, vi } from 'vitest';
+import { Hono } from 'hono';
 import { createStudioApi } from './studio-api';
+import './studio-auth';
 import { memoryPosts, type PostRow } from './posts-store';
 import type { IgLedger } from './ig-sync';
 import type { IgCall } from './ig-publish';
@@ -77,12 +79,27 @@ function setup({
     remove: () => Promise.resolve(),
     copy: () => Promise.reject(new Error('no')),
   };
-  const app = createStudioApi({
-    posts,
-    files,
-    narrator,
-    publisher: { call, igUserId: 'ig-1', ledger },
-  });
+  // The sign-in of app.ts sets the principal: here, the owner.
+  const app = new Hono()
+    .use(async (c, next) => {
+      c.set('principal', {
+        id: 'joe',
+        kind: 'user',
+        roles: ['owner'],
+        attributes: {},
+      });
+      c.set('user', null);
+      await next();
+    })
+    .route(
+      '/',
+      createStudioApi({
+        posts,
+        files,
+        narrator,
+        publisher: { call, igUserId: 'ig-1', ledger },
+      }),
+    );
   const send = (method: string, path: string, body?: unknown) =>
     app.request(path, {
       method,

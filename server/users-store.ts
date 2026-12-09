@@ -76,7 +76,7 @@ type Row = Record<string, unknown>;
 const toUser = (r: Row): StudioUser => ({
   id: String(r['id']),
   username: String(r['username']),
-  name: r['name'] == null ? null : String(r['name']),
+  name: typeof r['name'] === 'string' ? r['name'] : null,
   role: r['role'] as Role,
   createdAt: new Date(r['created_at'] as string).toISOString(),
 });
@@ -145,10 +145,13 @@ export function memoryUsers(): UsersStore {
     },
   ];
   let next = 0;
-  const plain = (u: StudioUser & { passwordHash?: string | null }) => {
-    const { passwordHash: _, ...user } = u;
-    return user;
-  };
+  const plain = ({ id, username, name, role, createdAt }: StudioUser) => ({
+    id,
+    username,
+    name,
+    role,
+    createdAt,
+  });
   const find = (id: string) => users.find((u) => u.id === id);
   return {
     all: () => Promise.resolve(users.map(plain)),

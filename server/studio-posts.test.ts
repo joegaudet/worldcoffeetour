@@ -168,14 +168,15 @@ describe('the studio page', () => {
     expect(await res.text()).toContain('/islands/client.js');
   });
 
-  it('serves the comments page as the studio app, and keeps the passkeys server page', async () => {
+  it('serves the comments page as the studio app, and keeps the passkeys page for users only', async () => {
     const comments = await setup().app.request('/studio/comments', {
       headers: bearer,
     });
     expect(await comments.text()).toContain('/islands/client.js');
+    // The bearer token has no user, so it has no passkeys (server/passkeys.test.ts signs in).
     const passkeys = await setup().app.request('/studio/passkeys', {
       headers: bearer,
     });
-    expect(await passkeys.text()).toContain('Passkeys');
+    expect(passkeys.status).toBe(403);
   });
 });

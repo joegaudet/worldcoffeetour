@@ -2,7 +2,7 @@
 // keeps one role for each user, and the role goes into the principal as a claim role. The
 // policy is in code, so there is no grant store.
 import { createAuthz, memoryEngine } from '@benchdog-ts/authz';
-import type { Policy, Resource, TracerLike } from '@benchdog-ts/authz';
+import type { Check, Policy, Resource, TracerLike } from '@benchdog-ts/authz';
 
 export const ROLES = ['owner', 'editor', 'moderator'] as const;
 export type Role = (typeof ROLES)[number];
@@ -60,6 +60,28 @@ export const POLICY: Policy = {
     },
   ],
 };
+
+/**
+ * The decisions for each kind that the studio page gets (the `can` checks of the UI). A post
+ * button uses the `can` flags of its post (server/studio-api.ts), because of the rule.
+ */
+export const STUDIO_CHECKS: Check[] = (
+  [
+    ['read', 'post'],
+    ['create', 'post'],
+    ['update', 'post'],
+    ['read', 'cafe'],
+    ['create', 'cafe'],
+    ['update', 'cafe'],
+    ['read', 'comment'],
+    ['update', 'comment'],
+    ['sync', 'instagram'],
+    ['read', 'user'],
+    ['create', 'user'],
+    ['update', 'user'],
+    ['delete', 'user'],
+  ] as const
+).map(([action, kind]) => ({ action, resource: { kind, attributes: {} } }));
 
 export const studioAuthz = (tracer?: TracerLike) =>
   createAuthz({ engine: memoryEngine(POLICY), ...(tracer ? { tracer } : {}) });

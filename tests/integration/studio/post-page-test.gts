@@ -29,6 +29,8 @@ const draft = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
   photos: [],
   narrations: [],
   instagram: { children: [], container: null, media: null, permalink: null },
+  created_by: null,
+  can: { update: true, publish: true },
   needs: ['title', 'cafe', 'rating'],
   ...over,
 });

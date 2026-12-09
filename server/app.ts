@@ -1,10 +1,13 @@
 // The Hono server: reader pages through Veneer, the studio behind its sign-in, and /health.
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { createVeneer } from '@veneer-ts/hono';
 import type { Render } from '@veneer-ts/ssr';
 import type { Repo } from './data';
 import { createApi } from './api';
+import { decisionsFor, type Authz } from '@benchdog-ts/authz';
 import { createStudioAuth, same } from './studio-auth';
+import { STUDIO_CHECKS, studioAuthz } from './studio-policy';
+import { memoryUsers, type UsersStore } from './users-store';
 import * as simpleWebAuthn from '@simplewebauthn/server';
 import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
@@ -43,7 +46,10 @@ export const SHARE_META = [
 
 const TOUR_TTL_MS = 60_000;
 
-/** The page of the studio app: the theme, the styles and the app script, and an empty body. */
+/**
+ * The page of the studio app: the theme, the styles and the app script, and a body with only the
+ * authz decisions of the user (`<!--decisions-->`, see `withDecisions`).
+ */
 function studioShell(assets: ServerOptions['assets']): string {
   const styles = (assets?.styles ?? [])
     .map((href) => `<link rel="stylesheet" href="${href}">`)
@@ -51,8 +57,19 @@ function studioShell(assets: ServerOptions['assets']): string {
   const scripts = (assets?.scripts ?? [])
     .map((src) => `<script type="module" src="${src}"></script>`)
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}</head><body>${scripts}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${styles}</head><body><!--decisions-->${scripts}</body></html>`;
 }
+
+/** JSON in a script tag: a `<` in a user name cannot end the script. */
+const jsonScript = (id: string, value: unknown) =>
+  `<script type="application/json" id="${id}">${JSON.stringify(value).replace(/</g, '\\u003c')}</script>`;
+
+/** The authz decisions (the format of @benchdog-ts/authz) and the user, for studio/authz.ts. */
+const withDecisions = (shell: string, decisions: unknown, user: unknown) =>
+  shell.replace(
+    '<!--decisions-->',
+    jsonScript('benchdog-authz', decisions) + jsonScript('studio-user', user),
+  );
 
 /** True when the tour has the page of this path. */
 function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
@@ -82,6 +99,10 @@ export interface ServerOptions {
   repo: Repo;
   /** Comments and suggestions. */
   store: CommunityStore;
+  /** The studio users and their roles. Default: Joe as the owner, in memory. */
+  users?: UsersStore;
+  /** The checks of the studio policy. Default: the policy with no tracer. */
+  authz?: Authz;
   /** The passkeys of the studio sign-in. Default: none, in memory. */
   passkeys?: PasskeyStore;
   /** The WebAuthn checks. Default: @simplewebauthn/server. */
@@ -111,6 +132,8 @@ export function createServer({
   render,
   repo,
   store,
+  users = memoryUsers(),
+  authz = studioAuthz(),
   passkeys = memoryPasskeys(),
   webauthn = simpleWebAuthn,
   posts = memoryPosts([]),
@@ -128,6 +151,7 @@ export function createServer({
     secret: required(env, 'STUDIO_SESSION_SECRET'),
     store,
     salt,
+    users,
   });
   const passkeySignIn = createPasskeys({
     keys: passkeys,
@@ -173,10 +197,12 @@ export function createServer({
   app.use('/studio', auth.guard);
   app.use('/studio/*', auth.guard);
   app.route('/studio', passkeySignIn.manage);
-  app.get('/studio/api/whoami', (c) => c.json({ ok: true }));
+  app.get('/studio/api/whoami', (c) => c.json({ ok: true, user: c.var.user }));
   app.route(
     '/studio/api',
     createStudioApi({
+      authz,
+      users,
       posts,
       files,
       instagram,
@@ -188,8 +214,16 @@ export function createServer({
   );
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
   const shell = studioShell(assets);
-  app.get('/studio', (c) => c.html(shell));
-  app.get('/studio/*', (c) => c.html(shell));
+  const studioPage = async (c: Context) =>
+    c.html(
+      withDecisions(
+        shell,
+        await decisionsFor(authz, c.var.principal, STUDIO_CHECKS),
+        c.var.user,
+      ),
+    );
+  app.get('/studio', studioPage);
+  app.get('/studio/*', studioPage);
 
   // The daily Instagram sync (the crons of scripts/build.mjs). Vercel sends the cron secret.
   app.get('/api/cron/instagram', async (c) => {

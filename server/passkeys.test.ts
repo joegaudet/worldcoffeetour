@@ -15,6 +15,7 @@ const env = {
 const ORIGIN = 'http://localhost';
 const KEY: Passkey = {
   id: 'cred-1',
+  userId: 'joe',
   publicKey: new Uint8Array([1, 2, 3]),
   counter: 0,
   transports: ['internal'],
@@ -271,7 +272,7 @@ describe('passkey management', () => {
         expectedOrigin: ORIGIN,
       }),
     );
-    expect((await passkeys.all()).map((k) => k.id)).toEqual([
+    expect((await passkeys.all('joe')).map((k) => k.id)).toEqual([
       'cred-1',
       'cred-2',
     ]);
@@ -289,6 +290,39 @@ describe('passkey management', () => {
     });
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('/studio/passkeys');
-    expect(await passkeys.all()).toEqual([]);
+    expect(await passkeys.all('joe')).toEqual([]);
+  });
+
+  it('shows and removes only the keys of the signed-in user', async () => {
+    const other = { ...KEY, id: 'cred-ana', userId: 'ana' };
+    const { app, session, passkeys } = setup([KEY, other]);
+    const cookie = await session();
+    const page = await (
+      await app.request('/studio/passkeys', { headers: { cookie } })
+    ).text();
+    expect(page).toContain('/studio/passkeys/cred-1/remove');
+    expect(page).not.toContain('cred-ana');
+    await app.request('/studio/passkeys/cred-ana/remove', {
+      method: 'POST',
+      headers: { cookie, origin: ORIGIN },
+    });
+    expect(await passkeys.get('cred-ana')).not.toBeNull();
+  });
+
+  it('signs in as the user of the passkey', async () => {
+    const { app, post, cookies } = setup();
+    const challenge = cookies(
+      await post('/studio/login/passkey/options', {}),
+    ).join('; ');
+    const signedIn = await post(
+      '/studio/login/passkey',
+      { response: { id: 'cred-1' } },
+      challenge,
+    );
+    const cookie = cookies(signedIn).join('; ');
+    const who = await app.request('/studio/api/whoami', {
+      headers: { cookie },
+    });
+    expect(await who.json()).toMatchObject({ user: { username: 'joe' } });
   });
 });

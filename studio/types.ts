@@ -9,6 +9,8 @@ export type StatusFilter = 'all' | PostStatus;
 /** One post in the editor (GET /studio/api/posts/:id). */
 export type StudioPostDetail = import('../server/posts-store').PostDetail & {
   needs: string[];
+  /** What the signed-in user can do with this post (server/studio-policy.ts). */
+  can: { update: boolean; publish: boolean };
 };
 
 /** The answer of a save or a status change, for the post page. */
@@ -26,3 +28,16 @@ export interface StudioComments {
   approved: import('../server/community-store').StudioComment[];
   suggestions: import('../server/community-store').Suggestion[];
 }
+
+/** The form of a new user on the users page (POST /studio/api/users). */
+export interface NewStudioUser {
+  username: string;
+  name: string | null;
+  role: import('../server/studio-policy').Role;
+  password: string;
+}
+
+/** The answer of a user change, for the users page. */
+export type UserResult =
+  | { ok: true; user: import('../server/users-store').StudioUser }
+  | { ok: false; message: string };

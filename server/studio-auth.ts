@@ -1,15 +1,32 @@
-// The studio sign-in: a password form that a password manager can fill, a signed session cookie,
-// and the bearer token of the review skill. It is its own module, so it can move into a Workbench
-// auth package later.
+// The studio sign-in: a password form that a password manager can fill, a signed session cookie
+// for each user, and the bearer token of the review skill. It is its own module, so it can move
+// into a Workbench auth package later.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import { html } from 'hono/html';
+import type { Principal } from '@benchdog-ts/authz';
 import type { CommunityStore } from './community-store';
 import { ipHash } from './ip-hash';
 import { sameOrigin } from './same-origin';
+import {
+  checkPassword,
+  FIRST_OWNER,
+  type StudioUser,
+  type UsersStore,
+} from './users-store';
+
+declare module 'hono' {
+  interface ContextVariableMap {
+    /** Who asks: a studio user, or the service of the bearer token. Set by the guard. */
+    principal: Principal;
+    /** The signed-in user. Null for the bearer token. */
+    user: StudioUser | null;
+  }
+}
 
 export interface StudioAuthOptions {
+  /** The password of the first owner (Joe) while he has no password hash. */
   password: string;
   /** The bearer token of the review skill and other scripts. */
   token: string;
@@ -19,9 +36,9 @@ export interface StudioAuthOptions {
   store: CommunityStore;
   /** The salt of the IP hash of the rate limit. */
   salt: string;
+  users: UsersStore;
 }
 
-const USER = 'joe';
 const COOKIE = 'wct_studio';
 const SESSION_DAYS = 30;
 const SESSION_S = SESSION_DAYS * 86_400;
@@ -29,6 +46,22 @@ const SESSION_S = SESSION_DAYS * 86_400;
 export const LOGIN_TRIES_PER_HOUR = 10;
 const HOME = '/studio';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The principal of a user: the role of the user is its claim role (server/studio-policy.ts). */
+export const principalOf = (user: StudioUser): Principal => ({
+  id: user.id,
+  kind: 'user',
+  roles: [user.role],
+  attributes: { username: user.username },
+});
+
+/** The bearer token: the review skill and other scripts of the owner. */
+const TOKEN_PRINCIPAL: Principal = {
+  id: 'studio-token',
+  kind: 'service',
+  roles: ['owner'],
+  attributes: {},
+};
 
 /** Compares two strings in a time that does not depend on where they differ. */
 export function same(a: string, b: string): boolean {
@@ -119,21 +152,31 @@ export function createStudioAuth({
   secret,
   store,
   salt,
+  users,
 }: StudioAuthOptions) {
-  const hasSession = async (c: Context) => {
+  /** The user of a valid session, or null. A removed user has no session. */
+  const sessionUser = async (c: Context) => {
     const value = await getSignedCookie(c, secret, COOKIE);
+    if (typeof value !== 'string') return null;
     // The expiry is in the signed value: the browser's Max-Age alone does not end a session.
-    return typeof value === 'string' && Number(value) > Date.now();
+    const [userId = '', expiry] = value.split('|');
+    return Number(expiry) > Date.now() ? users.get(userId) : null;
   };
-  /** Sets the session cookie: a password or a passkey sign-in passed. */
-  const startSession = (c: Context) =>
-    setSignedCookie(c, COOKIE, String(Date.now() + SESSION_S * 1000), secret, {
-      path: HOME,
-      httpOnly: true,
-      secure: true,
-      sameSite: 'Lax',
-      maxAge: SESSION_S,
-    });
+  /** Sets the session cookie of the user: a password or a passkey sign-in passed. */
+  const startSession = (c: Context, userId: string) =>
+    setSignedCookie(
+      c,
+      COOKIE,
+      `${userId}|${Date.now() + SESSION_S * 1000}`,
+      secret,
+      {
+        path: HOME,
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax',
+        maxAge: SESSION_S,
+      },
+    );
   const hasToken = (c: Context) => {
     const header = c.req.header('authorization') ?? '';
     return header.startsWith('Bearer ') && same(header.slice(7), token);
@@ -166,10 +209,12 @@ export function createStudioAuth({
       const value = form[name];
       return typeof value === 'string' ? value : '';
     };
-    const ok =
-      same(field('username'), USER) && same(field('password'), password);
-    if (!ok) return c.html(page(next, true), 401);
-    await startSession(c);
+    const user = await users.byUsername(field('username').trim().toLowerCase());
+    const ok = user?.passwordHash
+      ? await checkPassword(field('password'), user.passwordHash)
+      : user?.username === FIRST_OWNER && same(field('password'), password);
+    if (!user || !ok) return c.html(page(next, true), 401);
+    await startSession(c, user.id);
     return c.redirect(next, 303);
   });
 
@@ -186,10 +231,17 @@ export function createStudioAuth({
    */
   const guard: MiddlewareHandler = async (c, next) => {
     // A script with the token sends no cookie, so only a session needs the CSRF check.
-    if (hasToken(c)) return next();
-    if (await hasSession(c)) {
+    if (hasToken(c)) {
+      c.set('principal', TOKEN_PRINCIPAL);
+      c.set('user', null);
+      return next();
+    }
+    const user = await sessionUser(c);
+    if (user) {
       if (!SAFE_METHODS.has(c.req.method) && !sameOrigin(c))
         return c.text('Forbidden: the origin is not this site.', 403);
+      c.set('principal', principalOf(user));
+      c.set('user', user);
       return next();
     }
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
