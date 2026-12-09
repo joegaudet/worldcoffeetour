@@ -35,9 +35,10 @@ export const POLICY: Policy = {
   rules: [
     {
       // An editor changes a post (its fields, photos, voice takes, cafe and status) and
-      // publishes it when the editor made the post, or when the post is a draft with no
-      // author. The review skill and the Instagram sync make drafts with no author, so an
-      // editor can take one of them. A published post of another person stays as it is.
+      // publishes it when the editor made the post, or when the post is a draft with no author
+      // that the Instagram sync or the review skill made. An editor can take such a draft. The
+      // posts of a removed user go to the owner who removed the user (server/studio-api.ts), so
+      // they do not become free.
       name: 'editor-own-post',
       effect: 'allow',
       permissions: ['post.update', 'post.publish'],
@@ -56,6 +57,12 @@ export const POLICY: Policy = {
                 and: [
                   { eq: [{ ref: 'resource.attributes.status' }, 'draft'] },
                   { eq: [{ ref: 'resource.attributes.created_by' }, null] },
+                  {
+                    in: [
+                      { ref: 'resource.attributes.source' },
+                      ['sync', 'skill'],
+                    ],
+                  },
                 ],
               },
             ],
@@ -96,8 +103,13 @@ export const postResource = (post: {
   id: string;
   status: string;
   created_by: string | null;
+  source: string;
 }): Resource => ({
   kind: 'post',
   id: post.id,
-  attributes: { status: post.status, created_by: post.created_by },
+  attributes: {
+    status: post.status,
+    created_by: post.created_by,
+    source: post.source,
+  },
 });

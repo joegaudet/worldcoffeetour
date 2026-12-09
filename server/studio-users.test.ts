@@ -57,11 +57,12 @@ async function setup() {
     posts: [{ id: 'p', slug: 'p', title: 'P', status: 'published' }],
   });
   const posts = memoryPosts([
-    row({ id: 'unassigned-draft', slug: 'unassigned-draft' }),
+    row({ id: 'unassigned-draft', slug: 'unassigned-draft', source: 'sync' }),
     row({
       id: 'unassigned-live',
       slug: 'unassigned-live',
       status: 'published',
+      source: 'sync',
     }),
   ]);
   const app = createServer({ render, env, repo, store, posts, users });
@@ -164,6 +165,21 @@ describe('studio users', () => {
     expect((await add({})).status).toBe(409);
   });
 
+  it('gives the posts of a removed user to the owner who removes the user, and an owner cannot remove itself', async () => {
+    const { add, signIn, call, joe, posts } = await setup();
+    const ana = await add('ana', 'editor');
+    const cookie = await signIn('ana');
+    const made = (await (
+      await call(cookie, 'POST', '/posts', draft('anas'))
+    ).json()) as {
+      post: { id: string };
+    };
+    expect((await call(joe, 'DELETE', `/users/${ana.id}`)).status).toBe(200);
+    expect((await posts.get(made.post.id))?.created_by).toBe('joe');
+    await add('al', 'owner');
+    expect((await call(joe, 'DELETE', '/users/joe')).status).toBe(409);
+  });
+
   it('keeps one owner at least', async () => {
     const { call, joe } = await setup();
     expect(
@@ -249,6 +265,7 @@ describe('the roles on the studio API', () => {
       post: { id: string; created_by: string; can: Record<string, boolean> };
     };
     expect(made.post.created_by).toMatch(/^user-/);
+    expect(made.post).toMatchObject({ source: 'studio' });
     expect(made.post.can).toEqual({ update: true, publish: true });
     const joes = (await (
       await call(joe, 'POST', '/posts', draft('joes'))
@@ -298,7 +315,9 @@ describe('the roles on the studio API', () => {
       body: JSON.stringify(draft('from-skill')),
     });
     expect(res.status).toBe(201);
-    expect(await res.json()).toMatchObject({ post: { created_by: null } });
+    expect(await res.json()).toMatchObject({
+      post: { created_by: null, source: 'skill' },
+    });
   });
 
   it('the bearer token has the service role: posts, cafes and the sync, but no users or comments', async () => {

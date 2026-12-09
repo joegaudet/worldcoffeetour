@@ -636,7 +636,10 @@ export function createStudioApi({
       const post = await posts.create(
         fields as unknown as PostFields,
         cafe as CafeInput | undefined,
-        c.var.user?.id ?? null,
+        // The bearer token has no user: it is the review skill.
+        c.var.user
+          ? { createdBy: c.var.user.id, source: 'studio' }
+          : { createdBy: null, source: 'skill' },
       );
       onChange();
       return c.json(await show(c, post), 201);
@@ -762,10 +765,17 @@ export function createStudioApi({
     return user ? c.json({ user }) : c.json({ error: 'No such user.' }, 404);
   });
 
+  // The posts of the removed user go to the owner who removes the user, so the rule
+  // editor-own-post does not make them free for each editor.
   app.delete('/users/:id', allow('delete', 'user'), async (c) => {
     const id = c.req.param('id');
+    const heir = c.var.user;
+    if (!heir || heir.id === id)
+      return c.json({ error: 'Another owner must remove this user.' }, 409);
     if (await lastOwner(id))
       return c.json({ error: 'The studio needs one owner at least.' }, 409);
+    if (!(await users.get(id))) return c.json({ error: 'No such user.' }, 404);
+    await posts.reassign(id, heir.id);
     return (await users.remove(id))
       ? c.json({ ok: true })
       : c.json({ error: 'No such user.' }, 404);

@@ -13,8 +13,11 @@ const editor = user('u-editor', 'editor');
 const moderator = user('u-moderator', 'moderator');
 
 const kind = (k: string) => ({ kind: k, attributes: {} });
-const post = (status: 'draft' | 'published', created_by: string | null) =>
-  postResource({ id: 'p1', status, created_by });
+const post = (
+  status: 'draft' | 'published',
+  created_by: string | null,
+  source: 'studio' | 'sync' | 'skill' = 'sync',
+) => postResource({ id: 'p1', status, created_by, source });
 
 describe('the studio policy', () => {
   const authz = studioAuthz();
@@ -53,7 +56,28 @@ describe('the studio policy', () => {
   });
 
   it('lets an editor change a draft that has no author (from the review skill or Instagram)', async () => {
-    expect(await can(editor, 'update', post('draft', null))).toBe(true);
+    expect(await can(editor, 'update', post('draft', null, 'sync'))).toBe(true);
+    expect(await can(editor, 'update', post('draft', null, 'skill'))).toBe(
+      true,
+    );
+  });
+
+  it('stops an editor on a studio draft with no author (its author was removed)', async () => {
+    expect(await can(editor, 'update', post('draft', null, 'studio'))).toBe(
+      false,
+    );
+  });
+
+  it('gives the service role of the bearer token all posts and no users', async () => {
+    const token: Principal = {
+      id: 't',
+      kind: 'service',
+      roles: ['service'],
+      attributes: {},
+    };
+    expect(await can(token, 'update', post('published', 'u-owner'))).toBe(true);
+    expect(await can(token, 'read', kind('user'))).toBe(false);
+    expect(await can(token, 'update', kind('comment'))).toBe(false);
   });
 
   it('stops an editor on the post of another person, and on a published post with no author', async () => {
