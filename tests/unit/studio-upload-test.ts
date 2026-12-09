@@ -51,8 +51,12 @@ module('Unit | Studio | upload', function (hooks) {
       kind: 'photo',
       type: 'image/jpeg',
     });
-    const form = calls[1]!.init!.body as FormData;
+    const sent = calls[1]!.init!;
+    const form = sent.body as FormData;
     assert.deepEqual([...form.keys()], ['key', 'Policy', 'file']);
+    // The browser sets the multipart type with its boundary, and the bucket gets no cookie.
+    assert.false(new Headers(sent.headers).has('content-type'));
+    assert.notStrictEqual(sent.credentials, 'include');
   });
 
   test('a refused upload gives the error of the server', async function (assert) {
