@@ -5,11 +5,13 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
+import { isDestroying } from '@ember/destroyable';
 import { ToggleGroup } from '@ember-joinery/ember';
 import CaptureCamera from './capture-camera';
 import CafePicker from './cafe-picker';
 import { hold } from './hold';
 import { igTakes } from '../server/ig-publish';
+import { cleanFillers, fillerNote } from '../server/fillers';
 import type { Check, Edit } from '../server/voice-checks';
 import type { CafeSummary, PostFields } from '../server/posts-store';
 import type { PostResult, StudioPostDetail } from './types';
@@ -24,6 +26,26 @@ export type PolishAnswer =
       tone: { sounds_like_joe: boolean; notes: string[] };
     }
   | { ok: false; message: string };
+
+/** What the polish works from: the words, and in the Direct phase a direction and a version. */
+export interface PolishRequest {
+  transcript?: string;
+  direction?: string;
+  previous?: { caption: string; story: string };
+}
+
+/** A spoken direction, as text. */
+export type DirectAnswer =
+  { ok: true; text: string } | { ok: false; message: string };
+
+type Phase = 'talk' | 'suggest' | 'direct';
+const PHASES: { id: Phase; label: string }[] = [
+  { id: 'talk', label: 'Talk' },
+  { id: 'suggest', label: 'Suggest' },
+  { id: 'direct', label: 'Direct' },
+];
+/** The directions that a tap gives in the Direct phase. */
+const QUICK = ['More lively', 'Shorter', 'More on the coffee', 'Less formal'];
 
 /** One step of the publish: still at work, done, or refused. */
 export type PublishAnswer =
@@ -44,7 +66,13 @@ interface Signature {
     onTranscribe: (narrationId: string) => Promise<PostResult>;
     /** Saves a correction of what a take said. */
     onTranscript?: (narrationId: string, text: string) => Promise<PostResult>;
-    onPolish: () => Promise<PolishAnswer>;
+    onPolish: (input: PolishRequest) => Promise<PolishAnswer>;
+    /** Turns a spoken direction into text (the Direct phase). */
+    onDirect?: (take: Blob) => Promise<DirectAnswer>;
+    /** Deletes a photo or a clip of the post. Without it, no remove. */
+    onRemoveMedia?: (id: string) => Promise<PostResult>;
+    /** How long Undo shows before a removed shot is deleted. Default 5 s. */
+    undoMs?: number;
     onSave: (fields: Partial<PostFields>) => Promise<PostResult>;
     onPublish: () => Promise<PublishAnswer>;
     /** The wait between two publish steps. Default 3 s. */
@@ -121,6 +149,19 @@ export default class CapturePage extends Component<Signature> {
   @tracked rating: string;
   @tracked busy = false;
   @tracked polishing = false;
+  @tracked phase: Phase = 'talk';
+  /** The takes that show as they were said, with their fillers. */
+  @tracked putBack: string[] = [];
+  /** Each version of the caption and the story, and the direction that made it. */
+  @tracked versions: {
+    caption: string;
+    story: string;
+    direction: string | null;
+  }[] = [];
+  /** The shots that are removed, but can still come back with Undo. */
+  @tracked hidden: string[] = [];
+  @tracked removing: { id: string; name: string } | null = null;
+  #undoTimer: ReturnType<typeof setTimeout> | undefined;
   @tracked published: boolean;
   @tracked step: Step = 'shoot';
   /** The seconds left before the post goes out on its own; null when no countdown runs. */
@@ -154,6 +195,8 @@ export default class CapturePage extends Component<Signature> {
   willDestroy() {
     super.willDestroy();
     clearTimeout(this.#timer);
+    // A shot removed just before the page closes is still deleted.
+    if (this.removing) void this.#commitRemove();
     if (this.#recorder?.state === 'recording') this.#recorder.stop();
     this.#closeMic();
   }
@@ -396,9 +439,10 @@ export default class CapturePage extends Component<Signature> {
       clearInterval(timer);
       this.#recorder = null;
       this.talking = false;
-      void this.#spoke(
-        new Blob(chunks, { type: recorder.mimeType || type || 'audio/webm' }),
-      );
+      const take = new Blob(chunks, {
+        type: recorder.mimeType || type || 'audio/webm',
+      });
+      void (this.phase === 'direct' ? this.#directed(take) : this.#spoke(take));
     });
     recorder.start();
     this.#recorder = recorder;
@@ -413,7 +457,7 @@ export default class CapturePage extends Component<Signature> {
     this.#recorder?.stop();
   };
 
-  /** A voice take: upload it, transcribe what is new, then polish, with no other tap. */
+  /** A voice take: upload it, then transcribe what is new, with no other tap. */
   async #spoke(take: Blob) {
     const token = waiter.beginAsync();
     try {
@@ -425,26 +469,86 @@ export default class CapturePage extends Component<Signature> {
         if (!this.#took(await this.args.onTranscribe(n.id))) return;
       }
       this.message = '';
-      this.busy = false;
-      if (this.canPolish) await this.runPolish();
     } finally {
       this.busy = false;
       waiter.endAsync(token);
     }
   }
 
-  /** The items of the strip, with what Instagram takes (10 at most). */
+  /** A spoken direction: its text, then a new version. The audio is not a take. */
+  async #directed(take: Blob) {
+    const token = waiter.beginAsync();
+    try {
+      if (!this.args.onDirect) return;
+      this.message = 'Writing down your direction…';
+      const answer = await this.args.onDirect(take);
+      this.message = '';
+      if (!answer.ok) {
+        this.message = answer.message;
+        return;
+      }
+      if (answer.text.trim()) await this.direct(answer.text.trim());
+    } finally {
+      waiter.endAsync(token);
+    }
+  }
+
+  /** The items of the strip, with what Instagram takes (10 at most). A removed shot is gone. */
   get items() {
     let onIg = 0;
-    return this.post.photos.map((m, i) => {
-      const clip = (m.media_type ?? '').startsWith('video/');
-      const ig = igTakes(m) && ++onIg <= 10;
-      return {
-        label: `${clip ? 'Clip' : 'Photo'} ${i + 1}${ig ? '' : ', site only'}`,
-        src: clip ? m.poster_url : m.url,
-        clip,
-      };
-    });
+    return this.post.photos
+      .filter((m) => !this.hidden.includes(m.id))
+      .map((m, i) => {
+        const clip = (m.media_type ?? '').startsWith('video/');
+        const ig = igTakes(m) && ++onIg <= 10;
+        const name = `${clip ? 'Clip' : 'Photo'} ${i + 1}`;
+        return {
+          id: m.id,
+          name,
+          remove: `Remove ${name.toLowerCase()}`,
+          label: `${name}${ig ? '' : ', site only'}`,
+          src: clip ? m.poster_url : m.url,
+          clip,
+        };
+      });
+  }
+
+  get canRemove(): boolean {
+    return Boolean(this.args.onRemoveMedia);
+  }
+
+  /** Removes a shot from the strip; it is deleted when Undo goes away. */
+  removeShot = (id: string, name: string) => {
+    if (this.removing) void this.#commitRemove();
+    this.hidden = [...this.hidden, id];
+    this.removing = { id, name };
+    this.#undoTimer = setTimeout(
+      () => void this.#commitRemove(),
+      this.args.undoMs ?? 5000,
+    );
+  };
+
+  undo = () => {
+    clearTimeout(this.#undoTimer);
+    const id = this.removing?.id;
+    this.removing = null;
+    this.hidden = this.hidden.filter((h) => h !== id);
+  };
+
+  async #commitRemove() {
+    clearTimeout(this.#undoTimer);
+    const pending = this.removing;
+    if (!pending || !this.args.onRemoveMedia) return;
+    this.removing = null;
+    const token = waiter.beginAsync();
+    try {
+      this.#took(await this.args.onRemoveMedia(pending.id));
+    } finally {
+      // Deleted, or refused: then the shot shows again, with the reason.
+      if (!isDestroying(this))
+        this.hidden = this.hidden.filter((h) => h !== pending.id);
+      waiter.endAsync(token);
+    }
   }
 
   get counts(): string {
@@ -456,23 +560,99 @@ export default class CapturePage extends Component<Signature> {
     return `${photos} photos · ${clips} clips · ${takes} voice ${takes === 1 ? 'take' : 'takes'}`;
   }
 
+  /** The takes, each with its words: the fillers out, unless Joe put them back. */
   get takes() {
-    return this.post.narrations.map((n, i) => ({
-      ...n,
-      n: i + 1,
-      length: n.duration_seconds ? clock(n.duration_seconds) : null,
-      state: STATUS[n.status],
-      canTranscribe: n.status !== 'transcribed',
-    }));
+    return this.post.narrations.map((n, i) => {
+      const raw = n.transcript ?? '';
+      const asSaid = this.putBack.includes(n.id);
+      const cleaned = cleanFillers(raw);
+      return {
+        ...n,
+        n: i + 1,
+        length: n.duration_seconds ? clock(n.duration_seconds) : null,
+        state: STATUS[n.status],
+        canTranscribe: n.status !== 'transcribed',
+        words: asSaid ? raw : cleaned.text,
+        fillers: asSaid ? '' : fillerNote(cleaned.removed),
+      };
+    });
+  }
+
+  /** The words of all the takes: what the suggestion works from. */
+  get words(): string {
+    return this.takes
+      .map((t) => t.words.trim())
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   get canPolish(): boolean {
-    return (
-      !this.busy &&
-      !this.polishing &&
-      this.post.narrations.some((n) => n.transcript)
-    );
+    return !this.busy && !this.polishing && Boolean(this.words);
   }
+
+  put = (id: string) => (this.putBack = [...this.putBack, id]);
+
+  get phases() {
+    const at = PHASES.findIndex((p) => p.id === this.phase);
+    return PHASES.map((p, i) => ({
+      ...p,
+      n: i + 1,
+      current: p.id === this.phase,
+      done: i < at,
+      // A phase after Talk opens when there is a version to show.
+      open: i === 0 || this.versions.length > 0,
+    }));
+  }
+
+  get isTalkPhase() {
+    return this.phase === 'talk';
+  }
+
+  get isSuggestPhase() {
+    return this.phase === 'suggest';
+  }
+
+  get isDirectPhase() {
+    return this.phase === 'direct';
+  }
+
+  get hasMic() {
+    return this.phase !== 'suggest';
+  }
+
+  get quick() {
+    const last = this.versions.at(-1)?.direction;
+    return QUICK.map((label) => ({ label, on: label === last }));
+  }
+
+  /** The direction that made the version that shows, as Joe said it. */
+  get lastDirection(): string | null {
+    return this.versions.at(-1)?.direction ?? null;
+  }
+
+  get versionLabel(): string {
+    return `Version ${this.versions.length}`;
+  }
+
+  get canGoBack(): boolean {
+    return this.versions.length > 1;
+  }
+
+  get backLabel(): string {
+    return `Back to version ${this.versions.length - 1}`;
+  }
+
+  giveDirection = () => (this.phase = 'direct');
+
+  goPhase = (phase: Phase) => (this.phase = phase);
+
+  backVersion = () => {
+    if (this.versions.length < 2) return;
+    this.versions = this.versions.slice(0, -1);
+    const last = this.versions.at(-1)!;
+    this.caption = last.caption;
+    this.story = last.story;
+  };
 
   /** A correction of what a take said: saved when the box loses the focus. */
   #correcting: Promise<unknown> = Promise.resolve();
@@ -594,11 +774,25 @@ export default class CapturePage extends Component<Signature> {
     this.#took(await this.args.onTranscribe(id));
   };
 
-  runPolish = async () => {
+  /** Phase 2: a caption and a story from the words. */
+  runPolish = () => this.#polishWith({ transcript: this.words }, null);
+
+  /** Phase 3: a new version from the one that shows, as Joe directs. */
+  direct = (direction: string) =>
+    this.#polishWith(
+      {
+        transcript: this.words,
+        direction,
+        previous: { caption: this.caption, story: this.story },
+      },
+      direction,
+    );
+
+  async #polishWith(input: PolishRequest, direction: string | null) {
     this.polishing = true;
     this.message = 'Polishing in your voice. It takes up to a minute.';
     await this.#correcting;
-    const answer = await this.args.onPolish().finally(() => {
+    const answer = await this.args.onPolish(input).finally(() => {
       this.polishing = false;
     });
     this.message = '';
@@ -610,7 +804,12 @@ export default class CapturePage extends Component<Signature> {
     this.rejected = [];
     this.caption = answer.caption;
     this.story = answer.story;
-  };
+    this.versions = [
+      ...this.versions,
+      { caption: answer.caption, story: answer.story, direction },
+    ];
+    if (this.phase === 'talk') this.phase = 'suggest';
+  }
 
   /** Puts the spoken words of an edit back in the caption or the story. */
   reject = (i: number) => {
@@ -804,6 +1003,18 @@ export default class CapturePage extends Component<Signature> {
                   {{#if item.clip}}<span
                       class="capture-badge"
                     >Clip</span>{{/if}}
+                  {{#if this.canRemove}}
+                    <button
+                      type="button"
+                      class="capture-remove"
+                      aria-label={{item.remove}}
+                      {{on "click" (fn this.removeShot item.id item.name)}}
+                    ><svg
+                        class="capture-remove-mark"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      ><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+                  {{/if}}
                 </li>
               {{/each}}
               {{#each this.uploads as |u|}}
@@ -820,6 +1031,16 @@ export default class CapturePage extends Component<Signature> {
                 </li>
               {{/each}}
             </ol>
+            {{#if this.removing}}
+              <p class="capture-undo" role="status">
+                <span>{{this.removing.name}} removed</span>
+                <button
+                  type="button"
+                  class="text-button"
+                  {{on "click" this.undo}}
+                >Undo</button>
+              </p>
+            {{/if}}
           </:strip>
           <:next>
             <button
@@ -849,107 +1070,204 @@ export default class CapturePage extends Component<Signature> {
           </header>
 
           {{#if this.isTell}}
-            <h2 class="capture-title">How was it?</h2>
-            <ToggleGroup
-              @type="single"
-              @value={{this.rating}}
-              @onValueChange={{this.setRating}}
-              aria-label="Rating in cups"
-              class="capture-cups"
-              data-testid="capture-rating"
-              as |g|
-            >
-              {{#each this.cups as |c|}}
-                <g.Item
-                  @value={{c.value}}
-                  aria-label={{c.label}}
-                  class="capture-cup {{if c.full 'is-full'}}"
-                >
-                  {{#if c.plus}}5+{{else}}<svg
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    ><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" /><path
-                        d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"
-                      /><path d="M8 3v3M12 3v3" /></svg>{{/if}}
-                </g.Item>
+            <ol class="capture-phases" aria-label="Narration">
+              {{#each this.phases as |ph|}}
+                <li>
+                  {{#if ph.current}}
+                    <span
+                      class="capture-phase is-current"
+                      aria-current="step"
+                      data-testid="capture-phase"
+                    >{{ph.n}} {{ph.label}}</span>
+                  {{else if ph.open}}
+                    <button
+                      type="button"
+                      class="capture-phase {{if ph.done 'is-done'}}"
+                      {{on "click" (fn this.goPhase ph.id)}}
+                    >{{ph.n}} {{ph.label}}</button>
+                  {{else}}
+                    <span class="capture-phase">{{ph.n}} {{ph.label}}</span>
+                  {{/if}}
+                </li>
               {{/each}}
-            </ToggleGroup>
+            </ol>
 
-            <div class="capture-talk {{if this.talking 'is-on'}}">
-              <button
-                type="button"
-                class="capture-mic"
-                aria-label={{if this.talking "Stop" "Talk"}}
-                disabled={{this.busy}}
-                {{hold this.pressMic this.releaseMic}}
-                {{on "click" this.clickMic}}
-              ><svg
-                  class="capture-mic-icon"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                ><rect x="9" y="3" width="6" height="11" rx="3" /><path
-                    d="M5 11a7 7 0 0 0 14 0M12 18v3"
-                  /></svg></button>
-              <div class="capture-wave" aria-hidden="true"><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span></div>
-              {{#if this.talking}}
-                <p
-                  class="capture-talk-text"
-                  data-testid="capture-talking"
-                >Listening ·
-                  {{this.talkTime}}</p>
-              {{else}}
-                <p class="capture-talk-text">Hold to talk, or tap to start and
-                  stop.</p>
-              {{/if}}
-            </div>
-            {{#if this.micMessage}}
-              <p class="capture-note">{{this.micMessage}}</p>
-            {{/if}}
-
-            {{#if this.takes.length}}
-              <ul class="capture-takes" data-testid="capture-takes">
-                {{#each this.takes as |t|}}
-                  <li>
-                    <span>Take
-                      {{t.n}}{{#if t.length}} · {{t.length}}{{/if}}
-                      ·
-                      {{t.state}}</span>
-                    {{#if t.canTranscribe}}
-                      <button
-                        type="button"
-                        class="text-button"
-                        aria-label="Transcribe take {{t.n}}"
-                        {{on "click" (fn this.transcribe t.id)}}
-                      >Transcribe</button>
-                    {{/if}}
-                    {{#if t.transcript}}
-                      <textarea
-                        class="capture-transcript"
-                        rows="4"
-                        aria-label="What you said in take {{t.n}}"
-                        value={{t.transcript}}
-                        {{on "change" (fn this.correct t.id)}}
-                      ></textarea>
-                    {{/if}}
-                  </li>
+            {{#if this.isTalkPhase}}
+              <h2 class="capture-title">How was it?</h2>
+              <ToggleGroup
+                @type="single"
+                @value={{this.rating}}
+                @onValueChange={{this.setRating}}
+                aria-label="Rating in cups"
+                class="capture-cups"
+                data-testid="capture-rating"
+                as |g|
+              >
+                {{#each this.cups as |c|}}
+                  <g.Item
+                    @value={{c.value}}
+                    aria-label={{c.label}}
+                    class="capture-cup {{if c.full 'is-full'}}"
+                  >
+                    {{#if c.plus}}5+{{else}}<svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      ><path
+                          d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"
+                        /><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17" /><path
+                          d="M8 3v3M12 3v3"
+                        /></svg>{{/if}}
+                  </g.Item>
                 {{/each}}
-              </ul>
+              </ToggleGroup>
+            {{/if}}
+            {{#if this.isSuggestPhase}}
+              <h2 class="capture-title">From your words</h2>
+            {{/if}}
+            {{#if this.isDirectPhase}}
+              <h2 class="capture-title">How should it change?</h2>
             {{/if}}
 
-            {{#if this.polish}}
+            {{#if this.hasMic}}
+              <div
+                class="capture-talk
+                  {{if this.talking 'is-on'}}
+                  {{if this.isDirectPhase 'is-small'}}"
+              >
+                <button
+                  type="button"
+                  class="capture-mic"
+                  aria-label={{if this.talking "Stop" "Talk"}}
+                  disabled={{this.busy}}
+                  {{hold this.pressMic this.releaseMic}}
+                  {{on "click" this.clickMic}}
+                ><svg
+                    class="capture-mic-icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  ><rect x="9" y="3" width="6" height="11" rx="3" /><path
+                      d="M5 11a7 7 0 0 0 14 0M12 18v3"
+                    /></svg></button>
+                <div class="capture-wave" aria-hidden="true"><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span></div>
+                {{#if this.talking}}
+                  <p
+                    class="capture-talk-text"
+                    data-testid="capture-talking"
+                  >Listening ·
+                    {{this.talkTime}}</p>
+                {{else}}
+                  <p class="capture-talk-text">{{if
+                      this.isDirectPhase
+                      "Hold and say what to change, or tap a direction."
+                      "Hold to talk, or tap to start and stop."
+                    }}</p>
+                {{/if}}
+              </div>
+              {{#if this.micMessage}}
+                <p class="capture-note">{{this.micMessage}}</p>
+              {{/if}}
+
+            {{/if}}
+
+            {{#if this.isTalkPhase}}
+              {{#if this.takes.length}}
+                <ul class="capture-takes" data-testid="capture-takes">
+                  {{#each this.takes as |t|}}
+                    <li>
+                      <span>Take
+                        {{t.n}}{{#if t.length}} · {{t.length}}{{/if}}
+                        ·
+                        {{t.state}}</span>
+                      {{#if t.canTranscribe}}
+                        <button
+                          type="button"
+                          class="text-button"
+                          aria-label="Transcribe take {{t.n}}"
+                          {{on "click" (fn this.transcribe t.id)}}
+                        >Transcribe</button>
+                      {{/if}}
+                      {{#if t.transcript}}
+                        <textarea
+                          class="capture-transcript"
+                          rows="4"
+                          aria-label="What you said in take {{t.n}}"
+                          value={{t.words}}
+                          {{on "change" (fn this.correct t.id)}}
+                        ></textarea>
+                        <span
+                          class="capture-fillers"
+                          data-testid="capture-fillers-{{t.n}}"
+                        >{{t.fillers}}</span>
+                        {{#if t.fillers}}
+                          <button
+                            type="button"
+                            class="text-button"
+                            aria-label="Put back the fillers of take {{t.n}}"
+                            {{on "click" (fn this.put t.id)}}
+                          >Put back</button>
+                        {{/if}}
+                      {{/if}}
+                    </li>
+                  {{/each}}
+                </ul>
+              {{/if}}
+              <div class="capture-actions">
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  {{on "click" this.next}}
+                >Next</button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  data-testid="capture-polish"
+                  disabled={{if this.canPolish false true}}
+                  {{on "click" this.runPolish}}
+                >{{if
+                    this.polishing
+                    "Polishing…"
+                    "Suggest a caption and story"
+                  }}</button>
+              </div>
+            {{/if}}
+
+            {{#if this.isDirectPhase}}
+              <div class="capture-quick">
+                {{#each this.quick as |q|}}
+                  <button
+                    type="button"
+                    class="capture-quick-button"
+                    aria-pressed={{if q.on "true" "false"}}
+                    disabled={{this.polishing}}
+                    {{on "click" (fn this.direct q.label)}}
+                  >{{q.label}}</button>
+                {{/each}}
+              </div>
+              {{#if this.lastDirection}}
+                <p
+                  class="capture-direction"
+                  data-testid="capture-direction"
+                >“{{this.lastDirection}}”</p>
+              {{/if}}
+            {{/if}}
+
+            {{#unless this.isTalkPhase}}
               <div class="capture-card capture-script">
+                {{#if this.isDirectPhase}}
+                  <span class="capture-version">{{this.versionLabel}}</span>
+                {{/if}}
                 <label class="capture-field">Caption
                   <textarea
                     rows="4"
@@ -964,6 +1282,18 @@ export default class CapturePage extends Component<Signature> {
                     {{on "input" this.setStory}}
                   ></textarea>
                 </label>
+                {{#if this.canGoBack}}
+                  <button
+                    type="button"
+                    class="text-button"
+                    {{on "click" this.backVersion}}
+                  >{{this.backLabel}}</button>
+                {{/if}}
+              </div>
+            {{/unless}}
+
+            {{#if this.isSuggestPhase}}
+              {{#if this.polish}}
                 <ul class="capture-edits" data-testid="capture-edits">
                   {{#each this.edits as |e|}}
                     <li class={{if e.rejected "is-rejected"}}>
@@ -981,30 +1311,39 @@ export default class CapturePage extends Component<Signature> {
                     </li>
                   {{/each}}
                 </ul>
-              </div>
-              {{#if this.notes.length}}
-                <ul class="capture-notes" data-testid="capture-notes">
-                  {{#each this.notes as |note|}}<li>{{note}}</li>{{/each}}
-                </ul>
-              {{else}}
-                <p class="capture-ok">Tone check: sounds like you.</p>
+                {{#if this.notes.length}}
+                  <ul class="capture-notes" data-testid="capture-notes">
+                    {{#each this.notes as |note|}}<li>{{note}}</li>{{/each}}
+                  </ul>
+                {{else}}
+                  <p class="capture-ok">Tone check: sounds like you.</p>
+                {{/if}}
               {{/if}}
+              <div class="capture-actions">
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  {{on "click" this.giveDirection}}
+                >Give direction</button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  {{on "click" this.next}}
+                >Next</button>
+              </div>
             {{/if}}
-            <button
-              type="button"
-              class="text-button"
-              data-testid="capture-polish"
-              disabled={{if this.canPolish false true}}
-              {{on "click" this.runPolish}}
-            >{{if this.polishing "Polishing…" "Polish my narration"}}</button>
+
+            {{#if this.isDirectPhase}}
+              <button
+                type="button"
+                class="pill-button capture-bottom"
+                {{on "click" this.next}}
+              >Use this</button>
+            {{/if}}
+
             {{#if this.message}}
               <p role="status" class="capture-note">{{this.message}}</p>
             {{/if}}
-            <button
-              type="button"
-              class="pill-button capture-bottom"
-              {{on "click" this.next}}
-            >Next</button>
           {{/if}}
 
           {{#if this.isPost}}

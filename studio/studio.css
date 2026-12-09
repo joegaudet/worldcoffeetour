@@ -678,8 +678,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 2.9rem;
-  block-size: 2.9rem;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
   overflow: hidden;
   border-radius: 0.65rem;
   background: var(--cap-accent-soft);
@@ -1731,4 +1731,142 @@
     opacity: 1;
     background-position: right 4px center;
   }
+}
+
+/* Remove on a shot in the tray: a small mark, with a 44 px tap area in the corner. */
+.capture-remove {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0.2rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.capture-remove-mark {
+  box-sizing: border-box;
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  padding: 0.3rem;
+  border: 1px solid rgb(243 220 194 / 35%);
+  border-radius: 50%;
+  background: rgb(10 10 10 / 85%);
+  fill: none;
+  stroke: var(--cap-fg);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.capture-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cap-cream);
+}
+
+/* The narration phases: Talk, Suggest, Direct. */
+.capture-phases {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-phase {
+  padding: 0.35rem 0.25rem;
+  border: 0;
+  background: none;
+  color: #7a7a7a;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+button.capture-phase {
+  cursor: pointer;
+  color: var(--cap-cream);
+}
+
+.capture-phase.is-current {
+  color: var(--cap-accent);
+}
+
+.capture-talk.is-small {
+  flex-direction: row;
+  padding: 0.9rem 1rem;
+}
+
+.capture-talk.is-small .capture-mic {
+  inline-size: 4rem;
+  block-size: 4rem;
+}
+
+.capture-talk.is-small .capture-wave {
+  display: none;
+}
+
+.capture-fillers {
+  flex: 1;
+  font-size: 0.8rem;
+  color: var(--cap-muted);
+}
+
+.capture-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-block-start: auto;
+}
+
+.capture-actions .pill-button {
+  flex: 1;
+}
+
+.capture-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.capture-quick-button {
+  min-block-size: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cap-fg);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.capture-quick-button[aria-pressed="true"] {
+  border-color: var(--cap-accent);
+  background: var(--cap-accent-soft);
+}
+
+.capture-direction {
+  align-self: flex-end;
+  max-inline-size: 85%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.9rem 0.9rem 0.25rem;
+  background: var(--cap-accent-soft);
+  color: var(--cap-cream);
+  font-size: 0.875rem;
+}
+
+.capture-version {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--cap-muted);
 }

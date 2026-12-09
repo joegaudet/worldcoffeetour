@@ -123,6 +123,54 @@ export const StudioCaptureHarness = host(
       ).inputValue();
     }
 
+    /** What came out of a take: "Took out um ×1". */
+    async fillerNote(n: number): Promise<string> {
+      return (await this.#q(testId(`capture-fillers-${n}`)).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    /** Shows a take as it was said, with its fillers. */
+    async putBack(n: number): Promise<void> {
+      await this.#q(
+        role('button', { name: `Put back the fillers of take ${n}` }),
+      ).click();
+    }
+
+    /** The phase of the narration: "Talk", "Suggest" or "Direct". */
+    async phase(): Promise<string> {
+      return (await this.#q(testId('capture-phase')).text())
+        .replace(/^\d+\s*/, '')
+        .trim();
+    }
+
+    async giveDirection(): Promise<void> {
+      await this.#q(role('button', { name: 'Give direction' })).click();
+    }
+
+    /** Taps a quick direction: "More lively", "Shorter"… */
+    async direct(name: string): Promise<void> {
+      await this.#q(role('button', { name })).click();
+    }
+
+    /** The direction that the last version follows. */
+    async direction(): Promise<string> {
+      return (await this.#q(testId('capture-direction')).text()).trim();
+    }
+
+    async backVersion(): Promise<void> {
+      await this.#q(role('button', { name: /^Back to version/ })).click();
+    }
+
+    /** Removes a shot in the tray: "photo 1", "clip 2". */
+    async removeShot(name: string): Promise<void> {
+      await this.#q(role('button', { name: `Remove ${name}` })).click();
+    }
+
+    async undo(): Promise<void> {
+      await this.#q(role('button', { name: 'Undo' })).click();
+    }
+
     /** Corrects what a take said. */
     async editTranscript(n: number, text: string): Promise<void> {
       await this.#q(

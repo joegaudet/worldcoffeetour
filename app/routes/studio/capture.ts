@@ -9,7 +9,12 @@ import type {
   PostFields,
 } from '../../../server/posts-store';
 import type { PostResult } from '../../../studio/types';
-import type { PolishAnswer, PublishAnswer } from '../../../studio/capture-page';
+import type {
+  DirectAnswer,
+  PolishAnswer,
+  PolishRequest,
+  PublishAnswer,
+} from '../../../studio/capture-page';
 
 type Studio = typeof import('../../../studio/index');
 
@@ -148,10 +153,43 @@ export default class StudioCaptureRoute extends Route {
             'PATCH',
           ),
         ),
-      polish: async (): Promise<PolishAnswer> => {
+      /** A spoken direction: upload it, and get its text. The server deletes the audio. */
+      direct: async (take: Blob): Promise<DirectAnswer> => {
+        try {
+          const fileUrl = await ui.uploadFile(
+            id,
+            take,
+            `direction-${stamp()}.${ui.extensionOf(take.type)}`,
+            'voice',
+          );
+          const { status, data } = await api<{ text?: string; error?: string }>(
+            this.store,
+            `${url}/direction`,
+            { url: fileUrl, media_type: take.type },
+          );
+          return status === 200 && typeof data?.text === 'string'
+            ? { ok: true, text: data.text }
+            : {
+                ok: false,
+                message: data?.error ?? `The server answered ${status}.`,
+              };
+        } catch (error) {
+          return { ok: false, message: (error as Error).message };
+        }
+      },
+      removeMedia: async (photoId: string) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/photos/${encodeURIComponent(photoId)}`,
+            {},
+            'DELETE',
+          ),
+        ),
+      polish: async (input: PolishRequest): Promise<PolishAnswer> => {
         const { status, data } = await api<
           Omit<Extract<PolishAnswer, { ok: true }>, 'ok'> & { error?: string }
-        >(this.store, `${url}/polish`, {});
+        >(this.store, `${url}/polish`, input);
         return status === 200 && data && !data.error
           ? { ok: true, ...data }
           : {
