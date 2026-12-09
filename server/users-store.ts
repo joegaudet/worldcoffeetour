@@ -48,26 +48,54 @@ const scryptAsync = promisify(scrypt) as (
   password: string,
   salt: Buffer,
   length: number,
+  options: { N: number; r: number; p: number; maxmem: number },
 ) => Promise<Buffer>;
 
-/** `scrypt$<salt>$<hash>`, base64url. */
+/** The cost of a new hash: about 128 MiB of memory and a few hundred ms for each check. */
+const COST = { N: 2 ** 17, r: 8, p: 1 };
+const MAXMEM = 256 * 1024 * 1024;
+
+/**
+ * A hash of a random password that nobody knows, at the same cost. The sign-in checks it when
+ * the user does not exist, so the answer takes the same time.
+ */
+export const DUMMY_HASH =
+  'scrypt$131072$8$1$6QJhduwwbK_gM8TCJQRzlw$MN2rdnxR4GI5bIOWH61X3ND91TAgIYWj-te2YAVT_DM';
+
+/** `scrypt$N$r$p$<salt>$<hash>`, base64url. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const hash = await scryptAsync(password, salt, 32);
-  return `scrypt$${salt.toString('base64url')}$${hash.toString('base64url')}`;
+  const hash = await scryptAsync(password, salt, 32, {
+    ...COST,
+    maxmem: MAXMEM,
+  });
+  return `scrypt$${COST.N}$${COST.r}$${COST.p}$${salt.toString('base64url')}$${hash.toString('base64url')}`;
 }
 
 export async function checkPassword(
   password: string,
   stored: string,
 ): Promise<boolean> {
-  const [kind, salt, hash] = stored.split('$');
-  if (kind !== 'scrypt' || !salt || !hash) return false;
+  const parts = stored.split('$');
+  const [kind, n, r, p, salt, hash] = parts;
+  const [N, R, P] = [Number(n), Number(r), Number(p)];
+  if (
+    parts.length !== 6 ||
+    kind !== 'scrypt' ||
+    !salt ||
+    !hash ||
+    !Number.isInteger(N) ||
+    !Number.isInteger(R) ||
+    !Number.isInteger(P) ||
+    128 * N * R > MAXMEM
+  )
+    return false;
   const expected = Buffer.from(hash, 'base64url');
   const actual = await scryptAsync(
     password,
     Buffer.from(salt, 'base64url'),
     expected.length,
+    { N, r: R, p: P, maxmem: MAXMEM },
   );
   return timingSafeEqual(actual, expected);
 }

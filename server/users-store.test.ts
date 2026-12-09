@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkPassword,
+  DUMMY_HASH,
   hashPassword,
   memoryUsers,
   UsernameTaken,
@@ -15,8 +16,19 @@ describe('passwords', () => {
     expect(await hashPassword('a long password')).not.toBe(hash);
   });
 
-  it('refuses a hash that is not of this format', async () => {
+  it('keeps the scrypt cost in the hash: N 2^17, r 8, p 1', async () => {
+    const hash = await hashPassword('a long password');
+    expect(hash).toMatch(/^scrypt\$131072\$8\$1\$[\w-]+\$[\w-]+$/);
+  });
+
+  it('refuses a hash that is not of this format, also the old short format', async () => {
     expect(await checkPassword('x', 'plain-text')).toBe(false);
+    expect(await checkPassword('x', 'scrypt$c2FsdA$aGFzaA')).toBe(false);
+  });
+
+  it('has a dummy hash of the same cost, which no password matches in practice', async () => {
+    expect(DUMMY_HASH).toMatch(/^scrypt\$131072\$8\$1\$/);
+    expect(await checkPassword('', DUMMY_HASH)).toBe(false);
   });
 });
 

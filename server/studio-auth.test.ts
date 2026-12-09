@@ -3,6 +3,8 @@ import { createServer } from './app';
 import type { Render } from '@veneer-ts/ssr';
 import type { Repo } from './data';
 import { memoryStore } from './community-store';
+import { passwordOk } from './studio-auth';
+import { DUMMY_HASH } from './users-store';
 
 const env = {
   STUDIO_PASSWORD: 'pw-for-tests',
@@ -261,5 +263,35 @@ describe('studio sign-in', () => {
         store: memoryStore(),
       }),
     ).toThrow(/STUDIO_SESSION_SECRET/);
+  });
+});
+
+describe('the password check of the sign-in', () => {
+  const check = vi.fn((_: string, __: string) => Promise.resolve(true));
+  afterEach(() => check.mockClear());
+
+  it('runs scrypt on a dummy hash for a user that does not exist, so the answer takes the same time', async () => {
+    expect(await passwordOk(null, 'pw', 'env-pw', check)).toBe(false);
+    expect(check).toHaveBeenCalledWith('pw', DUMMY_HASH);
+  });
+
+  it('runs scrypt on a dummy hash for Joe with no hash, and then checks STUDIO_PASSWORD', async () => {
+    const joe = { username: 'joe', passwordHash: null };
+    expect(await passwordOk(joe, 'env-pw', 'env-pw', check)).toBe(true);
+    expect(check).toHaveBeenCalledWith('env-pw', DUMMY_HASH);
+    expect(
+      await passwordOk(
+        { username: 'bo', passwordHash: null },
+        'env-pw',
+        'env-pw',
+        check,
+      ),
+    ).toBe(false);
+  });
+
+  it('checks the hash of a user that has one', async () => {
+    const ana = { username: 'ana', passwordHash: 'scrypt$h' };
+    expect(await passwordOk(ana, 'pw', 'env-pw', check)).toBe(true);
+    expect(check).toHaveBeenCalledWith('pw', 'scrypt$h');
   });
 });

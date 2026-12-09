@@ -11,6 +11,7 @@ import { ipHash } from './ip-hash';
 import { sameOrigin } from './same-origin';
 import {
   checkPassword,
+  DUMMY_HASH,
   FIRST_OWNER,
   type StudioUser,
   type UsersStore,
@@ -62,6 +63,22 @@ const TOKEN_PRINCIPAL: Principal = {
   roles: ['service'],
   attributes: {},
 };
+
+/**
+ * The password check of the sign-in. It runs scrypt each time, on a dummy hash when the user
+ * does not exist or has no hash, so the time of the answer does not tell which user names
+ * exist. Joe with no hash signs in with STUDIO_PASSWORD.
+ */
+export async function passwordOk(
+  user: { username: string; passwordHash: string | null } | null,
+  password: string,
+  envPassword: string,
+  check = checkPassword,
+): Promise<boolean> {
+  const ok = await check(password, user?.passwordHash ?? DUMMY_HASH);
+  if (user?.passwordHash) return ok;
+  return user?.username === FIRST_OWNER && same(password, envPassword);
+}
 
 /** Compares two strings in a time that does not depend on where they differ. */
 export function same(a: string, b: string): boolean {
@@ -210,9 +227,7 @@ export function createStudioAuth({
       return typeof value === 'string' ? value : '';
     };
     const user = await users.byUsername(field('username').trim().toLowerCase());
-    const ok = user?.passwordHash
-      ? await checkPassword(field('password'), user.passwordHash)
-      : user?.username === FIRST_OWNER && same(field('password'), password);
+    const ok = await passwordOk(user, field('password'), password);
     if (!user || !ok) return c.html(page(next, true), 401);
     await startSession(c, user.id);
     return c.redirect(next, 303);
