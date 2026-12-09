@@ -1,0 +1,121 @@
+// The narration of a capture: speech to text, then Claude removes the fillers and polishes the
+// text with Joe's voice rules (voice/). Both go through the Vercel AI Gateway: on Vercel the
+// deployment's OIDC token signs the calls, so the server keeps no provider key.
+import { gateway, generateText, jsonSchema, Output, transcribe } from 'ai';
+import polishRules from '../voice/polish-review.md?raw';
+import styleGuide from '../voice/style-guide.md?raw';
+import voiceSamples from '../voice/voice-samples.md?raw';
+import type { Edit } from './voice-checks';
+
+export interface PolishInput {
+  /** The transcripts of the takes, in order, as one text. */
+  transcript: string;
+  cafe: {
+    name: string;
+    instagram?: string;
+    neighbourhood?: string;
+    city?: string;
+  };
+}
+
+export interface PolishResult {
+  caption: string;
+  story: string;
+  edits: Edit[];
+  tone: { sounds_like_joe: boolean; notes: string[] };
+}
+
+export interface Narrator {
+  transcribe: (url: string, mediaType: string) => Promise<string>;
+  polish: (input: PolishInput) => Promise<PolishResult>;
+}
+
+const MODEL = 'anthropic/claude-opus-5.5';
+const SPEECH = 'openai/gpt-transcribe';
+
+const INSTRUCTIONS = `You polish a spoken narration of a cafe visit into a World Coffee Tour post.
+Joe said these words. The result must still sound like Joe.
+
+Do these steps in order:
+1. Speech (edit kind "speech"): remove fillers ("um", "uh", "ahh", "er", "you know"), false
+   starts and words said twice by mistake. Decide from the context: "like" and "so" are often
+   real words ("I like the cortado"). Keep them then. Change no other word in this step.
+2. Polish: apply the polish-review rules below to the result of step 1 (kinds "spelling",
+   "tag", "handle", "place"). Use the @handle and the place only from the cafe record.
+3. Write the caption (near Joe's normal length) and the story (two to five short paragraphs
+   of his words). Both use only what Joe said and the cafe record. Add no fact, no taste, no
+   person and no opinion.
+4. Tone: read the result next to three captions of the voice samples. Say if it sounds like
+   Joe, and give short notes on what does not.
+
+Each edit: "before" is the text as Joe said it, "after" is the text in the result. Give each
+edit enough of the words around it that its "after" text is in the caption or the story only
+once, so that Joe can reject the edit. A speech edit is never an empty "after": include the
+next word.`;
+
+const SCHEMA = jsonSchema<PolishResult>({
+  type: 'object',
+  additionalProperties: false,
+  required: ['caption', 'story', 'edits', 'tone'],
+  properties: {
+    caption: { type: 'string' },
+    story: { type: 'string' },
+    edits: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'before', 'after', 'reason'],
+        properties: {
+          kind: {
+            type: 'string',
+            enum: ['speech', 'spelling', 'tag', 'handle', 'place'],
+          },
+          before: { type: 'string' },
+          after: { type: 'string' },
+          reason: { type: 'string' },
+        },
+      },
+    },
+    tone: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['sounds_like_joe', 'notes'],
+      properties: {
+        sounds_like_joe: { type: 'boolean' },
+        notes: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+});
+
+export const gatewayNarrator: Narrator = {
+  async transcribe(url) {
+    const { text } = await transcribe({
+      model: gateway.transcriptionModel(SPEECH),
+      audio: new URL(url),
+    });
+    return text;
+  },
+  async polish({ transcript, cafe }) {
+    const { output } = await generateText({
+      model: MODEL,
+      output: Output.object({ schema: SCHEMA }),
+      messages: [
+        {
+          role: 'system',
+          // The rules do not change between calls: the cache keeps them.
+          content: `${INSTRUCTIONS}\n\n# Polish-review rules\n\n${polishRules}\n\n# Style guide\n\n${styleGuide}\n\n# Voice samples\n\n${voiceSamples}`,
+          providerOptions: {
+            anthropic: { cacheControl: { type: 'ephemeral' } },
+          },
+        },
+        {
+          role: 'user',
+          content: `The cafe record:\n${JSON.stringify(cafe)}\n\nThe narration, as Joe said it:\n${transcript}`,
+        },
+      ],
+    });
+    return output;
+  },
+};

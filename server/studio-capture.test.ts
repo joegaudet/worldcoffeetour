@@ -1,0 +1,343 @@
+// The routes of the cafe capture: media and voice takes, transcribe, polish, and the publish to
+// Instagram and to the site.
+import { describe, expect, it, vi } from 'vitest';
+import { createStudioApi } from './studio-api';
+import { memoryPosts, type PostRow } from './posts-store';
+import type { IgLedger } from './ig-sync';
+import type { IgCall } from './ig-publish';
+import type { Narrator } from './narrate';
+
+const host = 'store.public.blob.vercel-storage.com';
+const blob = (name: string) => `https://${host}/posts/p/${name}`;
+
+const row = (over: Partial<PostRow> = {}): PostRow => ({
+  id: 'p',
+  slug: 'p',
+  title: 'Pace Coffee',
+  caption: '',
+  status: 'draft',
+  rating: '5',
+  visited: '2026-12-08',
+  cafe: 'Pace Coffee',
+  city: 'Santiago',
+  country: 'Chile',
+  photos: 0,
+  cover: null,
+  hasStory: true,
+  pinned: true,
+  ...over,
+});
+
+const finished: IgCall = (tool, args) =>
+  Promise.resolve(
+    tool === 'INSTAGRAM_GET_POST_STATUS'
+      ? { status_code: 'FINISHED' }
+      : tool === 'INSTAGRAM_GET_IG_MEDIA'
+        ? {
+            id: args['ig_media_id'],
+            permalink: 'https://www.instagram.com/p/abc/',
+            timestamp: '2026-12-08T10:00:00+0000',
+          }
+        : {
+            id: `c-${tool.length}-${typeof args['image_url'] === 'string' ? args['image_url'] : 'p'}`,
+          },
+  );
+
+function setup({
+  rows = [row()],
+  call = finished,
+  narrator,
+  recordFails = 0,
+}: {
+  rows?: PostRow[];
+  call?: IgCall;
+  narrator?: Narrator;
+  /** The count of ledger writes that fail first. */
+  recordFails?: number;
+} = {}) {
+  const posts = memoryPosts(rows);
+  const recorded: { id: string; postId: string }[] = [];
+  const ledger: IgLedger = {
+    newest: () => Promise.resolve(null),
+    known: (ids) =>
+      Promise.resolve(
+        new Set(ids.filter((id) => recorded.some((r) => r.id === id))),
+      ),
+    record: (media, postId) => {
+      if (recordFails-- > 0) return Promise.reject(new Error('Neon down'));
+      recorded.push({ id: media.id, postId });
+      return Promise.resolve();
+    },
+  };
+  const files = {
+    host,
+    token: vi.fn((pathname: string, kind: string) =>
+      Promise.resolve(`token:${kind}:${pathname}`),
+    ),
+    remove: () => Promise.resolve(),
+    copy: () => Promise.reject(new Error('no')),
+  };
+  const app = createStudioApi({
+    posts,
+    files,
+    narrator,
+    publisher: { call, igUserId: 'ig-1', ledger },
+  });
+  const send = (method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  return { app, posts, files, recorded, send };
+}
+
+const addMedia = (
+  send: ReturnType<typeof setup>['send'],
+  name: string,
+  media_type: string,
+  extra: Record<string, unknown> = {},
+) =>
+  send('POST', '/posts/p/photos', {
+    url: blob(name),
+    width: 10,
+    height: 10,
+    media_type,
+    ...extra,
+  });
+
+describe('media of a capture', () => {
+  it('gives an upload token of the kind that the client asks for', async () => {
+    const { send, files } = setup();
+    const res = await send('POST', '/posts/p/photos/token', {
+      type: 'blob.generate-client-token',
+      payload: {
+        pathname: 'posts/p/voice-1.m4a',
+        clientPayload: JSON.stringify({ kind: 'voice' }),
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(files.token).toHaveBeenCalledWith('posts/p/voice-1.m4a', 'voice');
+  });
+
+  it('records a clip with its media type and its poster', async () => {
+    const { send } = setup();
+    const res = await addMedia(send, 'clip.mp4', 'video/mp4', {
+      poster_url: blob('clip-poster.jpg'),
+    });
+    expect(res.status).toBe(201);
+    const { post } = (await res.json()) as {
+      post: { photos: { media_type: string; poster_url: string }[] };
+    };
+    expect(post.photos[0]).toMatchObject({
+      media_type: 'video/mp4',
+      poster_url: blob('clip-poster.jpg'),
+    });
+  });
+
+  it('refuses a media type that is not a photo or a clip', async () => {
+    const { send } = setup();
+    expect((await addMedia(send, 'x.pdf', 'application/pdf')).status).toBe(400);
+  });
+
+  it('refuses a poster that is not in the folder of the post', async () => {
+    const { send } = setup();
+    const res = await addMedia(send, 'clip.mp4', 'video/mp4', {
+      poster_url: 'https://evil.example/x.jpg',
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('voice takes', () => {
+  const narrator = (): Narrator => ({
+    transcribe: vi.fn(() =>
+      Promise.resolve('Um, so the pour over was on point.'),
+    ),
+    polish: vi.fn(() =>
+      Promise.resolve({
+        caption: 'The pour over was on point @pacecoffeecl #worldcoffeetour',
+        story: 'Right on the corner.',
+        edits: [
+          {
+            kind: 'speech',
+            before: 'Um, so the pour',
+            after: 'The pour',
+            reason: 'filler',
+          },
+        ],
+        tone: { sounds_like_joe: true, notes: [] },
+      }),
+    ),
+  });
+
+  it('records a take, transcribes it, and keeps the media type', async () => {
+    const n = narrator();
+    const { send } = setup({ narrator: n });
+    const made = await send('POST', '/posts/p/narrations', {
+      url: blob('voice-1.m4a'),
+      media_type: 'audio/mp4',
+      duration_seconds: 42,
+    });
+    expect(made.status).toBe(201);
+    const { post } = (await made.json()) as {
+      post: { narrations: { id: string; status: string }[] };
+    };
+    const take = post.narrations[0]!;
+    expect(take.status).toBe('uploaded');
+    const res = await send('POST', `/posts/p/narrations/${take.id}/transcribe`);
+    expect(res.status).toBe(200);
+    expect(n.transcribe).toHaveBeenCalledWith(blob('voice-1.m4a'), 'audio/mp4');
+    const after = (await res.json()) as {
+      post: { narrations: { status: string; transcript: string }[] };
+    };
+    expect(after.post.narrations[0]).toMatchObject({
+      status: 'transcribed',
+      transcript: 'Um, so the pour over was on point.',
+    });
+  });
+
+  it('marks a take failed when the transcription fails, so the studio can retry', async () => {
+    const n = narrator();
+    vi.mocked(n.transcribe).mockRejectedValueOnce(new Error('gateway down'));
+    const { send } = setup({ narrator: n });
+    const made = await send('POST', '/posts/p/narrations', {
+      url: blob('voice-1.webm'),
+      media_type: 'audio/webm',
+    });
+    const id = (
+      (await made.json()) as { post: { narrations: { id: string }[] } }
+    ).post.narrations[0]!.id;
+    const res = await send('POST', `/posts/p/narrations/${id}/transcribe`);
+    expect(res.status).toBe(502);
+    const post = (await (await send('GET', '/posts/p')).json()) as {
+      post: { narrations: { status: string }[] };
+    };
+    expect(post.post.narrations[0]!.status).toBe('failed');
+  });
+
+  it('refuses a take that is not audio', async () => {
+    const { send } = setup({ narrator: narrator() });
+    const res = await send('POST', '/posts/p/narrations', {
+      url: blob('clip.mp4'),
+      media_type: 'video/mp4',
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('polishes the transcripts, and adds the fixed checks and the revert marks', async () => {
+    const n = narrator();
+    const { send } = setup({ narrator: n });
+    const made = await send('POST', '/posts/p/narrations', {
+      url: blob('voice-1.m4a'),
+      media_type: 'audio/mp4',
+    });
+    const id = (
+      (await made.json()) as { post: { narrations: { id: string }[] } }
+    ).post.narrations[0]!.id;
+    await send('POST', `/posts/p/narrations/${id}/transcribe`);
+    const res = await send('POST', '/posts/p/polish');
+    expect(res.status).toBe(200);
+    const out = (await res.json()) as {
+      edits: { revertible: boolean }[];
+      checks: { rule: string; ok: boolean }[];
+    };
+    expect(out.edits[0]!.revertible).toBe(true);
+    expect(out.checks.every((c) => c.ok)).toBe(true);
+    expect(vi.mocked(n.polish).mock.calls[0]![0]).toMatchObject({
+      transcript: 'Um, so the pour over was on point.',
+      cafe: { name: 'Pace Coffee' },
+    });
+  });
+
+  it('refuses a polish with no transcript', async () => {
+    const { send } = setup({ narrator: narrator() });
+    expect((await send('POST', '/posts/p/polish')).status).toBe(409);
+  });
+});
+
+describe('publish to Instagram and the site', () => {
+  async function ready(
+    over: Partial<PostRow> = {},
+    call?: IgCall,
+    recordFails = 0,
+  ) {
+    const s = setup({
+      rows: [row(over)],
+      ...(call ? { call } : {}),
+      recordFails,
+    });
+    await s.send('PATCH', '/posts/p', {
+      caption: 'On point @pacecoffeecl #worldcoffeetour',
+    });
+    await addMedia(s.send, '1.jpg', 'image/jpeg');
+    await addMedia(s.send, '2.jpg', 'image/jpeg');
+    return s;
+  }
+
+  async function publish(send: ReturnType<typeof setup>['send']) {
+    let res = await send('POST', '/posts/p/publish');
+    for (let i = 0; i < 10 && res.status === 202; i++)
+      res = await send('POST', '/posts/p/publish');
+    return res;
+  }
+
+  it('posts to Instagram, then publishes the post with the permalink', async () => {
+    const { send } = await ready();
+    const res = await publish(send);
+    expect(res.status).toBe(200);
+    const { post } = (await res.json()) as {
+      post: { status: string; instagram: { permalink: string } };
+    };
+    expect(post.status).toBe('published');
+    expect(post.instagram.permalink).toBe('https://www.instagram.com/p/abc/');
+  });
+
+  it('records the new media in the sync ledger, so the sync makes no second draft', async () => {
+    const { send, recorded } = await ready();
+    await publish(send);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]!.postId).toBe('p');
+  });
+
+  it('checks the site blockers before any Instagram call', async () => {
+    const call = vi.fn(finished);
+    const { send } = await ready({ rating: null }, call);
+    const res = await send('POST', '/posts/p/publish');
+    expect(res.status).toBe(422);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('refuses a caption that fails the voice checks, before any Instagram call', async () => {
+    const call = vi.fn(finished);
+    const { send } = await ready({}, call);
+    await send('PATCH', '/posts/p', { caption: 'A hidden gem' });
+    expect((await send('POST', '/posts/p/publish')).status).toBe(422);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('does not post again after the post is on Instagram', async () => {
+    const call = vi.fn(finished);
+    const { send } = await ready({}, call);
+    await publish(send);
+    const calls = call.mock.calls.length;
+    const res = await send('POST', '/posts/p/publish');
+    expect(res.status).toBe(200);
+    expect(call.mock.calls.length).toBe(calls);
+  });
+
+  it('writes the ledger on a retry when the first write failed, and only once', async () => {
+    const call = vi.fn(finished);
+    const { send, recorded } = await ready({}, call, 1);
+    const first = await publish(send);
+    expect(first.status).toBe(502);
+    expect(recorded).toEqual([]);
+    const calls = call.mock.calls.length;
+    expect((await publish(send)).status).toBe(200);
+    expect((await publish(send)).status).toBe(200);
+    expect(recorded).toEqual([
+      { id: expect.any(String) as string, postId: 'p' },
+    ]);
+    expect(call.mock.calls.length).toBe(calls);
+  });
+});

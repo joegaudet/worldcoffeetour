@@ -124,6 +124,30 @@ module('Integration | Studio | posts page', function (hooks) {
     ]);
   });
 
+  test('"New at a cafe" is an action in the page header, and starts a capture', async function (assert) {
+    const noop = () => {};
+    let started = 0;
+    const capture = () => {
+      started++;
+    };
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onNewCapture={{capture}}
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    assert.deepEqual(await page.actions(), ['New at a cafe']);
+    await page.newCapture();
+    assert.strictEqual(started, 1);
+  });
+
   test('the search box asks for the words', async function (assert) {
     const searched: string[] = [];
     const onSearch = (q: string) => searched.push(q);

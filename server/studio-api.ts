@@ -6,8 +6,19 @@ import { Validator } from '@cfworker/json-schema';
 import postSchema from '../app/schema/post.json';
 import cafeSchema from '../app/schema/cafe.json';
 import { noFiles, type PhotoFiles } from './blob-files';
-import { NO_INSTAGRAM, type SyncResult } from './ig-sync';
 import { memoryStore, type CommunityStore } from './community-store';
+import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
+import { IgError, igStep, type IgCall } from './ig-publish';
+import type { Narrator } from './narrate';
+import { checkVoice, keepRevertible } from './voice-checks';
+import {
+  AUDIO_TYPES,
+  baseType,
+  PHOTO_TYPES,
+  UPLOAD_RULES,
+  VIDEO_TYPES,
+  type UploadKind,
+} from './photo-rules';
 import {
   CafeTaken,
   needsOf,
@@ -92,18 +103,41 @@ const captionOf = (v: unknown): string | null | undefined =>
       : undefined;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The kind of upload that the client asks for in `clientPayload` (photo when it gives none). */
+const kindOf = (payload: unknown): UploadKind => {
+  try {
+    const parsed: unknown = JSON.parse(String(payload));
+    const kind =
+      parsed && typeof parsed === 'object'
+        ? (parsed as { kind?: unknown }).kind
+        : undefined;
+    return typeof kind === 'string' && kind in UPLOAD_RULES
+      ? (kind as UploadKind)
+      : 'photo';
+  } catch {
+    return 'photo';
+  }
+};
+
+const NO_NARRATOR = 'The narration is not set up on this server.';
 
 export function createStudioApi({
   posts,
   files = noFiles,
   instagram,
   comments = memoryStore(),
+  narrator,
+  publisher,
   onChange = () => {},
 }: {
   /** The comments of the readers, and their cafe suggestions. */
   comments?: CommunityStore;
   /** Runs the Instagram sync. Undefined: not set up. */
   instagram?: () => Promise<SyncResult>;
+  /** Speech to text and the polish (server/narrate.ts). Undefined: not set up. */
+  narrator?: Narrator | undefined;
+  /** The publish to Instagram (server/ig-publish.ts). Undefined: not set up. */
+  publisher?: { call: IgCall; igUserId: string; ledger: IgLedger } | undefined;
   posts: PostsStore;
   /** The Blob store of the photos. */
   files?: PhotoFiles;
@@ -156,8 +190,9 @@ export function createStudioApi({
   app.post('/posts/:id/photos/token', async (c) => {
     const id = c.req.param('id');
     const event = await body(c);
-    const pathname = (event?.['payload'] as { pathname?: unknown } | undefined)
-      ?.pathname;
+    const payload = event?.['payload'] as
+      { pathname?: unknown; clientPayload?: unknown } | undefined;
+    const pathname = payload?.pathname;
     const folder = `posts/${id}/`;
     if (
       event?.['type'] !== 'blob.generate-client-token' ||
@@ -167,7 +202,9 @@ export function createStudioApi({
     )
       return c.json({ error: `Upload one file to ${folder}<name>.` }, 400);
     if (!(await posts.get(id))) return notFound(c);
-    return c.json({ clientToken: await files.token(pathname) });
+    return c.json({
+      clientToken: await files.token(pathname, kindOf(payload?.clientPayload)),
+    });
   });
 
   app.post('/posts/:id/photos', async (c) => {
@@ -175,12 +212,20 @@ export function createStudioApi({
     const input = await body(c);
     const url = typeof input?.['url'] === 'string' ? input['url'] : '';
     const caption = captionOf(input?.['caption']);
-    const inFolder =
+    const inFolder = (u: string) =>
       files.host !== '' &&
-      url.startsWith(`https://${files.host}/posts/${id}/`) &&
-      !url.includes('..');
+      u.startsWith(`https://${files.host}/posts/${id}/`) &&
+      !u.includes('..');
+    const mediaType =
+      typeof input?.['media_type'] === 'string'
+        ? baseType(input['media_type'])
+        : null;
+    const poster = input?.['poster_url'];
     if (
-      !inFolder ||
+      !inFolder(url) ||
+      (mediaType !== null &&
+        ![...PHOTO_TYPES, ...VIDEO_TYPES].includes(mediaType)) ||
+      (poster != null && (typeof poster !== 'string' || !inFolder(poster))) ||
       !isSize(input?.['width']) ||
       !isSize(input?.['height']) ||
       caption === undefined
@@ -188,7 +233,7 @@ export function createStudioApi({
       return c.json(
         {
           error:
-            'Give the url of a file in the Blob folder of the post, its width and height, and a caption of 500 characters or fewer.',
+            'Give the url of a file in the Blob folder of the post, its width and height, a photo or video media type, a poster in the same folder, and a caption of 500 characters or fewer.',
         },
         400,
       );
@@ -197,6 +242,8 @@ export function createStudioApi({
       width: (input?.['width'] as number | undefined) ?? null,
       height: (input?.['height'] as number | undefined) ?? null,
       caption,
+      media_type: mediaType,
+      poster_url: typeof poster === 'string' ? poster : null,
     });
     if (!post) return notFound(c);
     onChange();
@@ -275,6 +322,181 @@ export function createStudioApi({
     if (!UUID.test(id) || !(await comments.setCommentState(id, state)))
       return c.json({ error: 'No such comment.' }, 404);
     return c.json({ ok: true });
+  });
+
+  // A voice take of a capture: the browser uploaded the audio to Blob.
+  app.post('/posts/:id/narrations', async (c) => {
+    const id = c.req.param('id');
+    const input = await body(c);
+    const url = typeof input?.['url'] === 'string' ? input['url'] : '';
+    const type =
+      typeof input?.['media_type'] === 'string'
+        ? baseType(input['media_type'])
+        : '';
+    if (
+      !files.host ||
+      !url.startsWith(`https://${files.host}/posts/${id}/`) ||
+      url.includes('..') ||
+      !AUDIO_TYPES.includes(type) ||
+      !isSize(input?.['duration_seconds'])
+    )
+      return c.json(
+        {
+          error:
+            'Give the url of an audio file in the Blob folder of the post, its audio media type, and its length in whole seconds.',
+        },
+        400,
+      );
+    const post = await posts.addNarration(id, {
+      url,
+      media_type: type,
+      duration_seconds:
+        (input?.['duration_seconds'] as number | undefined) ?? null,
+    });
+    return post ? c.json(show(post), 201) : notFound(c);
+  });
+
+  app.post('/posts/:id/narrations/:nid/transcribe', async (c) => {
+    if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
+    const id = c.req.param('id');
+    const nid = c.req.param('nid');
+    const take = (await posts.get(id))?.narrations.find((n) => n.id === nid);
+    if (!take) return c.json({ error: 'No such voice take.' }, 404);
+    try {
+      const text = await narrator.transcribe(take.url, take.media_type);
+      return c.json(
+        show((await posts.setTranscript(id, nid, text, 'transcribed'))!),
+      );
+    } catch (error) {
+      await posts.setTranscript(id, nid, take.transcript, 'failed');
+      return c.json({ error: (error as Error).message }, 502);
+    }
+  });
+
+  // Joe corrects a transcript by hand.
+  app.patch('/posts/:id/narrations/:nid', async (c) => {
+    const transcript = (await body(c))?.['transcript'];
+    if (typeof transcript !== 'string' || transcript.length > 20000)
+      return c.json({ error: 'Give the transcript as text.' }, 400);
+    const post = await posts.setTranscript(
+      c.req.param('id'),
+      c.req.param('nid'),
+      transcript,
+      'transcribed',
+    );
+    return post
+      ? c.json(show(post))
+      : c.json({ error: 'No such voice take.' }, 404);
+  });
+
+  // The polish of the transcripts. Nothing is saved: Joe accepts the result in the studio,
+  // which saves the caption and the story with PATCH /posts/:id.
+  app.post('/posts/:id/polish', async (c) => {
+    if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
+    const post = await posts.get(c.req.param('id'));
+    if (!post) return notFound(c);
+    const transcript = post.narrations
+      .map((n) => n.transcript?.trim())
+      .filter(Boolean)
+      .join('\n\n');
+    if (!transcript)
+      return c.json(
+        { error: 'Record and transcribe a voice take first.' },
+        409,
+      );
+    const cafe = post.cafe ? await posts.cafe(post.cafe.id) : null;
+    try {
+      const result = await narrator.polish({
+        transcript,
+        cafe: {
+          name: cafe?.name ?? post.title,
+          ...(cafe?.instagram ? { instagram: cafe.instagram } : {}),
+          ...(cafe?.neighbourhood ? { neighbourhood: cafe.neighbourhood } : {}),
+          ...(cafe?.city ? { city: cafe.city } : {}),
+        },
+      });
+      return c.json({
+        ...result,
+        edits: keepRevertible(result.edits, result.caption, result.story),
+        checks: checkVoice({ ...result, source: transcript }),
+      });
+    } catch (error) {
+      return c.json({ error: (error as Error).message }, 502);
+    }
+  });
+
+  // One step of the publish: Instagram first, then the site. The studio calls it again while it
+  // answers 202. The site blockers and the voice checks come before any Instagram call, so a post
+  // cannot be on Instagram and stuck as a draft here.
+  app.post('/posts/:id/publish', async (c) => {
+    if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
+    const post = await posts.get(c.req.param('id'));
+    if (!post) return notFound(c);
+    if (post.status === 'archived')
+      return c.json({ error: 'An archived post cannot be published.' }, 409);
+    const needs = needsOfDetail(post).filter((n) => BLOCKERS.includes(n));
+    if (needs.length)
+      return c.json(
+        { error: 'The post needs more before it can be published.', needs },
+        422,
+      );
+    const failed = checkVoice({
+      caption: post.caption,
+      story: post.story ?? '',
+    }).filter((check) => !check.ok);
+    if (!post.instagram.media && (!post.caption.trim() || failed.length))
+      return c.json(
+        {
+          error: 'The caption does not pass the voice checks.',
+          checks: failed,
+        },
+        422,
+      );
+    let ig = post.instagram;
+    if (!ig.media) {
+      try {
+        const step = await igStep(
+          { caption: post.caption, media: post.photos },
+          ig,
+          publisher,
+        );
+        ig = step.ig;
+      } catch (error) {
+        if (error instanceof IgError)
+          await posts.setInstagram(post.id, error.ig);
+        return c.json({ error: (error as Error).message }, 502);
+      }
+      await posts.setInstagram(post.id, ig);
+      if (!ig.media) return c.json({ state: 'instagram' }, 202);
+    }
+    // The sync ledger, on each call until it has the media: a write that failed before is
+    // written now, so the daily sync never imports this post as a second draft.
+    const media = ig.media;
+    try {
+      if (!(await publisher.ledger.known([media])).has(media))
+        await publisher.ledger.record(
+          {
+            id: media,
+            caption: post.caption,
+            ...(ig.permalink ? { permalink: ig.permalink } : {}),
+            timestamp: ig.timestamp ?? new Date().toISOString(),
+          },
+          post.id,
+        );
+    } catch (error) {
+      return c.json(
+        {
+          error: `The post is on Instagram, but the sync ledger failed: ${(error as Error).message} Try again.`,
+        },
+        502,
+      );
+    }
+    const done =
+      post.status === 'published'
+        ? await posts.get(post.id)
+        : await posts.setStatus(post.id, 'published');
+    onChange();
+    return c.json(show(done!));
   });
 
   // The "Check Instagram" button of the studio: the same sync as the daily cron.

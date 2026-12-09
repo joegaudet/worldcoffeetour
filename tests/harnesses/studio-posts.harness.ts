@@ -45,6 +45,10 @@ export const StudioPostsHarness = host(
       ).map((t) => t.trim());
     }
 
+    async newCapture(): Promise<void> {
+      await this.#q(role('button', { name: 'New at a cafe' })).click();
+    }
+
     async search(words: string): Promise<void> {
       await this.#q(role('searchbox', { name: 'Search posts' })).fill(words);
     }

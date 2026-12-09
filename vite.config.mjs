@@ -16,16 +16,24 @@ const simpleDomFromMain = () => ({
   },
 });
 
-// shortcut: Veneer is linked from a local checkout (link:../veneer), which has its own
-// ember-source. Its Ember imports must use the app's copy, or the server bundle has two Embers
+// shortcut: Veneer and Joinery (the camera, until its release) are linked from local checkouts,
+// which have their own ember-source. Its Ember imports must use the app's copy, or the server bundle has two Embers
 // and the Veneer service gets no owner. Remove this when Veneer comes from npm.
 const appRoot = fileURLToPath(new URL('./app/app.ts', import.meta.url));
 const oneEmber = () => ({
   name: 'wct:one-ember',
   enforce: 'pre',
   resolveId(source, importer) {
-    if (!importer?.includes('/veneer/packages/')) return null;
-    if (!/^(@ember\/|@glimmer\/|ember-source|@embroider\/)/.test(source))
+    if (
+      !importer?.includes('/veneer/packages/') &&
+      !importer?.includes('/wt-joinery-camera-field/packages/')
+    )
+      return null;
+    if (
+      !/^(@ember\/|@glimmer\/|ember-source|@embroider\/|ember-modifier)/.test(
+        source,
+      )
+    )
       return null;
     return this.resolve(source, appRoot, { skipSelf: true });
   },

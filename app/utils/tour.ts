@@ -17,6 +17,8 @@ export interface TourStop {
   /** The Instagram permalink. */
   ig: string | null;
   photos: string[];
+  /** The clips of a studio capture, after the photos. */
+  videos?: { src: string; poster: string | null }[];
   /** The long story as HTML (server/data.ts makes it from the Markdown), or null. */
   storyHtml: string | null;
 }

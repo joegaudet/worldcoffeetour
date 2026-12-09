@@ -391,3 +391,155 @@
     block-size: 20rem;
   }
 }
+
+/* The cafe capture (studio/capture-page.gts): Option A, the camera first. */
+.capture {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.capture-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--glass-line);
+  border-radius: calc(var(--radius) * 3);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+}
+
+.capture-cafe {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.capture-counts {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--accent-foreground);
+}
+
+.capture-camera {
+  border-radius: calc(var(--radius) * 4);
+  overflow: hidden;
+}
+
+.capture-strip {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-strip li {
+  position: relative;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: calc(var(--radius) * 1.25);
+  background: var(--accent);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.capture-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.capture-strip li[aria-label$="site only"] {
+  outline: 1px dashed var(--muted-foreground);
+}
+
+.capture-badge {
+  position: absolute;
+  bottom: 2px;
+  left: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--accent-foreground);
+}
+
+.capture-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.1rem;
+  border-radius: calc(var(--radius) * 3.5);
+  background: var(--card);
+}
+
+.capture-sheet h2 {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+.capture-takes,
+.capture-edits,
+.capture-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-takes li,
+.capture-edits li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--background);
+}
+
+.capture-edits s {
+  color: var(--muted-foreground);
+}
+
+.capture-edits .is-rejected {
+  opacity: 0.55;
+}
+
+.capture-notes li {
+  font-size: 0.875rem;
+  color: var(--accent-foreground);
+}
+
+.capture-hint,
+.capture-ok {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.capture-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.capture-field textarea,
+.capture-field select {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}

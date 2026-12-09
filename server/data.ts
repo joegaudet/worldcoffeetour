@@ -47,6 +47,11 @@ export function toTourStop(row: Row): TourStop | null {
     photos: Array.isArray(row['photos'])
       ? row['photos'].filter((p): p is string => typeof p === 'string')
       : [],
+    videos: Array.isArray(row['videos'])
+      ? (row['videos'] as { src?: unknown; poster?: unknown }[])
+          .filter((v) => typeof v.src === 'string')
+          .map((v) => ({ src: v.src as string, poster: text(v.poster) }))
+      : [],
     // micromark escapes raw HTML and drops unsafe link protocols by default: the review skill
     // can write a story too, so the reader never gets its HTML as it is.
     storyHtml: story ? micromark(story) : null,
@@ -63,7 +68,12 @@ export function neonRepo(databaseUrl: string): Repo {
           p.story #>> '{}' as story, c.city, c.country, c.continent, c.lat, c.lng,
           (select permalink from ig_media m where m.post_id = p.id limit 1) as ig,
           coalesce((select json_agg(coalesce(ph.blob_url, ph.source_url) order by ph.position)
-            from photos ph where ph.post_id = p.id), '[]') as photos
+            from photos ph where ph.post_id = p.id
+              and (ph.media_type is null or ph.media_type not like 'video/%')), '[]') as photos,
+          coalesce((select json_agg(json_build_object('src', ph.blob_url, 'poster', ph.poster_url)
+              order by ph.position)
+            from photos ph where ph.post_id = p.id and ph.media_type like 'video/%'), '[]')
+            as videos
         from posts p join cafes c on c.id = p.cafe_id
         where p.status = 'published'
         order by p.visited_on desc`;

@@ -113,7 +113,7 @@ describe('the photos of a post', () => {
     expect(await res.json()).toEqual({
       clientToken: 'token-for-posts/ready/cup.jpg',
     });
-    expect(files.token).toHaveBeenCalledWith('posts/ready/cup.jpg');
+    expect(files.token).toHaveBeenCalledWith('posts/ready/cup.jpg', 'photo');
   });
 
   it('refuses a token for another folder, an unknown post, or another event', async () => {

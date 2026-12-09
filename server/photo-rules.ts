@@ -9,3 +9,32 @@ export const PHOTO_TYPES = [
   'image/avif',
 ];
 export const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
+
+/** Clips: MP4 and MOV go to Instagram too; WebM (Chrome) stays on the site only. */
+export const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
+export const VIDEO_MAX_BYTES = 300 * 1024 * 1024;
+
+/** Voice takes: iOS Safari records audio/mp4, Chrome audio/webm. */
+export const AUDIO_TYPES = [
+  'audio/mp4',
+  'audio/webm',
+  'audio/mpeg',
+  'audio/ogg',
+];
+export const AUDIO_MAX_BYTES = 50 * 1024 * 1024;
+
+export type UploadKind = 'photo' | 'video' | 'voice';
+
+/** What Blob takes for each kind of upload. */
+export const UPLOAD_RULES: Record<
+  UploadKind,
+  { types: string[]; max: number }
+> = {
+  photo: { types: PHOTO_TYPES, max: PHOTO_MAX_BYTES },
+  video: { types: VIDEO_TYPES, max: VIDEO_MAX_BYTES },
+  voice: { types: AUDIO_TYPES, max: AUDIO_MAX_BYTES },
+};
+
+/** The media type without its parameters: `audio/webm;codecs=opus` → `audio/webm`. */
+export const baseType = (type: string) =>
+  type.split(';')[0]!.trim().toLowerCase();

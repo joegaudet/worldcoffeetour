@@ -86,6 +86,15 @@ export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
                 loading="lazy"
                 decoding="async"
               />{{/each}}
+            {{! The clips start muted, as in the Instagram feed: they are the room, not speech. }}
+            {{#each @stop.videos as |clip|}}<video
+                src={{clip.src}}
+                poster={{clip.poster}}
+                controls
+                muted
+                playsinline
+                preload="none"
+              ></video>{{/each}}
           </div>
         {{/if}}
         <span class="kicker">{{@stop.city}},

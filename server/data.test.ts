@@ -32,8 +32,21 @@ describe('toTourStop', () => {
       ig: null,
       lng: -71.62,
       photos: ['https://blob/1.jpg'],
+      videos: [],
       storyHtml: null,
     });
+  });
+
+  it('gives the clips of a capture with their stills, and drops a clip with no file', () => {
+    expect(
+      toTourStop({
+        ...row,
+        videos: [
+          { src: 'https://blob/c.mp4', poster: 'https://blob/c.jpg' },
+          { src: null, poster: null },
+        ],
+      })?.videos,
+    ).toEqual([{ src: 'https://blob/c.mp4', poster: 'https://blob/c.jpg' }]);
   });
 
   it('keeps a stop with no location off the globe', () => {
