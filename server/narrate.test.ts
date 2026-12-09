@@ -41,7 +41,7 @@ describe('gatewayNarrator.polish', () => {
       role: 'system',
       providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
     });
-    expect(args['model']).toBe('alibaba/qwen3.7-flash');
+    expect(args['model']).toBe('anthropic/claude-haiku-5.5');
   });
 
   it('sends the direction and the version before it in the user turn', async () => {
