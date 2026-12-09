@@ -1,6 +1,12 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render, settled } from '@ember/test-helpers';
+import {
+  click,
+  render,
+  settled,
+  waitFor,
+  waitUntil,
+} from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import CapturePage, {
   type PolishAnswer,
@@ -190,6 +196,7 @@ module('Integration | Studio | capture page', function (hooks) {
       </template>,
     );
     const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
     await page.takes.should.deep.equal([
       'Take 1 · 1:12 · Transcribed',
       'Take 2 · Failed Transcribe',
@@ -221,15 +228,17 @@ module('Integration | Studio | capture page', function (hooks) {
       </template>,
     );
     const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
     await page.polish();
     await settled();
     await page.edits.should.deep.equal([
-      'Um, so this place → This place ✕',
-      'Pace Coffee → @pacecoffeecl ✕',
+      'Um, so this place → This place Keep',
+      'Pace Coffee → @pacecoffeecl Keep',
     ]);
     await page.notes.should.deep.equal(['"right on the corner" is plain.']);
     await page.reject(2);
     await settled();
+    await page.step('Post');
     assert.strictEqual(
       await page.value('Caption'),
       'This place is right on the corner Pace Coffee #worldcoffeetour',
@@ -266,10 +275,12 @@ module('Integration | Studio | capture page', function (hooks) {
       </template>,
     );
     const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
     await page.polish();
     await settled();
-    await page.rate('5');
+    await page.rate('5 cups');
     await settled();
+    await page.step('Post');
     await page.saveText();
     await settled();
     assert.deepEqual(saved, [
@@ -329,12 +340,12 @@ module('Integration | Studio | capture page', function (hooks) {
           @onSave={{saved}}
           @onPublish={{publish}}
           @pollMs={{0}}
+          @countdown={{0}}
         />
       </template>,
     );
     const page = new StudioCaptureHarness(ember());
-    await page.canPublish.should.equal(true);
-    await page.publish();
+    await page.step('Post');
     await settled();
     assert.strictEqual(calls, 3);
     await page.status.should.equal(
@@ -344,7 +355,11 @@ module('Integration | Studio | capture page', function (hooks) {
   });
 
   test('Publish waits until the post has what the site needs', async function () {
-    const p = post({ needs: ['rating'], caption: 'Good #worldcoffeetour' });
+    const p = post({
+      needs: ['rating'],
+      caption: 'Good #worldcoffeetour',
+      photos: [media('a', 'image/jpeg')],
+    });
     const noPolish = () =>
       Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
     const noPublish = () =>
@@ -366,13 +381,18 @@ module('Integration | Studio | capture page', function (hooks) {
       </template>,
     );
     const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
     await page.canPublish.should.equal(false);
     await page.status.should.equal('Before you publish, add: rating.');
   });
 
   test('Publish saves the typed caption and the rating first, then publishes', async function (assert) {
     const steps: string[] = [];
-    let current = post({ title: 'Pace Coffee', needs: ['rating'] });
+    let current = post({
+      title: 'Pace Coffee',
+      needs: ['rating'],
+      photos: [media('a', 'image/jpeg')],
+    });
     const save = (fields: Partial<PostFields>) => {
       steps.push(`save ${Object.keys(fields).sort().join(',')}`);
       current = {
@@ -410,9 +430,11 @@ module('Integration | Studio | capture page', function (hooks) {
       </template>,
     );
     const page = new StudioCaptureHarness(ember());
-    await page.canPublish.should.equal(false);
-    await page.rate('4');
+    await page.step('Rate and tell');
+    await page.rate('4 cups');
     await settled();
+    await page.step('Post');
+    await page.canPublish.should.equal(false);
     await page.typeCaption('Good spro #worldcoffeetour');
     await settled();
     await page.canPublish.should.equal(true);
@@ -423,5 +445,254 @@ module('Integration | Studio | capture page', function (hooks) {
       'save caption,slug,story',
       'publish',
     ]);
+  });
+  test('the steps: Shoot, then Rate and tell, then Post', async function () {
+    const p = post();
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.currentStep.should.equal('Shoot');
+    await page.next();
+    await page.currentStep.should.equal('Rate and tell');
+    await page.next();
+    await page.currentStep.should.equal('Post');
+  });
+
+  test('"Start camera" shows the live camera with its shutter', async function (assert) {
+    const canvas = document.createElement('canvas');
+    canvas.getContext('2d')?.fillRect(0, 0, 10, 10);
+    const fake = {
+      getUserMedia: () => Promise.resolve(canvas.captureStream()),
+      enumerateDevices: () => Promise.resolve([]),
+    };
+    const real = Object.getOwnPropertyDescriptor(
+      Navigator.prototype,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: fake,
+      configurable: true,
+    });
+    try {
+      const p = post();
+      const noPolish = () =>
+        Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+      const noPublish = () =>
+        Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+      await render(
+        <template>
+          <CapturePage
+            @post={{p}}
+            @onSearchCafes={{none}}
+            @onCafe={{fail}}
+            @onNewCafe={{fail}}
+            @onMedia={{fail}}
+            @onVoice={{fail}}
+            @onTranscribe={{fail}}
+            @onPolish={{noPolish}}
+            @onSave={{fail}}
+            @onPublish={{noPublish}}
+          />
+        </template>,
+      );
+      await click('[data-test-jn-part="start"]');
+      await waitFor('[data-test-jn-part="take-photo"]', { timeout: 3000 });
+      assert
+        .dom('[data-test-jn-part="idle"]')
+        .doesNotExist('no "The camera is off" next to the live view');
+      await click('[data-test-jn-part="close"]');
+    } finally {
+      delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+      if (real)
+        Object.defineProperty(Navigator.prototype, 'mediaDevices', real);
+    }
+  });
+
+  test('a voice take is uploaded, transcribed and polished with no other tap', async function (assert) {
+    const audio = new AudioContext();
+    const tone = audio.createOscillator();
+    const out = audio.createMediaStreamDestination();
+    tone.connect(out);
+    tone.start();
+    const fake = {
+      getUserMedia: () => Promise.resolve(out.stream),
+      enumerateDevices: () => Promise.resolve([]),
+    };
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: fake,
+      configurable: true,
+    });
+    const steps: string[] = [];
+    const take = {
+      id: 't9',
+      url: blob('voice-9.webm'),
+      media_type: 'audio/webm',
+      duration_seconds: 2,
+      transcript: null,
+      status: 'uploaded' as const,
+    };
+    const p = post();
+    const voice = (b: Blob) => {
+      steps.push(b.type.startsWith('audio/') ? 'voice' : b.type);
+      return Promise.resolve<PostResult>({
+        ok: true,
+        post: { ...p, narrations: [take] },
+      });
+    };
+    const transcribe = (id: string) => {
+      steps.push(`transcribe ${id}`);
+      return Promise.resolve<PostResult>({
+        ok: true,
+        post: {
+          ...p,
+          narrations: [
+            { ...take, transcript: 'Um, so', status: 'transcribed' },
+          ],
+        },
+      });
+    };
+    const polish = () => {
+      steps.push('polish');
+      return Promise.resolve(polished);
+    };
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    try {
+      await render(
+        <template>
+          <CapturePage
+            @post={{p}}
+            @onSearchCafes={{none}}
+            @onCafe={{fail}}
+            @onNewCafe={{fail}}
+            @onMedia={{fail}}
+            @onVoice={{voice}}
+            @onTranscribe={{transcribe}}
+            @onPolish={{polish}}
+            @onSave={{fail}}
+            @onPublish={{noPublish}}
+          />
+        </template>,
+      );
+      const page = new StudioCaptureHarness(ember());
+      await page.step('Rate and tell');
+      await page.talk();
+      await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
+      await page.stopTalking();
+      await waitUntil(() => steps.includes('polish'), { timeout: 5000 });
+      await settled();
+      assert.deepEqual(steps, ['voice', 'transcribe t9', 'polish']);
+      await page.edits.should.deep.equal([
+        'Um, so this place → This place Keep',
+        'Pace Coffee → @pacecoffeecl Keep',
+      ]);
+    } finally {
+      delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+      tone.stop();
+      await audio.close();
+    }
+  });
+
+  test('Post adds #worldcoffeetour to a caption that has none', async function (assert) {
+    const saved: Partial<PostFields>[] = [];
+    const p = post({
+      caption: 'On point',
+      rating: '4',
+      title: 'Pace Coffee',
+      needs: [],
+      photos: [media('a', 'image/jpeg')],
+    });
+    const save = (fields: Partial<PostFields>) => {
+      saved.push(fields);
+      return Promise.resolve<PostResult>({ ok: true, post: p });
+    };
+    const publish = () =>
+      Promise.resolve<PublishAnswer>({
+        ok: true,
+        post: { ...p, status: 'published' },
+      });
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{save}}
+          @onPublish={{publish}}
+          @countdown={{0}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
+    await settled();
+    assert.strictEqual(saved[0]?.caption, 'On point #worldcoffeetour');
+  });
+
+  test('the countdown posts on its own; "Wait, let me edit" stops it', async function (assert) {
+    let published = 0;
+    const p = post({
+      caption: 'On point #worldcoffeetour',
+      rating: '4',
+      title: 'Pace Coffee',
+      needs: [],
+      photos: [media('a', 'image/jpeg')],
+    });
+    const publish = () => {
+      published++;
+      return Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{publish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
+    await page.status.should.equal('Posting to Instagram and WCT in 5 s.');
+    await page.wait();
+    await page.status.should.equal(
+      'Ready to publish. You cannot undo an Instagram post.',
+    );
+    await page.canPublish.should.equal(true);
+    assert.strictEqual(published, 0);
   });
 });

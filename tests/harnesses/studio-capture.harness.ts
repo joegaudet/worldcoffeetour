@@ -31,6 +31,42 @@ export const StudioCaptureHarness = host(
       ).map((t) => t.replace(/\s+/g, ' ').trim());
     }
 
+    /** Goes to a step: "Shoot", "Rate and tell" or "Post". */
+    async step(name: string): Promise<void> {
+      await this.#q(role('button', { name }), [
+        testId('capture-steps'),
+      ]).click();
+    }
+
+    /** The name of the step that shows now, without its number. */
+    async currentStep(): Promise<string> {
+      return (
+        await this.#q(testId('capture-current-step'), [
+          testId('capture-steps'),
+        ]).text()
+      )
+        .replace(/^\s*\d+\s*/, '')
+        .trim();
+    }
+
+    async next(): Promise<void> {
+      await this.#q(role('button', { name: 'Next' })).click();
+    }
+
+    /** Starts a voice take ("Talk"), or stops it ("Stop"). */
+    async talk(): Promise<void> {
+      await this.#q(role('button', { name: 'Talk' })).click();
+    }
+
+    async stopTalking(): Promise<void> {
+      await this.#q(role('button', { name: 'Stop' })).click();
+    }
+
+    /** Stops the countdown before the post. */
+    async wait(): Promise<void> {
+      await this.#q(role('button', { name: 'Wait, let me edit' })).click();
+    }
+
     async transcribe(n: number): Promise<void> {
       await this.#q(role('button', { name: `Transcribe take ${n}` })).click();
     }
@@ -61,7 +97,7 @@ export const StudioCaptureHarness = host(
       return this.#q(role('textbox', { name: label })).inputValue();
     }
 
-    /** Taps a rating in the Rating button group. */
+    /** Taps a rating in the cups: "4 cups", "5+ cups". */
     async rate(rating: string): Promise<void> {
       await this.#q(role('radio', { name: rating }), [
         testId('capture-rating'),
