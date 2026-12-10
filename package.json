@@ -130,6 +130,7 @@
     "@dovetail-ts/crdt-yjs": "1.1.1",
     "@dovetail-ts/ember": "1.1.1",
     "@dovetail-ts/server": "1.1.1",
+    "@dovetail-ts/transport-sse": "1.1.1",
     "@ember-formwright/ember": "4.4.0",
     "@ember-formwright/json-schema": "4.4.0",
     "@ember-joinery/primitives": "link:../wt-joinery-camera-field/packages/primitives",

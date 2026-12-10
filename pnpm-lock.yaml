@@ -38,6 +38,9 @@ importers:
       '@dovetail-ts/server':
         specifier: 1.1.1
         version: 1.1.1
+      '@dovetail-ts/transport-sse':
+        specifier: 1.1.1
+        version: 1.1.1
       '@ember-formwright/ember':
         specifier: 4.4.0
         version: 4.4.0(@babel/core@7.29.17)(@glimmer/component@2.2.1)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))
@@ -1252,6 +1255,10 @@ packages:
       yjs:
         optional: true
 
+  '@dovetail-ts/transport-sse@1.1.1':
+    resolution: {integrity: sha512-nPRYTK7s47cw2nKOYYjevGyiyoAsV2JYdGD0FkhbzB20r1HHmRxgCUDVjlkySvMmbKcEcWGDhiLxoWu3rhphww==}
+    engines: {node: '>=22.12.0'}
+
   '@dovetail-ts/warp-drive@1.1.1':
     resolution: {integrity: sha512-/RUKiABZqoq0sE5KiBp7pLyvmaxRYBoZB0aH8L+U1cn0ZkMMG6IC6e7FxDZLd8ZIebgokKpAzvBsqV2qq7G1tg==}
     engines: {node: '>=22.12.0'}
@@ -1424,6 +1431,10 @@ packages:
 
   '@ember-marquetry/markdown@1.0.0':
     resolution: {integrity: sha512-x5yZp+DEnnOkbqeuP38sy4SBVO1/tJx05/l/9G+ldi5HCNOWSR+4i0594Ad/RgeigR36Y8uIyfmHWYEsOuHzmg==}
+    engines: {node: '>=22.12.0'}
+
+  '@ember-marquetry/sse@1.0.0':
+    resolution: {integrity: sha512-zXUKAkbNrjHh+xrtyIOkndkWsispTktaxVNxHKnTOhL/JMAQAc9k89Fna7L+4//E5HaqpGXuDLbOAz7GTYuAsg==}
     engines: {node: '>=22.12.0'}
 
   '@ember-tooling/blueprint-blueprint@0.3.0':
@@ -8317,6 +8328,11 @@ snapshots:
       '@tiptap/y-tiptap': 3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       yjs: 13.6.33
 
+  '@dovetail-ts/transport-sse@1.1.1':
+    dependencies:
+      '@dovetail-ts/protocol': 1.1.1
+      '@ember-marquetry/sse': 1.0.0
+
   '@dovetail-ts/warp-drive@1.1.1(@real-enums/core@2.3.1)(@warp-drive/core@5.8.2(@babel/core@7.29.17)(@glint/template@1.11.2))':
     dependencies:
       '@dovetail-ts/core': 1.1.1(@real-enums/core@2.3.1)
@@ -8604,6 +8620,10 @@ snapshots:
       - ember-resources
 
   '@ember-marquetry/markdown@1.0.0': {}
+
+  '@ember-marquetry/sse@1.0.0':
+    dependencies:
+      '@ember-marquetry/core': 1.0.0
 
   '@ember-tooling/blueprint-blueprint@0.3.0': {}
 
