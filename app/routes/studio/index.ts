@@ -5,8 +5,8 @@ import type RouterService from '@ember/routing/router-service';
 import type StudioCaptureService from 'worldcoffeetour/services/studio-capture';
 import { api } from 'worldcoffeetour/utils/api';
 import type { StatusFilter, StudioPostList } from '../../../studio/types';
-import type { SyncResult } from '../../../server/ig-sync';
-import type { SyncAnswer } from '../../../studio/instagram-check';
+import type StudioInstagramService from 'worldcoffeetour/services/studio-instagram';
+import type StudioListsService from 'worldcoffeetour/services/studio-lists';
 
 type Params = { status: StatusFilter; q: string };
 
@@ -15,6 +15,8 @@ export default class StudioIndexRoute extends Route {
   @service declare store: Store;
   @service declare router: RouterService;
   @service declare studioCapture: StudioCaptureService;
+  @service declare studioInstagram: StudioInstagramService;
+  @service declare studioLists: StudioListsService;
 
   queryParams = {
     status: { refreshModel: true },
@@ -25,35 +27,24 @@ export default class StudioIndexRoute extends Route {
     const query = new URLSearchParams();
     if (status !== 'all') query.set('status', status);
     if (q) query.set('q', q);
-    const { status: code, data } = await api<StudioPostList>(
-      this.store,
-      `/studio/api/posts?${query}`,
-    );
+    const url = `/studio/api/posts?${query}`;
+    // A list that showed before shows at once, and takes the new posts when they come.
+    const live = await this.studioLists.read(url, async () => {
+      const { status: code, data } = await api<StudioPostList>(this.store, url);
+      return code === 200 && data ? data : undefined;
+    });
     // The session ended (the API answers with the sign-in page): sign in again.
-    if (code !== 200 || !data) {
+    if (!live) {
       location.assign(
         `/studio/login?next=${encodeURIComponent(location.pathname + location.search)}`,
       );
       return new Promise<never>(() => {});
     }
     return {
-      list: data,
-      checkInstagram: async (): Promise<SyncAnswer> => {
-        const answer = await api<SyncResult & { error?: string }>(
-          this.store,
-          '/studio/api/instagram/sync',
-          {},
-        );
-        if (answer.status !== 200 || !answer.data || answer.data.error)
-          return {
-            ok: false,
-            message:
-              answer.data?.error ?? `The server answered ${answer.status}.`,
-          };
-        // The new drafts go in the list.
-        if (answer.data.added.length) void this.refresh();
-        return { ok: true, result: answer.data };
+      get list() {
+        return live.value;
       },
+      checkInstagram: this.studioInstagram.check,
       /** A new draft for a cafe capture, then its capture page. */
       newCapture: this.studioCapture.start,
       /** A new draft with no capture, then its editor. */
@@ -86,6 +77,7 @@ export default class StudioIndexRoute extends Route {
             ok: false,
             message: data?.error ?? `The server answered ${status}.`,
           };
+        this.studioLists.clear();
         void this.refresh();
         return { ok: true };
       },
@@ -107,6 +99,7 @@ export default class StudioIndexRoute extends Route {
             ok: false,
             message: data?.error ?? `The server answered ${status}.`,
           };
+        this.studioLists.clear();
         void this.refresh();
         return { ok: true };
       },

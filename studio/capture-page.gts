@@ -43,7 +43,6 @@ import {
   Save,
   Send,
   Sparkles,
-  Square,
   Trash2,
   Undo2,
   X,
@@ -1119,8 +1118,8 @@ export default class CapturePage extends Component<Signature> {
       {{shellCapture this.captures this.captureKind}}
     >
       {{!
-        The rail set of the capture on the iPhone Duo: Back, the main action of the step, and the
-        tabs of the steps. It renders only with the rail in the strip, where studio.css hides
+        The rail set of the capture on the iPhone Duo: Back, the main action of the step (the Talk
+        step has the ball of the page), and the tabs of the steps. It renders only with the rail in the strip, where studio.css hides
         the same controls of the page.
       }}
       <ShellModalItems>
@@ -1143,13 +1142,7 @@ export default class CapturePage extends Component<Signature> {
             {{on "click" this.chooseFiles}}
           />
         {{else if this.isTell}}
-          <RailAction
-            @icon={{if this.talking Square Mic}}
-            @label={{if this.talking "Stop" "Talk"}}
-            @push={{false}}
-            disabled={{this.micOff}}
-            {{on "click" this.toggleTalk}}
-          />
+          {{! The red ball of the page is the one control of the microphone. }}
         {{else}}
           <RailAction
             @icon={{Send}}

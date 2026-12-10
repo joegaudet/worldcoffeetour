@@ -25,3 +25,5 @@ dist-ssr/
 # Vendored and built files of the prototypes
 docs/**/maplibre-gl*
 docs/story-options/dist/
+/test-results/
+/playwright-report/

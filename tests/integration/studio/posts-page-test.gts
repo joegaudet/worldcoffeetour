@@ -291,7 +291,7 @@ module('Integration | Studio | posts page', function (hooks) {
     );
   });
 
-  test('on a phone, each post is a card with its place, rating, status and needs', async function (assert) {
+  test('on a phone, each post is a card of one row: its place and rating, and one line for a post that is not published', async function (assert) {
     (this.owner as ApplicationInstance).setupRouter();
     const noop = () => {};
     await render(
@@ -307,9 +307,10 @@ module('Integration | Studio | posts page', function (hooks) {
       </template>,
     );
     const page = new StudioPostsHarness(ember());
+    assert.strictEqual(await page.title(), 'Posts 2', 'the count of all posts');
     await page.cards.should.deep.equal([
-      'Fitting that the first stop on the in Valpo happened to be No cafe · 2025-09-12 Draft Needs title cafe rating',
-      'WIP Coffee Valparaíso, Chile · 2025-08-29 · 5 cups Published Needs story',
+      'Fitting that the first stop on the in Valpo happened to be No cafe · 2025-09-12 Draft · needs title, cafe, rating',
+      'WIP Coffee Valparaíso, Chile · 2025-08-29 · 5 cups',
     ]);
     const links = await page.cardLinks();
     assert.true(links[0]!.endsWith('/studio/posts/b'), links[0]);
@@ -405,7 +406,7 @@ module('Integration | Studio | posts page', function (hooks) {
       ]);
     });
 
-    test('on the closed Duo the header shows only "Check Instagram": the rail has the camera', async function (assert) {
+    test('on the closed Duo the header shows no action: the rail has the camera, and the menu has "Check Instagram"', async function (assert) {
       globalThis.JOINERY_DEVICE_POSTURE = {
         installed: true,
         outerWidth: 466,
@@ -418,9 +419,10 @@ module('Integration | Studio | posts page', function (hooks) {
         finePointer: false,
       };
       await render(<template><InShell /></template>);
-      assert.deepEqual(await new StudioPostsHarness(ember()).shownActions(), [
-        'Check Instagram',
-      ]);
+      assert.deepEqual(
+        await new StudioPostsHarness(ember()).shownActions(),
+        [],
+      );
     });
   });
 });

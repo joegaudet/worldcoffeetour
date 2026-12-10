@@ -164,13 +164,12 @@ html:has(.capture) body {
 }
 
 /*
- * With the rail in the strip, the page fades at the top and the bottom of its scroll box (the
- * scroll fade of the shell). The top bar scrolls with the content, with no fill, so the fade shows.
+ * With the rail in the strip, the page has no top bar: the rail has the menu button, or Back on
+ * a page that is pushed over a list. The page fades at the top and the bottom of its scroll box
+ * (the scroll fade of the shell).
  */
 .studio[data-chrome="rail"] .studio-topbar {
-  position: static;
-  background: none;
-  backdrop-filter: none;
+  display: none;
 }
 
 /*
@@ -1021,6 +1020,9 @@ html:has(.capture) body {
   position: relative;
   background: var(--cap-rec);
   color: #fff;
+
+  /* While it records, the ball throbs. */
+  animation: capture-throb 1.6s ease-in-out infinite;
 }
 
 .capture-wave {
@@ -1552,9 +1554,24 @@ html:has(.capture) body {
   list-style: none;
 }
 
+/*
+ * A card is one row. Its buttons are after it, out of view: a pull to the left shows them (a
+ * scroll with a snap, so the browser does the motion). A card that is not near the screen is
+ * not drawn. That rule is on the list item and not on the scroll box: in Safari a scroll box
+ * with it starts at its last snap point.
+ */
 .studio-post-card {
-  display: grid;
-  gap: 0.25rem;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 5.4rem;
+}
+
+.studio-post-swipe {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  border-radius: calc(var(--radius) * 2);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
 
 .studio-error {
@@ -1564,9 +1581,12 @@ html:has(.capture) body {
 
 .studio-post-card-link {
   display: flex;
+  flex: 0 0 100%;
   gap: 0.75rem;
-  align-items: flex-start;
+  align-items: center;
+  box-sizing: border-box;
   padding: 0.6rem;
+  scroll-snap-align: start;
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) * 2);
   background: var(--card);
@@ -1589,6 +1609,7 @@ html:has(.capture) body {
 
 .studio-post-card-body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.25rem;
   min-inline-size: 0;
@@ -1608,13 +1629,31 @@ html:has(.capture) body {
   color: var(--muted-foreground);
 }
 
-.studio-post-card-tags,
-.studio-post-card-needs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  align-items: center;
-  font-size: 0.75rem;
+/* The line of a post that is not published: its status and what it needs. */
+.studio-post-card-line {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.studio-post-card-line::before {
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-end: 0.4rem;
+  border-radius: 50%;
+  background: currentcolor;
+  content: "";
+}
+
+.studio-post-card-go {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.studio-title-count {
+  margin-inline-start: 0.35rem;
+  font: 600 0.9rem/1 var(--font-sans, inherit);
   color: var(--muted-foreground);
 }
 
@@ -1864,8 +1903,10 @@ html:has(.capture) body {
   align-items: center;
   gap: 0.125rem;
 
-  /* On a card, under the link, at the end. */
-  justify-self: end;
+  /* On a card, after the link: a pull to the left shows it. */
+  flex: none;
+  align-self: center;
+  scroll-snap-align: end;
 }
 
 .studio-row-action {
@@ -2305,12 +2346,285 @@ button.capture-phase {
 .studio[data-chrome="rail"]
   :is(
     .shutter,
-    .capture-mic,
     .capture-group-button.is-primary,
     .capture-count,
     .capture-eyebrow,
     .capture-close,
-    .capture-head a.round-button
+    .capture-head
   ) {
   display: none;
+}
+
+/*
+ * The Talk step keeps the ball of the page: it is the one control of the microphone, and the
+ * rail has none. While it records it is red and it throbs. The parts of the narration are three
+ * small marks.
+ */
+@keyframes capture-throb {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.studio[data-chrome="rail"] .capture-phases {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.studio[data-chrome="rail"] .capture-phase {
+  display: block;
+  overflow: hidden;
+  inline-size: 1.4rem;
+  block-size: 0.3rem;
+  padding: 0;
+  border-block: 0.6rem solid transparent;
+  border-radius: 0.75rem;
+  background: #3a352f;
+  background-clip: padding-box;
+  color: transparent;
+  font-size: 0;
+}
+
+.studio[data-chrome="rail"] .capture-phase.is-current {
+  background-color: var(--cap-accent);
+}
+
+/* The Posts page with the rail: the title and its count, the search and the filter. */
+.studio[data-chrome="rail"]
+  .studio-posts-page
+  :is([data-jn-page-description], [data-jn-page-actions]) {
+  display: none;
+}
+
+/* With no desktop bar, the status filter is a row of chips that scrolls, with a fade at its end. */
+.studio:not([data-chrome="bar"]) .studio-status {
+  flex: 1 1 100%;
+  gap: 0.5rem;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
+}
+
+.studio:not([data-chrome="bar"]) .studio-status-chip {
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.studio:not([data-chrome="bar"]) .studio-status-chip[aria-checked="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.studio:not([data-chrome="bar"])
+  .studio-status-chip[aria-checked="true"]
+  .muted {
+  color: inherit;
+}
+
+/* The header of a page with the rail: a large title, and no line under it. */
+.studio[data-chrome="rail"] .studio-page [data-jn-page-header] {
+  border: 0;
+  padding-block-end: 0;
+}
+
+.studio[data-chrome="rail"] .studio-page [data-jn-page-title] {
+  font-size: 1.9rem;
+}
+
+/*
+ * A post that is pushed over the list (a phone, the iPhone Duo): it moves in from the right.
+ * Only `transform` moves, so the motion is smooth.
+ */
+.studio:not([data-chrome="bar"]) .studio-body {
+  overflow-x: clip;
+}
+
+.studio:not([data-chrome="bar"]) .studio-body > .studio-post {
+  animation: studio-push 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes studio-push {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* The review of a post (studio/post-page.gts): its photo, what it says, then Edit and Photos. */
+.studio-review {
+  gap: 0.6rem;
+  padding-block-start: 0;
+}
+
+.studio-review h1 {
+  margin: 0;
+  font-size: 1.9rem;
+}
+
+.studio-review-cover {
+  display: block;
+  inline-size: calc(100% + 2rem);
+  block-size: 13rem;
+  margin-inline: -1rem;
+  object-fit: cover;
+  background: linear-gradient(150deg, #3a2c20, #8a5f38 60%, #c98f55);
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.studio-review-body {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.studio-review-body :is(h2, p) {
+  margin: 0;
+}
+
+.studio-review-body h2 {
+  margin-block-start: 0.6rem;
+  font: 700 0.72rem/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.studio-review-place {
+  color: var(--muted-foreground);
+}
+
+.studio-review-needs {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.studio-review-story {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  white-space: pre-line;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+}
+
+.studio-review-actions {
+  position: sticky;
+  inset-block-end: 1rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-block-start: 0.75rem;
+}
+
+.studio-review-action {
+  min-block-size: 3.25rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+}
+
+/*
+ * The open iPhone Duo (app/templates/studio/index.gts, post.gts): the posts list and one post,
+ * side by side. Each side scrolls in its own box, and a post does not move in from the right.
+ */
+.studio-split {
+  display: grid;
+  grid-template-columns: minmax(18rem, 21.25rem) minmax(0, 1fr);
+  block-size: var(--jn-shell-height, 100dvh);
+}
+
+.studio-split-list,
+.studio-split-detail {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.studio-split-list {
+  border-inline-end: 1px solid var(--border);
+}
+
+.studio-split-list .studio-list-page {
+  block-size: auto;
+  min-block-size: 0;
+}
+
+/* The menu button floats over the start of the list: the title keeps clear of it. */
+.studio[data-chrome="rail"]
+  .studio-split-list
+  .studio-page
+  [data-jn-page-title] {
+  padding-inline-start: 3.25rem;
+}
+
+.studio-review .studio-post-meta a {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.studio-split-empty {
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.studio-pane-back {
+  justify-self: start;
+}
+
+.studio-post-card-link[aria-current="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+}
+
+/* The readout of the rail (studio-shell.gts): one small line at the end of the page. */
+.studio-readout {
+  margin: 0;
+  padding: 0.25rem 1rem 1rem;
+  font: 0.6rem/1.3 var(--font-mono);
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* The menu of the iPhone Duo (studio-shell.gts): who the user is, then two groups of rows. */
+.studio-menu-user {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.25rem;
+  font-size: 1.15rem;
+}
+
+.studio-menu-rows {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 1.25rem;
+  background: rgb(255 255 255 / 9%);
+}
+
+.studio-menu-row + .studio-menu-row {
+  border-block-start: 1px solid rgb(255 255 255 / 8%);
+}
+
+.studio-menu-rows :is(a, button) {
+  min-block-size: 3.1rem;
+  padding-inline: 1rem;
+  border-radius: 0;
+}
+
+.studio-menu-danger {
+  color: color-mix(in srgb, var(--destructive), var(--foreground) 35%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-talk.is-on .capture-mic,
+  .studio:not([data-chrome="bar"]) .studio-body > .studio-post {
+    animation: none;
+  }
 }

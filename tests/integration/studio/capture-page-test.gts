@@ -18,6 +18,7 @@ import type { PostFields } from '../../../server/posts-store';
 // The rules that hide the controls of the page when the rail has them.
 import '../../../studio/studio.css';
 import { StudioCaptureHarness } from 'worldcoffeetour/tests/harnesses/studio-capture.harness';
+import { tapInStrip } from 'worldcoffeetour/tests/harnesses/rail';
 
 type CaptureModel = Awaited<ReturnType<StudioCaptureRoute['model']>>;
 
@@ -1296,26 +1297,36 @@ module('Integration | Studio | capture page', function (hooks) {
       assert.deepEqual(did.went, ['studio.index']);
     });
 
-    test('the Talk step has the microphone: a press starts a take, and the next press stops it', async function (assert) {
+    test('the Talk step keeps the red ball of the page: the rail has no microphone', async function (assert) {
       const did = await renderInShell(this.owner, post());
       const page = capture();
       await page.railTab('Talk');
       await page.currentStep.should.equal('Rate and tell');
-      assert.deepEqual(await page.rail(), [
-        'Back',
-        'Talk',
-        'Shoot',
-        'Talk',
-        'Post',
-      ]);
+      assert.deepEqual(await page.rail(), ['Back', 'Shoot', 'Talk', 'Post']);
       assert.strictEqual(await page.railStep(), 'Talk');
       assert.strictEqual(islandRoom(), '52px', 'the microphone is open too');
-      await page.pressRail('Talk');
+      assert.true(await page.micShows(), 'the ball of the page');
+      await page.talk();
       await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
-      await page.pressRail('Stop');
+      assert.true(await page.micThrobs(), 'the ball throbs while it records');
+      await page.stopTalking();
       await waitUntil(() => did.voice > 0, { timeout: 5000 });
       await settled();
       assert.strictEqual(did.voice, 1, 'the take is uploaded');
+    });
+
+    test('a tap in the strip, as the phone sends it, goes through the steps and keeps the rail', async function (assert) {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await tapInStrip('Talk');
+      await page.currentStep.should.equal('Rate and tell');
+      assert.deepEqual(await page.rail(), ['Back', 'Shoot', 'Talk', 'Post']);
+      assert.strictEqual(await page.railStep(), 'Talk');
+      await tapInStrip('Post');
+      assert.strictEqual(await page.railStep(), 'Post');
+      await tapInStrip('Shoot');
+      assert.strictEqual(await page.railStep(), 'Shoot');
+      assert.strictEqual((await page.rail())[1], 'Take photo');
     });
 
     test('a step with no camera and no microphone leaves no room for the island', async function (assert) {

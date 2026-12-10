@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   Icon,
   RailAction,
+  RailButton,
   RailTabs,
   ShellMenuItems,
   ShellToolbarItems,
@@ -20,6 +21,7 @@ import {
   Camera,
   ChevronsUpDown,
   CalendarDays,
+  ChevronLeft,
   Dock,
   FileText,
   Globe,
@@ -27,11 +29,15 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  RefreshCw,
   Store,
   Users,
 } from './icons';
 import { can } from './authz';
 import PassportStamp from '../app/components/passport-stamp';
+import { tracked } from '@glimmer/tracking';
+import { syncMessage } from './instagram-check';
+import type StudioInstagramService from '../app/services/studio-instagram';
 import type StudioCaptureService from '../app/services/studio-capture';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
 import type { StudioUser } from '../server/users-store';
@@ -92,6 +98,21 @@ export default class StudioShell extends Component<Signature> {
   @service declare router: RouterService;
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
   @service('studio-capture') declare capture: StudioCaptureService;
+  @service('studio-instagram') declare instagram: StudioInstagramService;
+
+  /** What "Check Instagram" of the menu says. */
+  @tracked menuMessage = '';
+  @tracked checking = false;
+
+  checkInstagram = async () => {
+    this.checking = true;
+    this.menuMessage = 'Checking Instagram…';
+    try {
+      this.menuMessage = syncMessage(await this.instagram.check());
+    } finally {
+      this.checking = false;
+    }
+  };
 
   /** The crumb row: a page puts its breadcrumbs here (studio-crumbs.gts). */
   crumbSlot = modifier((element: HTMLElement) => {
@@ -102,6 +123,28 @@ export default class StudioShell extends Component<Signature> {
     return () => {
       if (this.crumbs.slot === element) this.crumbs.slot = null;
     };
+  });
+
+  /**
+   * The readout of the rail, at the end of the page on the iPhone Duo. On the phone the rail was
+   * empty in some states, and no computer shows that fault. One screenshot with this line says
+   * what the rail holds. Remove it when the fault is found.
+   */
+  readout = modifier((element: HTMLElement) => {
+    const read = () => {
+      const shell = element.closest<HTMLElement>('[data-jn-app-shell]');
+      const sets = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-jn-rail-set]'),
+      ).map((set) => {
+        const first = set.querySelector('button')?.getBoundingClientRect();
+        const style = getComputedStyle(set);
+        return `${set.dataset['jnRailSet']}${set.hasAttribute('data-on') ? '*' : ''}:${set.querySelectorAll('button').length}${first ? `@${Math.round(first.left)},${Math.round(first.top)}` : ''}/${style.visibility[0]}${style.opacity}`;
+      });
+      element.textContent = `rail ${shell?.dataset['posture']} ${shell?.dataset['surface'] ?? 'page'} in${innerWidth} out${outerWidth} | ${sets.join(' ')}`;
+    };
+    read();
+    const timer = setInterval(read, 500);
+    return () => clearInterval(timer);
   });
 
   isActive = (route: string) =>
@@ -127,6 +170,12 @@ export default class StudioShell extends Component<Signature> {
 
   toSection = (route: string) => void this.router.transitionTo(route);
 
+  /** A tab of the rail while the menu is open: the menu closes, and the section shows. */
+  toSectionFromMenu = (close: (open: boolean) => void, route: string) => {
+    close(false);
+    this.toSection(route);
+  };
+
   roleLabel = (role: string | undefined) =>
     (role && ROLE_LABEL[role]) ?? 'Studio';
 
@@ -149,7 +198,11 @@ export default class StudioShell extends Component<Signature> {
     (user?.username[0] ?? 'S').toUpperCase();
 
   <template>
-    <SidebarProvider @cookieName="studio_sidebar" as |s|>
+    <SidebarProvider
+      @cookieName={{if this.crumbs.split false "studio_sidebar"}}
+      @defaultOpen={{if this.crumbs.split false true}}
+      as |s|
+    >
       <AppShell
         @name="Studio"
         @scrollFade={{true}}
@@ -159,68 +212,183 @@ export default class StudioShell extends Component<Signature> {
       >
         {{! The menu button, at the top of the rail or of the floating controls. }}
         <shell.Toolbar>
-          <s.Trigger
-            @icon={{if (isClosed shell.posture.posture) Dock Menu}}
-            @label="Menu"
-          />
+          {{#if this.crumbs.back}}
+            <RailButton
+              @icon={{ChevronLeft}}
+              @label={{this.crumbs.back.label}}
+              {{on "click" this.crumbs.back.go}}
+            />
+          {{else}}
+            <s.Trigger
+              @icon={{if (isClosed shell.posture.posture) Dock Menu}}
+              @label="Menu"
+            />
+          {{/if}}
         </shell.Toolbar>
         <shell.Sidebar>
           <s.Sidebar
-            @collapsible="icon"
+            @collapsible={{if this.crumbs.split "offcanvas" "icon"}}
             @triggerIcon={{Dock}}
             @triggerLabel="Menu"
           >
-            <s.Header>
-              <s.Menu>
-                <s.MenuItem>
-                  <s.MenuButton @size="lg" @as="a" href="/studio">
-                    <img class="studio-logo" src="/joe.jpg" alt="" />
-                    <span class="studio-brand">
-                      <strong>World Coffee Tour</strong>
-                      <span class="muted">Studio</span>
-                    </span>
-                  </s.MenuButton>
-                </s.MenuItem>
-              </s.Menu>
-            </s.Header>
-            <s.Content data-testid="studio-nav">
-              <s.Group>
-                <s.GroupLabel
-                  data-testid="studio-nav-group"
-                >Content</s.GroupLabel>
-                <s.GroupContent>
-                  <s.Menu>
-                    {{#each this.content as |item|}}
-                      <s.MenuItem>
-                        <LinkTo
-                          @route={{item.route}}
-                          aria-current={{this.current item.route}}
-                          {{s.menuButton isActive=(this.isActive item.route)}}
+            {{#if shell.hasToolbar}}
+              {{!
+                The menu of a phone and of the iPhone Duo: who the user is, then groups of rows.
+                On the Duo it has no sections, because the tabs of the rail have them.
+              }}
+              <s.Header>
+                <div class="studio-menu-user">
+                  <Avatar class="studio-avatar" as |a|>
+                    {{#if (this.isJoe @user)}}
+                      <a.Image src="/joe.jpg" alt="" />
+                    {{/if}}
+                    <a.Fallback>{{this.initial @user}}</a.Fallback>
+                  </Avatar>
+                  <span class="studio-brand" data-testid="studio-user-name">
+                    <strong>{{if @user @user.username "studio"}}</strong>
+                    <span class="muted">{{this.roleLabel @user.role}}</span>
+                  </span>
+                </div>
+              </s.Header>
+              <s.Content data-testid="studio-nav">
+                {{#unless (inStrip shell.chrome)}}
+                  <s.Group>
+                    <s.GroupContent>
+                      <s.Menu class="studio-menu-rows">
+                        {{#each this.content as |item|}}
+                          <s.MenuItem class="studio-menu-row">
+                            <LinkTo
+                              @route={{item.route}}
+                              aria-current={{this.current item.route}}
+                              data-testid="studio-menu-row"
+                              {{s.menuButton
+                                isActive=(this.isActive item.route)
+                              }}
+                            >
+                              <Icon @icon={{item.icon}} />
+                              <span>{{item.label}}</span>
+                              {{#let (this.badge item.route) as |count|}}
+                                {{#if count}}
+                                  <span
+                                    class="studio-nav-count"
+                                    aria-label="{{count}} wait for review"
+                                  >{{count}}</span>
+                                {{/if}}
+                              {{/let}}
+                            </LinkTo>
+                          </s.MenuItem>
+                        {{/each}}
+                      </s.Menu>
+                    </s.GroupContent>
+                  </s.Group>
+                {{/unless}}
+                <s.Group>
+                  <s.GroupContent>
+                    <s.Menu class="studio-menu-rows">
+                      {{#each this.team as |item|}}
+                        <s.MenuItem class="studio-menu-row">
+                          <LinkTo
+                            @route={{item.route}}
+                            aria-current={{this.current item.route}}
+                            data-testid="studio-menu-row"
+                            {{s.menuButton isActive=(this.isActive item.route)}}
+                          >
+                            <Icon @icon={{item.icon}} />
+                            <span>{{item.label}}</span>
+                          </LinkTo>
+                        </s.MenuItem>
+                      {{/each}}
+                      <s.MenuItem class="studio-menu-row">
+                        <s.MenuButton
+                          disabled={{this.checking}}
+                          data-testid="studio-menu-row"
+                          {{on "click" this.checkInstagram}}
                         >
-                          <Icon @icon={{item.icon}} />
-                          <span>{{item.label}}</span>
-                          {{#let (this.badge item.route) as |count|}}
-                            {{#if count}}
-                              <span
-                                class="studio-nav-count"
-                                aria-label="{{count}} wait for review"
-                              >{{count}}</span>
-                            {{/if}}
-                          {{/let}}
-                        </LinkTo>
+                          <Icon @icon={{RefreshCw}} />
+                          <span>Check Instagram</span>
+                        </s.MenuButton>
                       </s.MenuItem>
-                    {{/each}}
-                  </s.Menu>
-                </s.GroupContent>
-              </s.Group>
-              {{#if this.team.length}}
+                      <s.MenuItem class="studio-menu-row">
+                        <s.MenuButton
+                          @as="a"
+                          href="/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="studio-menu-row"
+                        >
+                          <Icon @icon={{Globe}} />
+                          <span>The tour</span>
+                        </s.MenuButton>
+                      </s.MenuItem>
+                    </s.Menu>
+                    <p
+                      role="status"
+                      class="studio-message"
+                      data-testid="studio-menu-message"
+                    >{{this.menuMessage}}</p>
+                  </s.GroupContent>
+                </s.Group>
+                <s.Group>
+                  <s.GroupContent>
+                    <s.Menu class="studio-menu-rows">
+                      {{#if @user}}
+                        <s.MenuItem class="studio-menu-row">
+                          <LinkTo
+                            @route="studio.account"
+                            data-testid="studio-menu-row"
+                            {{s.menuButton}}
+                          >
+                            <Icon @icon={{KeyRound}} />
+                            <span>Password</span>
+                          </LinkTo>
+                        </s.MenuItem>
+                      {{/if}}
+                      <s.MenuItem class="studio-menu-row">
+                        <s.MenuButton
+                          @as="a"
+                          href="/studio/passkeys"
+                          data-testid="studio-menu-row"
+                        >
+                          <Icon @icon={{KeyRound}} />
+                          <span>Passkeys</span>
+                        </s.MenuButton>
+                      </s.MenuItem>
+                      <s.MenuItem class="studio-menu-row">
+                        <s.MenuButton
+                          class="studio-menu-danger"
+                          data-testid="studio-menu-row"
+                          {{on "click" this.signOut}}
+                        >
+                          <Icon @icon={{LogOut}} />
+                          <span>Sign out</span>
+                        </s.MenuButton>
+                      </s.MenuItem>
+                    </s.Menu>
+                  </s.GroupContent>
+                </s.Group>
+              </s.Content>
+            {{else}}
+              <s.Header>
+                <s.Menu>
+                  <s.MenuItem>
+                    <s.MenuButton @size="lg" @as="a" href="/studio">
+                      <img class="studio-logo" src="/joe.jpg" alt="" />
+                      <span class="studio-brand">
+                        <strong>World Coffee Tour</strong>
+                        <span class="muted">Studio</span>
+                      </span>
+                    </s.MenuButton>
+                  </s.MenuItem>
+                </s.Menu>
+              </s.Header>
+              <s.Content data-testid="studio-nav">
                 <s.Group>
                   <s.GroupLabel
                     data-testid="studio-nav-group"
-                  >Team</s.GroupLabel>
+                  >Content</s.GroupLabel>
                   <s.GroupContent>
                     <s.Menu>
-                      {{#each this.team as |item|}}
+                      {{#each this.content as |item|}}
                         <s.MenuItem>
                           <LinkTo
                             @route={{item.route}}
@@ -229,82 +397,125 @@ export default class StudioShell extends Component<Signature> {
                           >
                             <Icon @icon={{item.icon}} />
                             <span>{{item.label}}</span>
+                            {{#let (this.badge item.route) as |count|}}
+                              {{#if count}}
+                                <span
+                                  class="studio-nav-count"
+                                  aria-label="{{count}} wait for review"
+                                >{{count}}</span>
+                              {{/if}}
+                            {{/let}}
                           </LinkTo>
                         </s.MenuItem>
                       {{/each}}
                     </s.Menu>
                   </s.GroupContent>
                 </s.Group>
-              {{/if}}
-              <s.Group>
-                <s.GroupLabel data-testid="studio-nav-group">Site</s.GroupLabel>
-                <s.GroupContent>
-                  <s.Menu>
-                    <s.MenuItem>
+                {{#if this.team.length}}
+                  <s.Group>
+                    <s.GroupLabel
+                      data-testid="studio-nav-group"
+                    >Team</s.GroupLabel>
+                    <s.GroupContent>
+                      <s.Menu>
+                        {{#each this.team as |item|}}
+                          <s.MenuItem>
+                            <LinkTo
+                              @route={{item.route}}
+                              aria-current={{this.current item.route}}
+                              {{s.menuButton
+                                isActive=(this.isActive item.route)
+                              }}
+                            >
+                              <Icon @icon={{item.icon}} />
+                              <span>{{item.label}}</span>
+                            </LinkTo>
+                          </s.MenuItem>
+                        {{/each}}
+                      </s.Menu>
+                    </s.GroupContent>
+                  </s.Group>
+                {{/if}}
+                <s.Group>
+                  <s.GroupLabel
+                    data-testid="studio-nav-group"
+                  >Site</s.GroupLabel>
+                  <s.GroupContent>
+                    <s.Menu>
+                      <s.MenuItem>
+                        <s.MenuButton
+                          @as="a"
+                          href="/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          @tooltip="The tour"
+                        >
+                          <Icon @icon={{Globe}} />
+                          <span>The tour</span>
+                        </s.MenuButton>
+                      </s.MenuItem>
+                    </s.Menu>
+                  </s.GroupContent>
+                </s.Group>
+              </s.Content>
+              <s.Footer>
+                <s.Menu>
+                  <s.MenuItem>
+                    <DropdownMenu as |m|>
                       <s.MenuButton
-                        @as="a"
-                        href="/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        @tooltip="The tour"
+                        @size="lg"
+                        data-testid="studio-user"
+                        {{m.trigger}}
                       >
-                        <Icon @icon={{Globe}} />
-                        <span>The tour</span>
+                        <Avatar class="studio-avatar" as |a|>
+                          {{#if (this.isJoe @user)}}
+                            <a.Image src="/joe.jpg" alt="" />
+                          {{/if}}
+                          <a.Fallback>{{this.initial @user}}</a.Fallback>
+                        </Avatar>
+                        <span
+                          class="studio-brand"
+                          data-testid="studio-user-name"
+                        >
+                          <strong>{{if @user @user.username "studio"}}</strong>
+                          <span class="muted">{{this.roleLabel
+                              @user.role
+                            }}</span>
+                        </span>
+                        <Icon
+                          @icon={{ChevronsUpDown}}
+                          class="studio-chevrons"
+                        />
                       </s.MenuButton>
-                    </s.MenuItem>
-                  </s.Menu>
-                </s.GroupContent>
-              </s.Group>
-            </s.Content>
-            <s.Footer>
-              <s.Menu>
-                <s.MenuItem>
-                  <DropdownMenu as |m|>
-                    <s.MenuButton
-                      @size="lg"
-                      data-testid="studio-user"
-                      {{m.trigger}}
-                    >
-                      <Avatar class="studio-avatar" as |a|>
-                        {{#if (this.isJoe @user)}}
-                          <a.Image src="/joe.jpg" alt="" />
+                      <m.Content @side="top" @align="start" @sideOffset={{4}}>
+                        {{#if @user}}
+                          <m.Item @onSelect={{this.toAccount}}>
+                            <Icon @icon={{KeyRound}} />Password
+                          </m.Item>
                         {{/if}}
-                        <a.Fallback>{{this.initial @user}}</a.Fallback>
-                      </Avatar>
-                      <span class="studio-brand" data-testid="studio-user-name">
-                        <strong>{{if @user @user.username "studio"}}</strong>
-                        <span class="muted">{{this.roleLabel @user.role}}</span>
-                      </span>
-                      <Icon @icon={{ChevronsUpDown}} class="studio-chevrons" />
-                    </s.MenuButton>
-                    <m.Content @side="top" @align="start" @sideOffset={{4}}>
-                      {{#if @user}}
-                        <m.Item @onSelect={{this.toAccount}}>
-                          <Icon @icon={{KeyRound}} />Password
+                        <m.Item @onSelect={{fn this.go "/studio/passkeys"}}>
+                          <Icon @icon={{KeyRound}} />Passkeys
                         </m.Item>
-                      {{/if}}
-                      <m.Item @onSelect={{fn this.go "/studio/passkeys"}}>
-                        <Icon @icon={{KeyRound}} />Passkeys
-                      </m.Item>
-                      <m.Item @onSelect={{fn this.go "/"}}>
-                        <Icon @icon={{Globe}} />The tour
-                      </m.Item>
-                      <m.Separator />
-                      <m.Item @onSelect={{this.signOut}}>
-                        <Icon @icon={{LogOut}} />Sign out
-                      </m.Item>
-                    </m.Content>
-                  </DropdownMenu>
-                </s.MenuItem>
-              </s.Menu>
-              <form
-                method="post"
-                action="/studio/logout"
-                hidden
-                data-studio-signout
-                data-testid="studio-signout"
-              ></form>
-            </s.Footer>
+                        <m.Item @onSelect={{fn this.go "/"}}>
+                          <Icon @icon={{Globe}} />The tour
+                        </m.Item>
+                        <m.Separator />
+                        <m.Item @onSelect={{this.signOut}}>
+                          <Icon @icon={{LogOut}} />Sign out
+                        </m.Item>
+                      </m.Content>
+                    </DropdownMenu>
+                  </s.MenuItem>
+                </s.Menu>
+              </s.Footer>
+            {{/if}}
+            <form
+              method="post"
+              action="/studio/logout"
+              hidden
+              data-studio-signout
+              data-testid="studio-signout"
+            ></form>
             <s.Rail />
           </s.Sidebar>
         </shell.Sidebar>
@@ -337,17 +548,33 @@ export default class StudioShell extends Component<Signature> {
                 </RailTabs>
               {{/if}}
             </ShellToolbarItems>
-            {{! The camera stays in its place while the menu is open. }}
-            {{#if this.canCapture}}
-              <ShellMenuItems>
+            {{! The camera and the tabs stay in their places while the menu is open. }}
+            <ShellMenuItems>
+              {{#if this.canCapture}}
                 <RailAction
                   @icon={{Camera}}
                   @label="New at a cafe"
                   @push={{false}}
                   {{on "click" this.capture.start}}
                 />
-              </ShellMenuItems>
-            {{/if}}
+              {{/if}}
+              {{#if (inStrip shell.chrome)}}
+                <RailTabs
+                  @label="Sections"
+                  @value={{this.section}}
+                  @onValueChange={{fn this.toSectionFromMenu s.setOpenMobile}}
+                  as |tabs|
+                >
+                  {{#each this.content as |item|}}
+                    <tabs.Tab
+                      @value={{item.route}}
+                      @icon={{item.icon}}
+                      @label={{item.label}}
+                    />
+                  {{/each}}
+                </RailTabs>
+              {{/if}}
+            </ShellMenuItems>
           {{/if}}
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
@@ -368,6 +595,14 @@ export default class StudioShell extends Component<Signature> {
             <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
           </header>
           <div class="studio-body" data-testid="studio-page">{{yield}}</div>
+          {{#if (inStrip shell.chrome)}}
+            <p
+              class="studio-readout"
+              aria-hidden="true"
+              data-testid="rail-readout"
+              {{this.readout}}
+            ></p>
+          {{/if}}
         </shell.Main>
       </AppShell>
     </SidebarProvider>
