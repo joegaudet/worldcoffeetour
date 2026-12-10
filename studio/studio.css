@@ -17,16 +17,35 @@ html:has(.studio) body {
   overscroll-behavior: none;
 }
 
+/*
+ * Joinery's shell puts the rail of the iPhone Duo in the document, past the edge of the page:
+ * an overflow rule on the page clips it (app.css clips the body for the reader pages).
+ */
+html:has(.studio) body {
+  overflow-x: visible;
+}
+
 html:has(.capture),
 html:has(.capture) body {
   background: #0a0a0a;
 }
 
 /* As an app on the phone, the page runs under the status bar and over the home bar: keep the
-   studio inside the safe area. The values are 0 in a browser tab. */
+   studio inside the safe area. The values are 0 in a browser tab. With the rail in the strip of
+   the iPhone Duo, Joinery's shell sets the room at the sides. */
 .studio {
+  /* The strip beside the camera: a strong blur, so the edge of the page does not show. */
+  --jn-shell-rail-mirror-blur: 72px;
+  --jn-shell-rail-mirror-tint: #0a0a0a;
+
+  /* The menu of the shell is glass. */
+  --jn-shell-menu-fill: color-mix(in oklab, var(--background) 55%, transparent);
+
   box-sizing: border-box;
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+
+.studio:not([data-chrome="rail"]) {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
@@ -129,6 +148,37 @@ html:has(.capture) body {
   min-width: 0;
   height: 3.5rem;
   padding: 0 0.5rem 0 0.25rem;
+}
+
+/*
+ * On a phone, Joinery's shell floats the menu button over the start of the top bar, and the
+ * actions of the page over the bottom of the screen: the wordmark and the end of the page
+ * keep clear of them (--jn-shell-edge and the 48px button, then the 56px action).
+ */
+.studio[data-chrome="floating"] .studio-topbar-row {
+  padding-inline-start: calc(20px + 48px + 0.5rem);
+}
+
+.studio[data-chrome="floating"] .studio-body {
+  padding-block-end: calc(56px + 2.5rem);
+}
+
+/*
+ * With the rail in the strip, the page fades at the top and the bottom of its scroll box (the
+ * scroll fade of the shell). The top bar scrolls with the content, with no fill, so the fade shows.
+ */
+.studio[data-chrome="rail"] .studio-topbar {
+  position: static;
+  background: none;
+  backdrop-filter: none;
+}
+
+/*
+ * "New post" and "New at a cafe" of the posts page show only on a desktop. On the other devices
+ * the camera of the shell starts a capture.
+ */
+.studio:not([data-chrome="bar"]) .studio-desktop-action {
+  display: none;
 }
 
 .studio-wordmark {
@@ -483,14 +533,6 @@ html:has(.capture) body {
   font-weight: 600;
 }
 
-/* The Instagram sync, above the posts list. */
-.instagram-check {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-}
-
 /* A phone: the sidebar is a sheet (Joinery), and the grid scrolls sideways. */
 @media (width < 720px) {
   .studio-page {
@@ -550,6 +592,21 @@ html:has(.capture) body {
   background: var(--cap-bg);
   color: var(--cap-fg);
   font-family: var(--font-sans);
+}
+
+/*
+ * In the studio the capture is a modal of Joinery's shell: it fills the surface, which is as
+ * wide as the page, and the surface paints under the system strip of the iPhone Duo.
+ */
+.capture-surface {
+  background-color: #0a0a0a;
+}
+
+[data-jn-shell-surface-inner] > .capture {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  block-size: 100%;
 }
 
 .capture :disabled {
@@ -1379,6 +1436,8 @@ html:has(.capture) body {
 }
 
 .viewfinder-next {
+  /* The column stays when the rail has the shutter, and the one of the page does not show. */
+  grid-column: 3;
   justify-self: end;
 }
 
@@ -1926,14 +1985,17 @@ button.capture-phase {
   color: var(--cap-muted);
 }
 
+/* A long name stays on one line: the buttons go to rows of their own when they do not fit. */
 .capture-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-block-start: auto;
 }
 
 .capture-actions .pill-button {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 
 .capture-quick {
@@ -2135,134 +2197,6 @@ button.capture-phase {
 
 .capture-group-button.is-primary + .capture-group-button {
   border-inline-start: 0;
-}
-
-/*
- * The rail of the iPhone Duo outer screen (studio-rail service): a column at the edge of the
- * page, beside the strip of the system rail, with the menu and the actions of the page
- * (studio-rail.ts says when). The installed app's page stops at the strip and nothing paints
- * past it, so the column is fixed inside the page, and the page leaves room for it.
- */
-.studio.has-rail {
-  --studio-rail: 4.5rem;
-
-  padding-inline-end: var(--studio-rail);
-}
-
-.studio.has-rail[data-rail-side="left"] {
-  padding-inline: var(--studio-rail) 0;
-}
-
-/* Outside the rail a group of actions is only a wrapper. */
-.studio-action-group {
-  display: contents;
-}
-
-/*
- * The rail looks like the system's own buttons beside it: round glass buttons with only an
- * icon, a group of them as one pill, and the main action at the bottom in the accent.
- */
-.studio-rail {
-  --studio-rail-button: 3rem;
-
-  position: fixed;
-  inset-block: 0;
-  right: 0;
-  z-index: 20;
-  inline-size: var(--studio-rail);
-  border-inline-start: 1px solid var(--border);
-  background: var(--background);
-}
-
-.studio[data-rail-side="left"] .studio-rail {
-  right: auto;
-  left: 0;
-  border-inline: 0 1px solid var(--border);
-}
-
-.studio-rail-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  block-size: 100%;
-  box-sizing: border-box;
-  padding-block: calc(1rem + env(safe-area-inset-top))
-    calc(1rem + env(safe-area-inset-bottom));
-}
-
-.studio-rail-actions {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.studio-rail .studio-rail-menu,
-.studio-rail-actions .jn-button {
-  justify-content: center;
-  inline-size: var(--studio-rail-button);
-  block-size: var(--studio-rail-button);
-  padding: 0;
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 10%);
-  backdrop-filter: blur(18px) saturate(1.4);
-  color: var(--foreground);
-
-  /* The words stay the button's name; only the icon shows. */
-  font-size: 0;
-}
-
-.studio-rail .studio-rail-menu svg,
-.studio-rail-actions .jn-button svg {
-  inline-size: 1.35rem;
-  block-size: 1.35rem;
-}
-
-/* Only the icon: a label in an element of its own goes too (the bare words are size 0). */
-.studio-rail :is(.studio-rail-menu, .jn-button) > :not(svg) {
-  display: none;
-}
-
-/* The main action: the accent, at the bottom of the rail. */
-.studio-rail-actions .jn-button[data-variant="default"] {
-  order: 99;
-  margin-block-start: auto;
-  border-color: transparent;
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-
-/* A group: one pill, its buttons stacked, with no circle of their own. */
-.studio-rail-actions :is(.studio-action-group, .jn-button-group) {
-  display: flex;
-  flex-direction: column;
-  inline-size: var(--studio-rail-button);
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 10%);
-  backdrop-filter: blur(18px) saturate(1.4);
-}
-
-.studio-rail-actions
-  :is(.studio-action-group, .jn-button-group)
-  :is(.jn-button, .jn-button:hover) {
-  border: 0;
-  background: transparent;
-  backdrop-filter: none;
-}
-
-/* The Instagram message shows over the page, not in the narrow rail. */
-.studio-rail-actions .studio-message:not(:empty) {
-  position: fixed;
-  inset-inline: calc(var(--studio-rail) + 1rem);
-  inset-block-end: calc(env(safe-area-inset-bottom) + 1rem);
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
 }
 
 /* The row buttons of a post: one joined group. */
@@ -2472,34 +2406,20 @@ button.capture-phase {
   }
 }
 
-/* The numbers of ?rail=debug: what the device tells the page about its screen and its rail. */
-.studio-rail-debug {
-  position: fixed;
-  inset-inline: 0.75rem;
-  inset-block-end: calc(env(safe-area-inset-bottom) + 0.75rem);
-  z-index: 50;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.25rem 0.75rem;
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--foreground);
-  font: 0.75rem/1.4 var(--font-mono, monospace);
-}
-
-.studio-rail-debug dt {
-  color: var(--muted-foreground);
-}
-
-.studio-rail-debug dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.studio-rail-turn {
-  color: var(--muted-foreground);
-  font: 0.6875rem/1 var(--font-mono, monospace);
+/*
+ * With the rail in the strip (the iPhone Duo), the rail has the shutter, the microphone, Publish,
+ * Back and the tabs of the steps (capture-page.gts): the same controls of the page do not show,
+ * so each action is there one time.
+ */
+.studio[data-chrome="rail"]
+  :is(
+    .shutter,
+    .capture-mic,
+    .capture-group-button.is-primary,
+    .capture-count,
+    .capture-eyebrow,
+    .capture-close,
+    .capture-head a.round-button
+  ) {
+  display: none;
 }

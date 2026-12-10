@@ -2,11 +2,12 @@ import { module, test } from 'qunit';
 import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render, settled } from '@ember/test-helpers';
+import Service from '@ember/service';
+import type Owner from '@ember/owner';
+import type RouterService from '@ember/routing/router-service';
 import { ember } from '@harnessed-ts/ember';
 import StudioShell from '../../../studio/studio-shell';
 import StudioCrumbs from '../../../studio/studio-crumbs';
-import StudioRailActions from '../../../studio/studio-rail-actions';
-import 'worldcoffeetour/services/studio-rail';
 import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
 import {
   allowStudio,
@@ -15,7 +16,52 @@ import {
 } from 'worldcoffeetour/tests/helpers/studio-authz';
 
 const JOE = { username: 'joe', name: 'Joe Gaudet', role: 'owner' } as const;
+/** The installed app on the closed iPhone Duo, in portrait: the page is 84 px narrower. */
+const DUO = {
+  installed: true,
+  outerWidth: 466,
+  outerHeight: 678,
+  innerWidth: 382,
+  innerHeight: 678,
+  screenWidth: 466,
+  screenHeight: 678,
+  angle: 0,
+  finePointer: false,
+};
+
 const BO = { username: 'bo', name: null, role: 'moderator' } as const;
+/** The installed app on a phone with no strip: the controls float on the page. */
+const PHONE = {
+  ...DUO,
+  outerWidth: 390,
+  outerHeight: 844,
+  innerWidth: 390,
+  innerHeight: 844,
+  screenWidth: 390,
+  screenHeight: 844,
+};
+
+/** A capture service that only counts: the real one makes a draft on the server. */
+function stubCapture(owner: Owner) {
+  const captures = { started: 0 };
+  owner.register(
+    'service:studio-capture',
+    class extends Service {
+      start = () => captures.started++;
+    },
+  );
+  return captures;
+}
+
+/** Makes `current` the active route, and gives the routes that the shell goes to. */
+function stubRouter(owner: Owner, current: string): string[] {
+  const went: string[] = [];
+  const router = owner.lookup('service:router');
+  router.isActive = (route: string) => route === current;
+  router.transitionTo = ((route: string) =>
+    went.push(route)) as unknown as RouterService['transitionTo'];
+  return went;
+}
 
 module('Integration | Studio | shell', function (hooks) {
   setupRenderingTest(hooks);
@@ -24,7 +70,10 @@ module('Integration | Studio | shell', function (hooks) {
     (this.owner as ApplicationInstance).setupRouter();
     allowStudio(...OWNER_PAGES);
   });
-  hooks.afterEach(resetStudioAuthz);
+  hooks.afterEach(function () {
+    resetStudioAuthz();
+    globalThis.JOINERY_DEVICE_POSTURE = undefined;
+  });
 
   test('the sidebar has the content and site groups, and the page beside it', async function (assert) {
     await render(
@@ -61,59 +110,109 @@ module('Integration | Studio | shell', function (hooks) {
     assert.strictEqual(await shell.page(), 'The page');
   });
 
-  test('on the Duo outer screen the rail holds the menu and the actions of the page', async function (assert) {
-    this.owner.lookup('service:studio-rail').on = true;
+  test('on the closed Duo the rail has the menu, the camera, then the tabs of the sections', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    allowStudio(...OWNER_PAGES, 'create:post');
+    stubRouter(this.owner, 'studio.cafes');
     await render(
       <template>
-        <StudioShell @pending={{0}} @user={{JOE}}>
-          <StudioRailActions>
-            <button type="button">New post</button>
-          </StudioRailActions>
-          <p>The page</p>
-        </StudioShell>
+        <StudioShell @pending={{0}} @user={{JOE}}><p>The page</p></StudioShell>
       </template>,
     );
     const shell = new StudioShellHarness(ember());
     await settled();
-    assert.deepEqual(await shell.rail(), ['Menu', 'New post']);
+    assert.strictEqual(await shell.chrome(), 'rail');
+    assert.deepEqual(await shell.rail(), [
+      'Menu',
+      'New at a cafe',
+      'Posts',
+      'Calendar',
+      'Cafes',
+      'Comments',
+    ]);
+    assert.strictEqual(await shell.railSection(), 'Cafes', 'the current route');
+    assert.true(await shell.menuIsDock(), 'the phone is closed');
     assert.strictEqual(await shell.page(), 'The page');
   });
 
-  test('without the rail, the actions stay in the page', async function (assert) {
+  test('on the closed Duo the camera of the rail starts a capture on each page', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    allowStudio(...OWNER_PAGES, 'create:post');
+    const captures = stubCapture(this.owner);
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    await shell.newCapture();
+    assert.strictEqual(captures.started, 1);
+  });
+
+  test('on the closed Duo the camera stays in its place while the menu is open', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    allowStudio(...OWNER_PAGES, 'create:post');
+    const captures = stubCapture(this.owner);
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    await shell.openMenu();
+    const menuSet = await shell.rail();
+    assert.strictEqual(menuSet.length, 2, 'the menu button and the camera');
+    assert.strictEqual(menuSet[1], 'New at a cafe', 'directly under the menu');
+    await shell.newCapture();
+    assert.strictEqual(captures.started, 1);
+  });
+
+  test('on the closed Duo a press on a tab goes to the route of that section', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    const went = stubRouter(this.owner, 'studio.index');
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    await shell.goToSection('Cafes');
+    assert.deepEqual(went, ['studio.cafes']);
+  });
+
+  test('on the closed Duo the rail has only the sections that the user can read, and no camera without the right to create a post', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    allowStudio('read:comment');
+    await render(
+      <template><StudioShell @pending={{0}} @user={{BO}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    assert.deepEqual(await shell.rail(), ['Menu', 'Comments']);
+  });
+
+  test('on a phone with no strip the camera floats, with no tabs and the usual menu icon', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = PHONE;
+    allowStudio(...OWNER_PAGES, 'create:post');
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    assert.strictEqual(await shell.chrome(), 'floating');
+    assert.deepEqual(await shell.rail(), ['Menu', 'New at a cafe']);
+    assert.false(await shell.menuIsDock());
+  });
+
+  test('on a desktop there is no rail, no camera of the shell and no tabs', async function (assert) {
+    allowStudio(...OWNER_PAGES, 'create:post');
     await render(
       <template>
-        <StudioShell @pending={{0}} @user={{JOE}}>
-          <StudioRailActions>
-            <button type="button">New post</button>
-          </StudioRailActions>
-        </StudioShell>
+        <StudioShell @pending={{0}} @user={{JOE}}><p>The page</p></StudioShell>
       </template>,
     );
     const shell = new StudioShellHarness(ember());
+    assert.strictEqual(await shell.chrome(), 'bar');
     assert.deepEqual(await shell.rail(), []);
-    assert.strictEqual(await shell.page(), 'New post');
-  });
-
-  test('?rail=debug shows what the device tells the page', async function (assert) {
-    const rail = this.owner.lookup('service:studio-rail');
-    rail.debug = true;
-    rail.numbers = { window: '466 × 678', safe: 'right 84 left 0' };
-    await render(
-      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
-    );
-    const shell = new StudioShellHarness(ember());
-    assert.strictEqual(
-      await shell.railDebug(),
-      'window 466 × 678 safe right 84 left 0',
-    );
-  });
-
-  test('no readout without ?rail=debug', async function (assert) {
-    await render(
-      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
-    );
-    const shell = new StudioShellHarness(ember());
-    assert.strictEqual(await shell.railDebug(), null);
+    assert.strictEqual(await shell.mainControls(), 0);
+    assert.strictEqual(await shell.page(), 'The page');
   });
 
   test('no crumbs when the page gives none', async function (assert) {
@@ -142,7 +241,6 @@ module('Integration | Studio | shell', function (hooks) {
       'Password',
       'Passkeys',
       'The tour',
-      'Screen numbers',
       'Sign out',
     ]);
     assert.strictEqual(await shell.signOutAction(), '/studio/logout');

@@ -1,5 +1,6 @@
 import Component from '@glimmer/component';
 import { fn } from '@ember/helper';
+import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { modifier } from 'ember-modifier';
 import { service } from '@ember/service';
@@ -9,24 +10,30 @@ import {
   Avatar,
   DropdownMenu,
   Icon,
+  RailAction,
+  RailTabs,
+  ShellMenuItems,
+  ShellToolbarItems,
   SidebarProvider,
 } from '@ember-joinery/ember';
 import {
+  Camera,
   ChevronsUpDown,
   CalendarDays,
+  Dock,
   FileText,
   Globe,
   KeyRound,
-  Menu,
   LogOut,
+  Menu,
   MessageSquare,
   Store,
   Users,
 } from './icons';
 import { can } from './authz';
 import PassportStamp from '../app/components/passport-stamp';
+import type StudioCaptureService from '../app/services/studio-capture';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
-import type StudioRailService from '../app/services/studio-rail';
 import type { StudioUser } from '../server/users-store';
 
 /** The pages of each group, and the kind that the user must read to see a page. */
@@ -55,6 +62,11 @@ const ROLE_LABEL: Record<string, string> = {
   moderator: 'Moderator',
 };
 
+/** The rail is in the system strip (the installed app on the iPhone Duo). */
+const inStrip = (chrome: string) => chrome === 'rail';
+/** The phone is closed: the menu is then the whole page, and its button has the dock icon. */
+const isClosed = (posture: string) => posture.startsWith('closed');
+
 interface Signature {
   Args: {
     /** The comments that wait for review: the badge of Comments. */
@@ -69,21 +81,17 @@ interface Signature {
  * The frame of each studio page: a Joinery sidebar (the navigation that the role of the user
  * allows, and the user menu with sign out in its footer) beside the page. The sidebar collapses
  * to its icons (⌘B), and on a phone it opens as a sheet.
+ *
+ * The app shell is also the shell of the device. On the iPhone Duo outer screen, the installed
+ * app has a rail in the system strip: the menu button, the camera (a new cafe capture, on each
+ * page) directly under it, and the tabs of the sections at the bottom. On a phone with no strip
+ * the menu button and the camera float on the page. On a desktop the shell has none of these:
+ * the sidebar has the sections, and the posts page has "New at a cafe".
  */
 export default class StudioShell extends Component<Signature> {
   @service declare router: RouterService;
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
-  @service('studio-rail') declare rail: StudioRailService;
-
-  /** The rail's slot for the actions of the page (studio-rail-actions.gts). */
-  railSlot = modifier((element: HTMLElement) => {
-    void Promise.resolve().then(() => {
-      if (element.isConnected) this.rail.slot = element;
-    });
-    return () => {
-      if (this.rail.slot === element) this.rail.slot = null;
-    };
-  });
+  @service('studio-capture') declare capture: StudioCaptureService;
 
   /** The crumb row: a page puts its breadcrumbs here (studio-crumbs.gts). */
   crumbSlot = modifier((element: HTMLElement) => {
@@ -110,6 +118,14 @@ export default class StudioShell extends Component<Signature> {
   // The decisions come with the page, so the lists do not change while it shows.
   content = CONTENT.filter((item) => can('read', item.kind));
   team = TEAM.filter((item) => can('read', item.kind));
+  canCapture = can('create', 'post');
+
+  /** The section of the page that shows: the chosen tab of the rail. None on the other pages. */
+  get section(): string {
+    return this.content.find((item) => this.isActive(item.route))?.route ?? '';
+  }
+
+  toSection = (route: string) => void this.router.transitionTo(route);
 
   roleLabel = (role: string | undefined) =>
     (role && ROLE_LABEL[role]) ?? 'Studio';
@@ -136,12 +152,18 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
-        @fullscreen={{this.rail.on}}
-        class="studio {{if this.rail.on 'has-rail'}}"
-        data-rail-side={{if this.rail.on this.rail.side}}
+        @scrollFade={{true}}
+        class="studio"
         data-testid="studio-shell"
         as |shell|
       >
+        {{! The menu button, at the top of the rail or of the floating controls. }}
+        <shell.Toolbar>
+          <s.Trigger
+            @icon={{if (isClosed shell.posture.posture) Dock Menu}}
+            @label="Menu"
+          />
+        </shell.Toolbar>
         <shell.Sidebar>
           <s.Sidebar @collapsible="icon">
             <s.Header>
@@ -263,9 +285,6 @@ export default class StudioShell extends Component<Signature> {
                       <m.Item @onSelect={{fn this.go "/"}}>
                         <Icon @icon={{Globe}} />The tour
                       </m.Item>
-                      <m.Item @onSelect={{fn this.go "/studio?rail=debug"}}>
-                        <Icon @icon={{Menu}} />Screen numbers
-                      </m.Item>
                       <m.Separator />
                       <m.Item @onSelect={{this.signOut}}>
                         <Icon @icon={{LogOut}} />Sign out
@@ -286,10 +305,50 @@ export default class StudioShell extends Component<Signature> {
           </s.Sidebar>
         </shell.Sidebar>
         <shell.Main>
+          {{#if shell.hasToolbar}}
+            {{! In the strip the camera is directly under the menu button. Else it floats. }}
+            <ShellToolbarItems>
+              {{#if this.canCapture}}
+                <RailAction
+                  @icon={{Camera}}
+                  @label="New at a cafe"
+                  @push={{if (inStrip shell.chrome) false true}}
+                  {{on "click" this.capture.start}}
+                />
+              {{/if}}
+              {{#if (inStrip shell.chrome)}}
+                <RailTabs
+                  @label="Sections"
+                  @value={{this.section}}
+                  @onValueChange={{this.toSection}}
+                  as |tabs|
+                >
+                  {{#each this.content as |item|}}
+                    <tabs.Tab
+                      @value={{item.route}}
+                      @icon={{item.icon}}
+                      @label={{item.label}}
+                    />
+                  {{/each}}
+                </RailTabs>
+              {{/if}}
+            </ShellToolbarItems>
+            {{! The camera stays in its place while the menu is open. }}
+            {{#if this.canCapture}}
+              <ShellMenuItems>
+                <RailAction
+                  @icon={{Camera}}
+                  @label="New at a cafe"
+                  @push={{false}}
+                  {{on "click" this.capture.start}}
+                />
+              </ShellMenuItems>
+            {{/if}}
+          {{/if}}
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
-              {{! With the Duo rail, its menu button opens the sidebar. }}
-              {{#unless this.rail.on}}
+              {{! With a rail or floating controls, the menu button is there. }}
+              {{#unless shell.hasToolbar}}
                 <s.Trigger />
               {{/unless}}
               <a
@@ -304,35 +363,8 @@ export default class StudioShell extends Component<Signature> {
             </div>
             <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
           </header>
-          <div data-testid="studio-page">{{yield}}</div>
-          {{#if this.rail.debug}}
-            <dl class="studio-rail-debug" data-testid="studio-rail-debug">
-              {{#each-in this.rail.numbers as |name value|}}
-                <dt>{{name}}</dt>
-                <dd>{{value}}</dd>
-              {{/each-in}}
-            </dl>
-          {{/if}}
+          <div class="studio-body" data-testid="studio-page">{{yield}}</div>
         </shell.Main>
-        {{#if this.rail.on}}
-          {{! A column at the edge of the page, beside the strip of the Duo's system rail. }}
-          <aside
-            class="studio-rail"
-            aria-label="Menu and actions"
-            data-testid="studio-rail"
-          >
-            <div class="studio-rail-inner">
-              <s.Trigger
-                @icon={{Menu}}
-                @label="Menu"
-                class="studio-rail-menu"
-              />
-              {{! shortcut: the turn the device gives, while the sides are measured. }}
-              <small class="studio-rail-turn">{{this.rail.turn}}</small>
-              <div class="studio-rail-actions" {{this.railSlot}}></div>
-            </div>
-          </aside>
-        {{/if}}
       </AppShell>
     </SidebarProvider>
   </template>

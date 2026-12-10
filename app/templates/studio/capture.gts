@@ -1,5 +1,6 @@
 import { pageTitle } from 'ember-page-title';
 import { array } from '@ember/helper';
+import { ShellModal } from '@ember-joinery/ember';
 import type { TOC } from '@ember/component/template-only';
 import type StudioCaptureRoute from 'worldcoffeetour/routes/studio/capture';
 
@@ -8,26 +9,38 @@ const Capture: TOC<{
 }> = <template>
   {{pageTitle "Capture · Studio"}}
   {{! The key makes a new page for each post. }}
-  {{#each (array @model) key="post.id" as |m|}}
-    <m.ui.CapturePage
-      @post={{m.post}}
-      @onSearchCafes={{m.searchCafes}}
-      @onCafe={{m.setCafe}}
-      @onNewCafe={{m.newCafe}}
-      @onMedia={{m.media}}
-      @onVoice={{m.voice}}
-      @onTranscribe={{m.transcribe}}
-      @onTranscript={{m.correct}}
-      @onPolish={{m.polish}}
-      @onDirect={{m.direct}}
-      @onRemoveMedia={{m.removeMedia}}
-      @onDelete={{m.remove}}
-      @onSave={{m.save}}
-      @onPublish={{m.publish}}
-      @onSchedule={{m.schedule}}
-      @interview={{m.interview}}
-    />
-  {{/each}}
+  {{!
+    The whole screen. On the iPhone Duo the strip shows the edge of the camera, and the rail
+    has the set of the capture (the ShellModalItems of the capture page).
+  }}
+  <ShellModal
+    class="capture-surface"
+    @label="Capture"
+    @open={{true}}
+    @railBackdrop="mirror"
+    @railBackdropSource=".viewfinder-video"
+  >
+    {{#each (array @model) key="post.id" as |m|}}
+      <m.ui.CapturePage
+        @post={{m.post}}
+        @onSearchCafes={{m.searchCafes}}
+        @onCafe={{m.setCafe}}
+        @onNewCafe={{m.newCafe}}
+        @onMedia={{m.media}}
+        @onVoice={{m.voice}}
+        @onTranscribe={{m.transcribe}}
+        @onTranscript={{m.correct}}
+        @onPolish={{m.polish}}
+        @onDirect={{m.direct}}
+        @onRemoveMedia={{m.removeMedia}}
+        @onDelete={{m.remove}}
+        @onSave={{m.save}}
+        @onPublish={{m.publish}}
+        @onSchedule={{m.schedule}}
+        @interview={{m.interview}}
+      />
+    {{/each}}
+  </ShellModal>
 </template>;
 
 export default Capture;

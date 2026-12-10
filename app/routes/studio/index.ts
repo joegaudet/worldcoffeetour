@@ -2,6 +2,7 @@ import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import type RouterService from '@ember/routing/router-service';
+import type StudioCaptureService from 'worldcoffeetour/services/studio-capture';
 import { api } from 'worldcoffeetour/utils/api';
 import type { StatusFilter, StudioPostList } from '../../../studio/types';
 import type { SyncResult } from '../../../server/ig-sync';
@@ -13,6 +14,7 @@ type Params = { status: StatusFilter; q: string };
 export default class StudioIndexRoute extends Route {
   @service declare store: Store;
   @service declare router: RouterService;
+  @service declare studioCapture: StudioCaptureService;
 
   queryParams = {
     status: { refreshModel: true },
@@ -53,21 +55,7 @@ export default class StudioIndexRoute extends Route {
         return { ok: true, result: answer.data };
       },
       /** A new draft for a cafe capture, then its capture page. */
-      newCapture: async () => {
-        const now = new Date();
-        const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const made = await api<{ post?: { id: string }; error?: string }>(
-          this.store,
-          '/studio/api/posts',
-          {
-            title: 'New capture',
-            slug: `capture-${now.toISOString().replace(/\D/g, '').slice(0, 14)}`,
-            visited_on: day,
-          },
-        );
-        if (made.data?.post)
-          void this.router.transitionTo('studio.capture', made.data.post.id);
-      },
+      newCapture: this.studioCapture.start,
       /** A new draft with no capture, then its editor. */
       newPost: async () => {
         const now = new Date();

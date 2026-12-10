@@ -35,8 +35,11 @@ describe('the studio as an app', () => {
       scope: string;
       start_url: string;
       display: string;
+      orientation?: string;
       icons: { src: string; sizes: string; purpose?: string }[];
     };
+    // A locked orientation gives the page wrong turn angles on the iPhone Duo.
+    expect(manifest.orientation).toBeUndefined();
     expect(manifest).toMatchObject({
       scope: '/studio/',
       start_url: '/studio/',
@@ -76,6 +79,19 @@ describe('the studio while it loads', () => {
     expect(html).toMatch(
       /<div id="studio-boot"[^>]*>\s*<svg[^>]*class="stamp"/,
     );
+  });
+
+  it('covers the whole screen, the system strip of the iPhone Duo too', async () => {
+    const html = await shell();
+    // Joinery's shell needs this viewport, or iOS makes the page smaller.
+    expect(html).toContain(
+      '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover">',
+    );
+    // The head script gives the sizes before the first paint.
+    expect(html).toMatch(/<head>.*--jn-shell-strip.*<\/head>/s);
+    // A fixed element does not paint in the strip, and is in the middle of the page only.
+    expect(html).not.toMatch(/#studio-boot\{position:fixed/);
+    expect(html).toContain('var(--jn-shell-strip,0px)');
   });
 
   it('has a plain background, not the gradient of the site', async () => {

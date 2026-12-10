@@ -7,6 +7,13 @@ import {
 } from '@harnessed-ts/core';
 import type { Query, Selector } from '@harnessed-ts/core';
 import { host } from './host';
+import {
+  pressRail,
+  pressRailTab,
+  railChosen,
+  railEnabled,
+  railNames,
+} from './rail';
 
 /** The cafe capture page of the studio (studio/capture-page.gts). */
 export const StudioCaptureHarness = host(
@@ -14,6 +21,50 @@ export const StudioCaptureHarness = host(
   class StudioCaptureHarness extends ComponentHarness {
     #q(selector: Selector, scope: Selector[] = []): Query {
       return createQuery(this._env, [...this._scope, ...scope], selector);
+    }
+
+    /** The buttons and the tabs of the capture in the rail of the iPhone Duo. Empty without a rail. */
+    rail(): Promise<string[]> {
+      return Promise.resolve(railNames());
+    }
+
+    /** The step tab that is chosen in the rail, or null. */
+    railStep(): Promise<string | null> {
+      return Promise.resolve(railChosen());
+    }
+
+    /** Presses a button of the rail: "Back", "Take photo", "Talk", "Stop", "Publish to both". */
+    async pressRail(name: string): Promise<void> {
+      await pressRail(name);
+    }
+
+    /** Presses a step tab of the rail: "Shoot", "Talk" or "Post". */
+    async railTab(name: string): Promise<void> {
+      await pressRailTab(name);
+    }
+
+    /** Whether a button of the rail can be pressed. */
+    railCan(name: string): Promise<boolean> {
+      return Promise.resolve(railEnabled(name));
+    }
+
+    /** Presses "Choose files" in the rail, and says if the file input of the camera opened. */
+    async railChoosesFiles(): Promise<boolean> {
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-testid="viewfinder"] input[type="file"]',
+      );
+      let opened = false;
+      // No file dialog in a test: the click on the input is the proof.
+      input?.addEventListener(
+        'click',
+        (event) => {
+          opened = true;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      await pressRail('Choose files');
+      return opened;
     }
 
     /** The names of the items of the strip, in order ("Photo 1", "Clip 2, site only"). */
@@ -61,6 +112,11 @@ export const StudioCaptureHarness = host(
     /** Opens the tray of the stack: the shots, and the library. */
     async openShots(): Promise<void> {
       await this.#q(testId('shot-stack')).click();
+    }
+
+    /** Whether the shutter of the page shows: studio.css hides it when the rail has one. */
+    async shutterShows(): Promise<boolean> {
+      return this.#q(testId('shutter')).isVisible();
     }
 
     /** Taps the shutter: a photo. */

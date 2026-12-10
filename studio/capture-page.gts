@@ -3,11 +3,21 @@ import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
+import { service } from '@ember/service';
+import type RouterService from '@ember/routing/router-service';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
-import { ButtonGroup, Icon, ToggleGroup } from '@ember-joinery/ember';
+import {
+  ButtonGroup,
+  Icon,
+  RailAction,
+  RailButton,
+  RailTabs,
+  ShellModalItems,
+  ToggleGroup,
+} from '@ember-joinery/ember';
 import { Render, type ActionHandler } from '@ember-marquetry/ember';
 import type { Spec } from '@ember-marquetry/core';
 import {
@@ -43,16 +53,21 @@ import type { CafeSummary, PostFields } from '../server/posts-store';
 import type { PostResult, StudioPostDetail } from './types';
 import {
   ArrowRight,
+  Camera,
   Check as CheckMark,
   ChevronLeft,
+  Circle,
   Clock,
   FileText,
+  ImagePlus,
   MessageSquare,
+  Mic,
   Pencil,
   RefreshCw,
   Save,
   Send,
   Sparkles,
+  Square,
   Trash2,
   Undo2,
   X,
@@ -202,6 +217,12 @@ const STEPS: { id: Step; name: string }[] = [
   { id: 'tell', name: 'Rate and tell' },
   { id: 'post', name: 'Post' },
 ];
+/** The steps as the tabs of the rail (the iPhone Duo): a short name and an icon. */
+const RAIL_STEPS = [
+  { id: 'shoot', label: 'Shoot', icon: Camera },
+  { id: 'tell', label: 'Talk', icon: Mic },
+  { id: 'post', label: 'Post', icon: Send },
+];
 
 const waiter = buildWaiter('capture-page');
 
@@ -243,6 +264,7 @@ const STATUS = {
  * caption and a story in Joe's voice; one button posts it to Instagram and to the site.
  */
 export default class CapturePage extends Component<Signature> {
+  @service declare router: RouterService;
   @tracked post: StudioPostDetail;
   /** The uploads that are not done yet: one at a time, in order. */
   @tracked uploads: { name: string; failed: boolean; retry: () => void }[] = [];
@@ -460,6 +482,33 @@ export default class CapturePage extends Component<Signature> {
       this.#startCountdown();
   };
 
+  /** A tab of the rail: each step can be reached at each time, as with Next and Back. */
+  goToTab = (id: string) => {
+    const step = STEPS.find((s) => s.id === id);
+    if (step) this.goTo(step.id);
+  };
+
+  /** Back in the rail: the same as the Close link of the page. */
+  close = () => void this.router.transitionTo('studio.index');
+
+  #section: HTMLElement | null = null;
+  section = modifier((element: HTMLElement) => {
+    this.#section = element;
+    return () => {
+      if (this.#section === element) this.#section = null;
+    };
+  });
+
+  // shortcut: the rail presses the camera's own shutter and file input, so a press in the rail
+  // is a tap (a photo, or the stop of a clip) and not a hold. Give the camera an API of its own
+  // when the rail must start a clip.
+  shoot = () => this.#section?.querySelector<HTMLElement>('.shutter')?.click();
+
+  chooseFiles = () =>
+    this.#section
+      ?.querySelector<HTMLElement>('.viewfinder input[type="file"]')
+      ?.click();
+
   back = () => {
     const at = STEPS.findIndex((s) => s.id === this.step);
     const before = STEPS[at - 1];
@@ -544,7 +593,7 @@ export default class CapturePage extends Component<Signature> {
     if (this.talking) this.stopTalking();
     else {
       this.#heldFrom = Date.now();
-      void this.talk();
+      void this.talk(true);
     }
   };
 
@@ -557,11 +606,17 @@ export default class CapturePage extends Component<Signature> {
   /** A click with no press before it: the keyboard. */
   clickMic = () => {
     if (Date.now() - this.#pressedAt < 1000) return;
+    this.toggleTalk();
+  };
+
+  /** The microphone of the rail: a press starts a take, and the next press stops it. */
+  toggleTalk = () => {
     if (this.talking) this.stopTalking();
     else void this.talk();
   };
 
-  talk = async () => {
+  /** `held`: a press started the take, so its release can end the take. A click does not. */
+  talk = async (held = false) => {
     this.micMessage = '';
     this.#openMic();
     const stream = await this.#mic;
@@ -598,7 +653,7 @@ export default class CapturePage extends Component<Signature> {
     this.talked = 0;
     this.talking = true;
     // Released before the microphone was ready: the hold is over.
-    if (this.#heldFrom === 0 && Date.now() - this.#pressedAt > 400)
+    if (held && this.#heldFrom === 0 && Date.now() - this.#pressedAt > 400)
       recorder.stop();
   };
 
@@ -807,6 +862,13 @@ export default class CapturePage extends Component<Signature> {
     return Boolean(this.mic) && (this.phase === 'talk' || this.isQuestionView);
   }
 
+  /** In the Tell step with the Interviewer, the rail's mic is the open mic. */
+  get railOpenMic(): boolean {
+    return this.isTell && this.hasOpenMic;
+  }
+
+  toggleOpenMic = () => void this.mic?.toggle();
+
   get listening(): boolean {
     return this.mic?.state === 'listening';
   }
@@ -986,6 +1048,10 @@ export default class CapturePage extends Component<Signature> {
   /** The hold mic: Talk with no interview, and Direct. Ask has the open mic only. */
   get hasMic() {
     return this.phase !== 'suggest' && this.phase !== 'ask';
+  }
+
+  get micOff() {
+    return this.busy || !this.hasMic;
   }
 
   get quick() {
@@ -1367,7 +1433,68 @@ export default class CapturePage extends Component<Signature> {
       class="capture"
       data-step={{this.step}}
       data-testid="studio-capture"
+      {{this.section}}
     >
+      {{!
+        The rail set of the capture on the iPhone Duo: Back, the main action of the step, and the
+        tabs of the steps. It renders only with the rail in the strip, where studio.css hides
+        the same controls of the page.
+      }}
+      <ShellModalItems>
+        <RailButton
+          @icon={{ChevronLeft}}
+          @label="Back"
+          {{on "click" this.close}}
+        />
+        {{#if this.isShoot}}
+          <RailAction
+            @icon={{Circle}}
+            @label="Take photo"
+            @push={{false}}
+            {{on "click" this.shoot}}
+          />
+          <RailButton
+            @icon={{ImagePlus}}
+            @label="Choose files"
+            @push={{true}}
+            {{on "click" this.chooseFiles}}
+          />
+        {{else if this.railOpenMic}}
+          {{! With the Interviewer, the mic of the step is the open mic of Talk and Ask. }}
+          <RailAction
+            @icon={{if this.listening Square Mic}}
+            @label={{if this.listening "Stop" "Talk"}}
+            @push={{false}}
+            {{on "click" this.toggleOpenMic}}
+          />
+        {{else if this.isTell}}
+          <RailAction
+            @icon={{if this.talking Square Mic}}
+            @label={{if this.talking "Stop" "Talk"}}
+            @push={{false}}
+            disabled={{this.micOff}}
+            {{on "click" this.toggleTalk}}
+          />
+        {{else}}
+          <RailAction
+            @icon={{Send}}
+            @label="Publish to both"
+            @push={{false}}
+            disabled={{if this.canPublish false true}}
+            {{on "click" this.publish}}
+          />
+        {{/if}}
+        <RailTabs
+          @label="Steps"
+          @value={{this.step}}
+          @onValueChange={{this.goToTab}}
+          as |tabs|
+        >
+          {{#each RAIL_STEPS as |s|}}
+            <tabs.Tab @value={{s.id}} @icon={{s.icon}} @label={{s.label}} />
+          {{/each}}
+        </RailTabs>
+      </ShellModalItems>
       <p class="sr-only" data-testid="capture-step">{{this.stepLabel}}
         ·
         {{this.stepName}}</p>

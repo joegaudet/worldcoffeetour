@@ -6,6 +6,7 @@ import {
 } from '@harnessed-ts/core';
 import type { Query, Selector } from '@harnessed-ts/core';
 import { host } from './host';
+import { pressRail, pressRailTab, railChosen, railNames } from './rail';
 
 /** The frame of the studio (studio/studio-shell.gts): the Joinery sidebar and the page. */
 export const StudioShellHarness = host(
@@ -71,26 +72,55 @@ export const StudioShellHarness = host(
       ).map((t) => t.trim());
     }
 
-    /** The buttons in the rail of the iPhone Duo outer screen, by name. Empty without a rail. */
-    async rail(): Promise<string[]> {
-      const names: string[] = [];
-      if (await this.#q(testId('studio-rail')).isAbsent()) return names;
-      for (const b of await this.#q(role('button'), [
-        testId('studio-rail'),
-      ]).all())
-        names.push(
-          ((await b.attribute('aria-label')) ?? (await b.text()))
-            .replace(/\s+/g, ' ')
-            .trim(),
-        );
-      return names;
+    /** The buttons and the tabs that the rail of the iPhone Duo shows, by name. Empty without a rail. */
+    rail(): Promise<string[]> {
+      return Promise.resolve(railNames());
     }
 
-    /** The text of the readout of `?rail=debug`, or null when it is not shown. */
-    async railDebug(): Promise<string | null> {
-      const readout = this.#q(testId('studio-rail-debug'));
-      if (await readout.isAbsent()) return null;
-      return (await readout.text()).replace(/\s+/g, ' ').trim();
+    /** The section tab that is chosen in the rail, or null. */
+    railSection(): Promise<string | null> {
+      return Promise.resolve(railChosen());
+    }
+
+    /** Presses a section tab of the rail. */
+    async goToSection(name: string): Promise<void> {
+      await pressRailTab(name);
+    }
+
+    /** Presses the camera main action of the rail. */
+    async newCapture(): Promise<void> {
+      await pressRail('New at a cafe');
+    }
+
+    /** Opens the menu with the menu button of the rail. */
+    async openMenu(): Promise<void> {
+      await pressRail('Menu');
+    }
+
+    /** Whether the menu button of the rail has the dock icon (lucide `Dock` has a `rect`). */
+    menuIsDock(): Promise<boolean> {
+      return Promise.resolve(
+        Boolean(
+          document.querySelector(
+            '[data-jn-shell-toolbar] [data-jn-shell-toolbar-inner] [data-slot="sidebar-trigger"] svg rect',
+          ),
+        ),
+      );
+    }
+
+    /** The camera buttons and the section tabs in the whole shell: none on a desktop. */
+    async mainControls(): Promise<number> {
+      return (
+        (await this.#q(role('button', { name: 'New at a cafe' })).count()) +
+        (await this.#q(role('tab')).count())
+      );
+    }
+
+    /** Where the controls of the shell are: "rail", "floating" or "bar". */
+    async chrome(): Promise<string | null> {
+      return createQuery(this._env, [], testId('studio-shell')).attribute(
+        'data-chrome',
+      );
     }
 
     /** The text of the page in the shell. */
