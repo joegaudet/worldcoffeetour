@@ -123,7 +123,7 @@ export default class StudioRailService extends Service {
     const sw = railSwitch(location.search, kept);
     this.mode = sw.mode;
     const askedDebug = sw.debug ?? false;
-    this.probe = sw.probe ?? false;
+    const askedProbe = sw.probe ?? false;
     try {
       if (sw.keep) localStorage.setItem(RAIL_KEY, sw.keep);
       else localStorage.removeItem(RAIL_KEY);
@@ -150,11 +150,12 @@ export default class StudioRailService extends Service {
         innerWidth,
         innerHeight,
       );
-      this.on = railOn(strip, installed, this.mode);
-      // shortcut: the readout shows by itself in the installed app on a Duo, while the rail is
-      // measured on the device; remove it once the rail works there.
-      this.debug =
-        askedDebug || (installed && isRailScreen(screen.width, screen.height));
+      // shortcut: the strip test and the readout show by themselves in the installed app on a
+      // Duo, while the rail is measured on the device; remove both once the rail works there.
+      const duoApp = installed && isRailScreen(screen.width, screen.height);
+      this.probe = askedProbe || duoApp;
+      this.on = railOn(strip, installed, this.probe ? 'off' : this.mode);
+      this.debug = askedDebug || duoApp;
       // The rail sits past the page, in the strip: a fixed element there never shows, so it is
       // in the document, as wide as the strip (84 px when set by hand on another screen).
       const root = document.documentElement.style;
