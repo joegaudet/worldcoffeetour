@@ -160,6 +160,7 @@ module('Integration | Studio | shell', function (hooks) {
     await shell.openMenu();
     const menuSet = await shell.rail();
     assert.strictEqual(menuSet.length, 2, 'the menu button and the camera');
+    assert.strictEqual(menuSet[0], 'Menu', 'the menu button keeps its name');
     assert.strictEqual(menuSet[1], 'New at a cafe', 'directly under the menu');
     await shell.newCapture();
     assert.strictEqual(captures.started, 1);

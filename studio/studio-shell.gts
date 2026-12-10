@@ -165,7 +165,11 @@ export default class StudioShell extends Component<Signature> {
           />
         </shell.Toolbar>
         <shell.Sidebar>
-          <s.Sidebar @collapsible="icon">
+          <s.Sidebar
+            @collapsible="icon"
+            @triggerIcon={{Dock}}
+            @triggerLabel="Menu"
+          >
             <s.Header>
               <s.Menu>
                 <s.MenuItem>
