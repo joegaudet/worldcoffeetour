@@ -2401,3 +2401,66 @@ html:has(.studio.has-rail) body {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/*
+ * ?rail=probe: five tiles that try to draw into the Duo's strip, past the right edge of the
+ * page, each in a different way. A screenshot shows which ways the strip paints.
+ * 1 page flow, 2 absolute, 3 absolute with a sticky inner part, 4 fixed, 5 moved by a transform.
+ */
+.duo-probe {
+  position: relative;
+  block-size: 0;
+}
+
+.duo-probe-tile {
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  inline-size: 60px;
+  block-size: 50px;
+  border-radius: 10px;
+  color: #000;
+  font: 700 28px/1 var(--font-sans, sans-serif);
+}
+
+.duo-probe-flow {
+  position: relative;
+  top: 150px;
+  margin-left: calc(100% + 12px);
+  background: #f87171;
+}
+
+.duo-probe-absolute {
+  position: absolute;
+  top: 220px;
+  left: calc(100% + 12px);
+  background: #4ade80;
+}
+
+.duo-probe-sticky-column {
+  position: absolute;
+  inset-block: 0;
+  left: calc(100% + 12px);
+  inline-size: 60px;
+}
+
+.duo-probe-sticky {
+  position: sticky;
+  top: 290px;
+  background: #60a5fa;
+}
+
+.duo-probe-fixed {
+  position: fixed;
+  top: 360px;
+  left: calc(100% + 12px);
+  background: #facc15;
+}
+
+.duo-probe-shifted {
+  position: absolute;
+  top: 430px;
+  left: calc(100% - 60px);
+  transform: translateX(72px);
+  background: #e879f9;
+}

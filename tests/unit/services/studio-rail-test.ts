@@ -63,6 +63,15 @@ module('Unit | Service | studio-rail | the switch', function () {
     assert.deepEqual(railSwitch('', 'nonsense'), { mode: 'auto', keep: null });
   });
 
+  test('?rail=probe turns the rail off for the page, and shows the probe and the readout', function (assert) {
+    assert.deepEqual(railSwitch('?rail=probe', 'on'), {
+      mode: 'off',
+      keep: 'on',
+      debug: true,
+      probe: true,
+    });
+  });
+
   test('?rail=debug shows the readout and keeps the switch', function (assert) {
     assert.deepEqual(railSwitch('?rail=debug', 'on'), {
       mode: 'on',
