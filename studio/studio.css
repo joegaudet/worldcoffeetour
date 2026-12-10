@@ -2031,11 +2031,19 @@ button.capture-phase {
 
 /*
  * The rail of the iPhone Duo outer screen (studio-rail service): a column at the right, under
- * the system controls, with the menu and the actions of the page. Safari gives the rail as the
- * safe area at the right, which .studio already keeps clear.
+ * the system controls, with the menu and the actions of the page (studio-rail.ts says when).
+ * Safari gives no safe area for the rail, so the studio keeps its own room for it.
  */
+
+/* Closed, in Safari: the rail holds Safari's buttons over the last 84 px of the page. */
+.studio.fits-rail {
+  padding-right: 5.25rem;
+}
+
 .studio.has-rail {
-  --studio-rail: max(env(safe-area-inset-right), 4.5rem);
+  --studio-rail: max(env(safe-area-inset-right), 5.25rem);
+
+  padding-right: var(--studio-rail);
 }
 
 .studio-rail {
@@ -2058,7 +2066,7 @@ button.capture-phase {
   background: var(--background);
 }
 
-@media (orientation: landscape) {
+@media (orientation: landscape) and (display-mode: standalone) {
   .studio-rail {
     padding-block-start: 10.5rem;
   }

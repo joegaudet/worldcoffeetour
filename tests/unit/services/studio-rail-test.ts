@@ -1,20 +1,69 @@
 import { module, test } from 'qunit';
-import { isRailInset, railSwitch } from 'worldcoffeetour/services/studio-rail';
+import {
+  duoView,
+  isRailScreen,
+  railLayout,
+  railSwitch,
+} from 'worldcoffeetour/services/studio-rail';
 
 module('Unit | Service | studio-rail', function () {
-  test('the Duo puts its rail in a safe area at one side only', function (assert) {
-    assert.true(isRailInset(0, 84), 'the Duo, portrait and landscape');
-    assert.true(isRailInset(84, 0), 'a rail at the left');
+  test('the Duo gives its outer screen as the screen, closed or open', function (assert) {
+    assert.true(isRailScreen(466, 678));
+    assert.true(isRailScreen(678, 466));
   });
 
-  test('other screens do not have a rail', function (assert) {
-    assert.false(isRailInset(0, 0), 'an iPhone in portrait, a desktop');
-    assert.false(isRailInset(47, 47), 'an iPhone in landscape');
-    assert.false(
-      isRailInset(59, 59),
-      'an iPhone with the Dynamic Island in landscape',
-    );
-    assert.false(isRailInset(0, 12), 'a small inset');
+  test('other phones and tablets are not a Duo', function (assert) {
+    assert.false(isRailScreen(390, 844), 'iPhone');
+    assert.false(isRailScreen(440, 956), 'iPhone Pro Max');
+    assert.false(isRailScreen(375, 667), 'iPhone SE');
+    assert.false(isRailScreen(744, 1133), 'iPad mini');
+    assert.false(isRailScreen(1024, 1366), 'iPad Pro');
+  });
+
+  test('the width of the page tells the closed view from the open view', function (assert) {
+    assert.strictEqual(duoView(466, 678, 466), 'closed', 'closed, Safari');
+    assert.strictEqual(duoView(466, 678, 951), 'open', 'open, landscape');
+    assert.strictEqual(duoView(390, 844, 390), null, 'not a Duo');
+  });
+
+  test("closed in Safari: the rail is Safari's, so the page stops short of it", function (assert) {
+    assert.deepEqual(railLayout('closed', false, 'auto'), {
+      rail: false,
+      fit: true,
+    });
+  });
+
+  test('closed as the app: the studio puts its menu and actions in the rail', function (assert) {
+    assert.deepEqual(railLayout('closed', true, 'auto'), {
+      rail: true,
+      fit: false,
+    });
+  });
+
+  test('open, or not a Duo: no rail', function (assert) {
+    assert.deepEqual(railLayout('open', false, 'auto'), {
+      rail: false,
+      fit: false,
+    });
+    assert.deepEqual(railLayout('open', true, 'auto'), {
+      rail: false,
+      fit: false,
+    });
+    assert.deepEqual(railLayout(null, true, 'auto'), {
+      rail: false,
+      fit: false,
+    });
+  });
+
+  test('the switch sets the rail by hand', function (assert) {
+    assert.deepEqual(railLayout('open', false, 'on'), {
+      rail: true,
+      fit: false,
+    });
+    assert.deepEqual(railLayout('closed', false, 'off'), {
+      rail: false,
+      fit: true,
+    });
   });
 });
 
