@@ -15,55 +15,39 @@ export function isRailScreen(width: number, height: number): boolean {
   return short >= 440 && short <= 520 && long / short <= 1.6;
 }
 
-export type DuoView = 'closed' | 'open' | null;
-
 /**
- * Which view of the Duo the page is in, from the width it lays out at
- * (`documentElement.clientWidth`): 466 closed, 951 open. Null on any other device.
+ * The width of the strip of screen past the page, where the Duo shows its system rail: the
+ * screen's width for the way the phone is turned, less the page's. iOS keeps `screen` at
+ * 466 × 678 when the phone turns, so the side to use comes from the page's own shape.
+ * Closed, the strip is 84 px either way up: 466 − 382 in portrait, 678 − 594 in landscape.
+ * Open, the page is wider than that screen, and the strip is 0.
  */
-export function duoView(
+export function railStrip(
   screenWidth: number,
   screenHeight: number,
   pageWidth: number,
-): DuoView {
-  if (!isRailScreen(screenWidth, screenHeight)) return null;
-  return pageWidth <= Math.max(screenWidth, screenHeight) + 8
-    ? 'closed'
-    : 'open';
+  pageHeight: number,
+): number {
+  if (!isRailScreen(screenWidth, screenHeight)) return 0;
+  const landscape = pageWidth > pageHeight;
+  const side = landscape
+    ? Math.max(screenWidth, screenHeight)
+    : Math.min(screenWidth, screenHeight);
+  const strip = side - pageWidth;
+  return strip >= 40 && strip <= 200 ? strip : 0;
 }
 
 /**
- * What the studio does in each view. Closed, the system rail is at the right, over the last
- * 84 px of the page. In Safari it holds Safari's own buttons, so the page stops short of it
- * (`fit`). As the installed app it holds only the clock and the signal, so the studio puts
- * its menu and the actions of the page under them (`rail`). Open, there is no rail.
+ * Whether the studio puts its rail in the strip. Safari's strip holds Safari's own buttons, so
+ * only the installed app uses it. Safari's page already stops before the strip.
  */
-export function railLayout(
-  view: DuoView,
-  free: boolean,
-  mode: RailMode,
-): { rail: boolean; fit: boolean } {
-  const closed = view === 'closed';
-  const rail = mode === 'auto' ? closed && free : mode === 'on';
-  return { rail, fit: closed && !rail };
-}
-
-/**
- * Whether the page can draw where the rail is. Safari makes the visible width
- * (`innerWidth`, 382) smaller than the width the page lays out at (`clientWidth`, 466), because
- * its own buttons cover the rest. The installed app shows the whole width. `installed` is the
- * display mode, a second signal, as iOS does not always report it.
- */
-export function canDrawInRail(
-  visibleWidth: number,
-  pageWidth: number,
+export function railOn(
+  strip: number,
   installed: boolean,
+  mode: RailMode,
 ): boolean {
-  return installed || visibleWidth >= pageWidth - 4;
+  return mode === 'auto' ? strip > 0 && installed : mode === 'on';
 }
-
-/** The width of the Duo's system rail, from the screenshots of the device. */
-export const RAIL_WIDTH = 84;
 
 export type RailMode = 'auto' | 'on' | 'off';
 
@@ -94,8 +78,6 @@ export interface RailNumbers {
 /** Whether the studio shows the rail, and where a page puts its actions in it. */
 export default class StudioRailService extends Service {
   @tracked on = false;
-  /** Closed in Safari: the page stops short of Safari's rail. */
-  @tracked fit = false;
   @tracked slot: HTMLElement | null = null;
   @tracked debug = false;
   @tracked numbers: RailNumbers = {};
@@ -135,39 +117,23 @@ export default class StudioRailService extends Service {
       const installed =
         matchMedia('(display-mode: standalone)').matches ||
         (navigator as { standalone?: boolean }).standalone === true;
-      const view = duoView(
+      const strip = railStrip(
         screen.width,
         screen.height,
-        document.documentElement.clientWidth,
-      );
-      const free = canDrawInRail(
         innerWidth,
-        document.documentElement.clientWidth,
-        installed,
+        innerHeight,
       );
-      const layout = railLayout(view, free, this.mode);
-      this.on = layout.rail;
-      this.fit = layout.fit;
-      // The system rail is the last 84 px of the screen, wherever the page ends: the app's page
-      // is 382 wide and draws past its edge, Safari's is 466 and its rail covers the rest.
+      this.on = railOn(strip, installed, this.mode);
+      // The rail sits past the page, in the strip: a fixed element there never shows, so it is
+      // in the document, as wide as the strip (84 px when set by hand on another screen).
       const root = document.documentElement.style;
-      if (view === 'closed') {
-        const edge = Math.min(screen.width, screen.height) - RAIL_WIDTH;
-        root.setProperty('--studio-rail-left', `${edge}px`);
-        root.setProperty(
-          '--studio-pad',
-          `${Math.max(0, document.documentElement.clientWidth - edge)}px`,
-        );
-      } else {
-        root.removeProperty('--studio-rail-left');
-        root.removeProperty('--studio-pad');
-      }
+      root.setProperty('--studio-rail', `${strip || 84}px`);
+      root.setProperty('--studio-rail-left', `${innerWidth}px`);
       if (this.debug)
         this.numbers = {
           mode: this.mode,
-          view: `${view ?? 'not a Duo'}`,
+          strip: `${strip}`,
           rail: `${this.on}`,
-          fit: `${this.fit}`,
           window: `${innerWidth} × ${innerHeight}`,
           client: `${document.documentElement.clientWidth} × ${document.documentElement.clientHeight}`,
           visual: `${visualViewport?.width ?? '?'} × ${visualViewport?.height ?? '?'}`,

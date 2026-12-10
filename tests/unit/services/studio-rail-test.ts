@@ -1,14 +1,13 @@
 import { module, test } from 'qunit';
 import {
-  canDrawInRail,
-  duoView,
   isRailScreen,
-  railLayout,
+  railOn,
+  railStrip,
   railSwitch,
 } from 'worldcoffeetour/services/studio-rail';
 
 module('Unit | Service | studio-rail', function () {
-  test('the Duo gives its outer screen as the screen, closed or open', function (assert) {
+  test('the Duo gives its outer screen as the screen, either way up', function (assert) {
     assert.true(isRailScreen(466, 678));
     assert.true(isRailScreen(678, 466));
   });
@@ -21,59 +20,27 @@ module('Unit | Service | studio-rail', function () {
     assert.false(isRailScreen(1024, 1366), 'iPad Pro');
   });
 
-  test('the width of the page tells the closed view from the open view', function (assert) {
-    assert.strictEqual(duoView(466, 678, 466), 'closed', 'closed, Safari');
-    assert.strictEqual(duoView(466, 678, 951), 'open', 'open, landscape');
-    assert.strictEqual(duoView(390, 844, 390), null, 'not a Duo');
-  });
-
-  test("closed in Safari: the rail is Safari's, so the page stops short of it", function (assert) {
-    assert.deepEqual(railLayout('closed', false, 'auto'), {
-      rail: false,
-      fit: true,
-    });
-  });
-
-  test('closed as the app: the studio puts its menu and actions in the rail', function (assert) {
-    assert.deepEqual(railLayout('closed', true, 'auto'), {
-      rail: true,
-      fit: false,
-    });
-  });
-
-  test('open, or not a Duo: no rail', function (assert) {
-    assert.deepEqual(railLayout('open', false, 'auto'), {
-      rail: false,
-      fit: false,
-    });
-    assert.deepEqual(railLayout('open', true, 'auto'), {
-      rail: false,
-      fit: false,
-    });
-    assert.deepEqual(railLayout(null, true, 'auto'), {
-      rail: false,
-      fit: false,
-    });
-  });
-
-  test('the rail is free to draw in when the page can see all of its width', function (assert) {
-    assert.false(
-      canDrawInRail(382, 466, false),
-      'Safari: its rail hides 84 px',
+  test('the strip is the screen past the page, for the way the phone is turned', function (assert) {
+    assert.strictEqual(railStrip(466, 678, 382, 580), 84, 'closed, portrait');
+    assert.strictEqual(railStrip(466, 678, 594, 406), 84, 'closed, landscape');
+    assert.strictEqual(
+      railStrip(466, 678, 951, 537),
+      0,
+      'open: wider than the screen',
     );
-    assert.true(canDrawInRail(466, 466, false), 'the app: nothing hidden');
-    assert.true(canDrawInRail(382, 466, true), 'the app says so itself');
+    assert.strictEqual(railStrip(466, 678, 466, 678), 0, 'no strip');
+    assert.strictEqual(railStrip(390, 844, 390, 700), 0, 'not a Duo');
+  });
+
+  test('the installed app puts the studio rail in the strip; Safari keeps its own', function (assert) {
+    assert.true(railOn(84, true, 'auto'), 'installed');
+    assert.false(railOn(84, false, 'auto'), 'Safari');
+    assert.false(railOn(0, true, 'auto'), 'no strip');
   });
 
   test('the switch sets the rail by hand', function (assert) {
-    assert.deepEqual(railLayout('open', false, 'on'), {
-      rail: true,
-      fit: false,
-    });
-    assert.deepEqual(railLayout('closed', false, 'off'), {
-      rail: false,
-      fit: true,
-    });
+    assert.true(railOn(0, false, 'on'));
+    assert.false(railOn(84, true, 'off'));
   });
 });
 

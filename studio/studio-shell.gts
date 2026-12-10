@@ -136,9 +136,7 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
-        class="studio
-          {{if this.rail.on 'has-rail'}}
-          {{if this.rail.fit 'fits-rail'}}"
+        class="studio {{if this.rail.on 'has-rail'}}"
         data-testid="studio-shell"
         as |shell|
       >
@@ -304,20 +302,6 @@ export default class StudioShell extends Component<Signature> {
             <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
           </header>
           <div data-testid="studio-page">{{yield}}</div>
-          {{#if this.rail.on}}
-            <aside
-              class="studio-rail"
-              aria-label="Menu and actions"
-              data-testid="studio-rail"
-            >
-              <s.Trigger
-                @icon={{Menu}}
-                @label="Menu"
-                class="studio-rail-menu"
-              />
-              <div class="studio-rail-actions" {{this.railSlot}}></div>
-            </aside>
-          {{/if}}
           {{#if this.rail.debug}}
             <dl class="studio-rail-debug" data-testid="studio-rail-debug">
               {{#each-in this.rail.numbers as |name value|}}
@@ -327,6 +311,23 @@ export default class StudioShell extends Component<Signature> {
             </dl>
           {{/if}}
         </shell.Main>
+        {{#if this.rail.on}}
+          {{! Past the right edge of the page, in the strip of the Duo's system rail. }}
+          <aside
+            class="studio-rail"
+            aria-label="Menu and actions"
+            data-testid="studio-rail"
+          >
+            <div class="studio-rail-inner">
+              <s.Trigger
+                @icon={{Menu}}
+                @label="Menu"
+                class="studio-rail-menu"
+              />
+              <div class="studio-rail-actions" {{this.railSlot}}></div>
+            </div>
+          </aside>
+        {{/if}}
       </AppShell>
     </SidebarProvider>
   </template>
