@@ -8,6 +8,31 @@ import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
 import { ButtonGroup, Icon, ToggleGroup } from '@ember-joinery/ember';
+import { Render, type ActionHandler } from '@ember-marquetry/ember';
+import type { Spec } from '@ember-marquetry/core';
+import {
+  Chat,
+  ChatSession,
+  Livery,
+  toSpec,
+  VoiceButton,
+  type ChatConnection,
+} from '@foreman-ts/ember';
+import type {
+  SpeechToText,
+  Transcriber,
+  VoiceSession,
+} from '@foreman-ts/voice';
+import type { LikeDetail } from './ask/catalog';
+import { ASK_LIVERY } from './ask/livery';
+import { openMic, openMicSpeech } from './ask/open-mic';
+import { askRegistry, catalog as askCatalog, photosOf } from './ask/registry';
+import {
+  INTERVIEWER,
+  interviewRoom,
+  type Interview,
+  type Like,
+} from './interview-types';
 import CaptureCamera from './capture-camera';
 import CafePicker from './cafe-picker';
 import { hold } from './hold';
@@ -49,18 +74,75 @@ export interface PolishRequest {
   transcript?: string;
   direction?: string;
   previous?: { caption: string; story: string };
+  /** The likes that Joe keeps. The server uses only the recorded ones. */
+  interview?: Interview;
+}
+
+/** The Foreman session of the interview of the draft (SERVER-NOTES.md of the Ask design). */
+export interface InterviewLink {
+  connection: ChatConnection;
+  /** The id of the user: the author of the user turns. */
+  user: string;
+  /** Closes the connection when the page goes away. */
+  close?: () => void;
 }
 
 /** A spoken direction, as text. */
 export type DirectAnswer =
   { ok: true; text: string } | { ok: false; message: string };
 
-type Phase = 'talk' | 'suggest' | 'direct';
+type Phase = 'talk' | 'ask' | 'suggest' | 'direct';
 const PHASES: { id: Phase; label: string }[] = [
   { id: 'talk', label: 'Talk' },
+  { id: 'ask', label: 'Ask' },
   { id: 'suggest', label: 'Suggest' },
   { id: 'direct', label: 'Direct' },
 ];
+/** The most questions of the Interviewer for one draft. */
+const MAX_QUESTIONS = 3;
+/** The labels of the open mic, for each state of the voice machine. */
+const MIC_LABELS = {
+  idle: 'Talk',
+  connecting: 'Opening the mic',
+  listening: 'Stop listening',
+  thinking: 'Writing it down',
+  speaking: 'Stop listening',
+  error: 'Try again',
+};
+
+/** A like that the `record_like` tool gave back. */
+const isLike = (value: unknown): value is Like =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Like).id === 'string' &&
+  typeof (value as Like).text === 'string';
+
+/** The questions of the server, made once for each part: a chip tap starts `like`. */
+const questionOf = new WeakMap<object, Spec | null>();
+function asQuestion(part: Record<string, unknown>): Spec | null {
+  if (!questionOf.has(part)) {
+    const spec = toSpec(part);
+    const elements = Object.entries(spec?.elements ?? {});
+    questionOf.set(
+      part,
+      spec && elements.some(([, e]) => e.type === 'PhotoQuestion')
+        ? {
+            ...spec,
+            elements: Object.fromEntries(
+              elements.map(([id, e]) => [
+                id,
+                e.type === 'PhotoQuestion' || e.type === 'LikeChips'
+                  ? { ...e, on: { like: { action: 'like' } } }
+                  : e,
+              ]),
+            ),
+          }
+        : null,
+    );
+  }
+  return questionOf.get(part) ?? null;
+}
+
 /** The directions that a tap gives in the Direct phase. */
 const QUICK = ['More lively', 'Shorter', 'More on the coffee', 'Less formal'];
 
@@ -84,8 +166,12 @@ interface Signature {
     /** Saves a correction of what a take said. */
     onTranscript?: (narrationId: string, text: string) => Promise<PostResult>;
     onPolish: (input: PolishRequest) => Promise<PolishAnswer>;
-    /** Turns a spoken direction into text (the Direct phase). */
+    /** Turns a spoken direction into text (the Direct phase, and the answers of Ask). */
     onDirect?: (take: Blob) => Promise<DirectAnswer>;
+    /** The interview of the draft. Without it, no Ask phase and no open mic. */
+    interview?: InterviewLink;
+    /** Makes the speech to text of the open mic from a transcriber. Default: `openMicSpeech`. */
+    speech?: (transcriber: Transcriber) => SpeechToText;
     /** Deletes a photo or a clip of the post. Without it, no remove. */
     onRemoveMedia?: (id: string) => Promise<PostResult>;
     /** How long Undo shows before a removed shot is deleted. Default 5 s. */
@@ -208,6 +294,18 @@ export default class CapturePage extends Component<Signature> {
   #heldFrom = 0;
   /** The user stopped a countdown: the page does not start another one by itself. */
   #waited = false;
+  /** The chat with the Interviewer, when the draft has an interview. */
+  session: ChatSession | null = null;
+  /** The open mic of Talk and Ask, when the draft has an interview. */
+  mic: VoiceSession | null = null;
+  /** The Marquetry registry of the questions, with the photos of this post. */
+  registry = askRegistry((id) => photosOf(this.post.photos)(id));
+  askCatalog = askCatalog;
+  livery = ASK_LIVERY;
+  interviewer = INTERVIEWER;
+  micLabels = MIC_LABELS;
+  /** What Joe said last in the Ask phase. */
+  @tracked said = '';
 
   // The page keeps its own copy of the post: the template keys it by post id (capture.gts).
   constructor(owner: Owner, args: Signature['Args']) {
@@ -217,6 +315,18 @@ export default class CapturePage extends Component<Signature> {
     this.story = args.post.story ?? '';
     this.rating = args.post.rating ?? '';
     this.published = Boolean(args.post.instagram.media);
+    if (args.interview) {
+      this.session = ChatSession.for(this, {
+        id: interviewRoom(args.post.id),
+        user: { id: args.interview.user, name: 'Joe' },
+        connection: args.interview.connection,
+        agents: [{ id: INTERVIEWER, name: 'Claude' }],
+      });
+      this.mic = openMic(
+        (args.speech ?? openMicSpeech)(this.#transcriber),
+        this.#clip,
+      );
+    }
   }
 
   willDestroy() {
@@ -228,6 +338,8 @@ export default class CapturePage extends Component<Signature> {
     if (this.removing) void this.#commitRemove();
     if (this.#recorder?.state === 'recording') this.#recorder.stop();
     this.#closeMic();
+    this.mic?.cancel();
+    this.args.interview?.close?.();
   }
 
   get steps() {
@@ -332,6 +444,7 @@ export default class CapturePage extends Component<Signature> {
     this.stopCountdown();
     this.pickingCafe = false;
     if (step !== 'tell' && !this.talking) this.#closeMic();
+    if (step !== 'tell') this.mic?.cancel();
     this.step = step;
     if (step === 'tell') this.#openMic();
     if (
@@ -527,23 +640,147 @@ export default class CapturePage extends Component<Signature> {
     this.#recorder?.stop();
   };
 
-  /** A voice take: upload it, then transcribe what is new, with no other tap. */
-  async #spoke(take: Blob) {
+  /** A voice take: upload it, then transcribe what is new, with no other tap. Gives its words. */
+  async #spoke(take: Blob): Promise<string> {
     const token = waiter.beginAsync();
     try {
       this.busy = true;
       this.message = 'Saving your take…';
-      if (!this.#took(await this.args.onVoice(take))) return;
+      if (!this.#took(await this.args.onVoice(take))) return '';
       for (const n of this.post.narrations.filter((n) => !n.transcript)) {
         this.message = 'Writing down what you said…';
-        if (!this.#took(await this.args.onTranscribe(n.id))) return;
+        if (!this.#took(await this.args.onTranscribe(n.id))) return '';
       }
       this.message = '';
+      return this.post.narrations.at(-1)?.transcript ?? '';
     } finally {
       this.busy = false;
       waiter.endAsync(token);
     }
   }
+
+  /**
+   * The transcriber of the open mic. In Talk a clip is a take; in Ask its words go only to the
+   * Interviewer, through the route of the spoken directions.
+   */
+  #transcriber: Transcriber = {
+    transcribe: async (clip) => {
+      if (this.phase === 'talk') return this.#spoke(clip);
+      const answer = await this.args.onDirect?.(clip);
+      if (answer && !answer.ok) this.message = answer.message;
+      return answer?.ok ? answer.text : '';
+    },
+  };
+
+  /** The words of a clip: the first take starts Ask; in Ask they go to the Interviewer. */
+  #clip = async (text: string) => {
+    if (this.phase === 'talk') return this.startAsk();
+    if (this.phase !== 'ask' || !this.session) return;
+    this.said = text;
+    await this.session.send(text);
+  };
+
+  /** Ask starts: the Interviewer reads the takes and the photos, and asks its first question. */
+  startAsk = () => {
+    if (!this.session || this.phase === 'ask') return;
+    this.phase = 'ask';
+    if (!this.questions.length) void this.session.send('Ask me.');
+  };
+
+  /** The questions of the Interviewer, the first one first. */
+  get questions(): Spec[] {
+    return (this.session?.path ?? []).flatMap((turn) =>
+      turn.author === 'agent'
+        ? turn.messages.flatMap((m) =>
+            m.parts.flatMap((part) => {
+              const spec = part.type === 'ui' ? asQuestion(part.spec) : null;
+              return spec ? [spec] : [];
+            }),
+          )
+        : [],
+    );
+  }
+
+  get question(): Spec | null {
+    return this.questions.at(-1) ?? null;
+  }
+
+  get askCount(): string {
+    return `Question ${this.questions.length} of ${MAX_QUESTIONS}`;
+  }
+
+  /** The likes that the Interviewer recorded: those of the draft, then those of this chat. */
+  get likes(): Like[] {
+    const byId = new Map<string, Like>();
+    for (const like of this.post.interview?.likes ?? [])
+      byId.set(like.id, like);
+    for (const turn of this.session?.turns ?? [])
+      for (const call of turn.toolCalls)
+        if (call.name === 'record_like' && isLike(call.result))
+          byId.set(call.result.id, call.result);
+    return [...byId.values()];
+  }
+
+  /** What the polish gets from the interview. */
+  get interview(): Interview {
+    return {
+      likes: this.likes,
+      asked: Math.max(this.post.interview?.asked ?? 0, this.questions.length),
+    };
+  }
+
+  /** The actions of the questions: a chip tap goes to the Interviewer as Joe's answer. */
+  askActions: Record<string, ActionHandler> = {
+    like: (_params, { detail }) => {
+      const { text, kind } = detail as LikeDetail;
+      void this.session?.send(
+        `${kind === 'dislike' ? 'Dislike' : 'Like'}: ${text}`,
+      );
+    },
+  };
+
+  /** The bars of the wave of the open mic. */
+  bars = Array.from({ length: 12 });
+
+  /** The caption and the story show in Suggest and Direct. */
+  get hasScript() {
+    return this.phase === 'suggest' || this.phase === 'direct';
+  }
+
+  get isAskPhase() {
+    return this.phase === 'ask';
+  }
+
+  /** The open mic shows in Talk and Ask when the draft has an interview. */
+  get hasOpenMic(): boolean {
+    return Boolean(this.mic) && (this.phase === 'talk' || this.phase === 'ask');
+  }
+
+  get listening(): boolean {
+    return this.mic?.state === 'listening';
+  }
+
+  get micText(): string {
+    if (this.phase === 'ask')
+      return this.listening
+        ? 'Listening. Answer out loud, or tap what is true.'
+        : 'Tap to answer out loud, or tap what is true.';
+    return this.listening
+      ? 'Listening. Claude asks when you pause.'
+      : 'Tap to talk. Keep talking; Claude asks when you pause.';
+  }
+
+  get nextLabel(): string {
+    return this.questions.length < MAX_QUESTIONS ? 'Next question' : 'Next';
+  }
+
+  /** Skip: the copy now, from the takes and the likes so far. */
+  skip = () => void this.runPolish();
+
+  nextQuestion = () => {
+    if (this.questions.length >= MAX_QUESTIONS) return this.skip();
+    void this.session?.send('Next question.');
+  };
 
   /** A spoken direction: its text, then a new version. The audio is not a take. */
   async #directed(take: Blob) {
@@ -663,14 +900,19 @@ export default class CapturePage extends Component<Signature> {
   put = (id: string) => (this.putBack = [...this.putBack, id]);
 
   get phases() {
-    const at = PHASES.findIndex((p) => p.id === this.phase);
-    return PHASES.map((p, i) => ({
+    // Ask is a phase only when the draft has an interview.
+    const phases = PHASES.filter((p) => p.id !== 'ask' || this.session);
+    const at = phases.findIndex((p) => p.id === this.phase);
+    return phases.map((p, i) => ({
       ...p,
       n: i + 1,
       current: p.id === this.phase,
       done: i < at,
-      // A phase after Talk opens when there is a version to show.
-      open: i === 0 || this.versions.length > 0,
+      // Ask opens when it has a question; a later phase when there is a version to show.
+      open:
+        i === 0 ||
+        (p.id === 'ask' && this.questions.length > 0) ||
+        this.versions.length > 0,
     }));
   }
 
@@ -712,7 +954,7 @@ export default class CapturePage extends Component<Signature> {
     return `Back to version ${this.versions.length - 1}`;
   }
 
-  giveDirection = () => (this.phase = 'direct');
+  giveDirection = () => this.goPhase('direct');
 
   askDelete = () => (this.confirmingDelete = true);
 
@@ -724,7 +966,12 @@ export default class CapturePage extends Component<Signature> {
     if (answer && !answer.ok) this.message = answer.message;
   };
 
-  goPhase = (phase: Phase) => (this.phase = phase);
+  goPhase = (phase: Phase) => {
+    if (phase === 'ask') return this.startAsk();
+    // The open mic is for Talk and Ask only.
+    if (phase !== 'talk') this.mic?.cancel();
+    this.phase = phase;
+  };
 
   backVersion = () => {
     if (this.versions.length < 2) return;
@@ -855,7 +1102,14 @@ export default class CapturePage extends Component<Signature> {
   };
 
   /** Phase 2: a caption and a story from the words. */
-  runPolish = () => this.#polishWith({ transcript: this.words }, null);
+  runPolish = () =>
+    this.#polishWith(
+      {
+        transcript: this.words,
+        ...(this.session ? { interview: this.interview } : {}),
+      },
+      null,
+    );
 
   /** Phase 3: a new version from the one that shows, as Joe directs. */
   direct = (direction: string) =>
@@ -864,6 +1118,7 @@ export default class CapturePage extends Component<Signature> {
         transcript: this.words,
         direction,
         previous: { caption: this.caption, story: this.story },
+        ...(this.session ? { interview: this.interview } : {}),
       },
       direction,
     );
@@ -912,7 +1167,7 @@ export default class CapturePage extends Component<Signature> {
       ...this.versions,
       { caption: answer.caption, story: answer.story, direction },
     ];
-    if (this.phase === 'talk') this.phase = 'suggest';
+    if (this.phase === 'talk' || this.phase === 'ask') this.goPhase('suggest');
   }
 
   /** Puts the spoken words of an edit back in the caption or the story. */
@@ -1232,7 +1487,65 @@ export default class CapturePage extends Component<Signature> {
               <h2 class="capture-title">How should it change?</h2>
             {{/if}}
 
-            {{#if this.hasMic}}
+            {{#if this.isAskPhase}}
+              {{#if this.session}}
+                <Livery
+                  @livery={{this.livery}}
+                  @agent={{this.interviewer}}
+                  class="capture-ask"
+                >
+                  <Chat
+                    @session={{this.session}}
+                    @catalog={{this.askCatalog}}
+                    @registry={{this.registry}}
+                    class="capture-ask"
+                    as |chat|
+                  >
+                    {{#if this.question}}
+                      <Render
+                        @spec={{this.question}}
+                        @catalog={{this.askCatalog}}
+                        @registry={{this.registry}}
+                        @actions={{this.askActions}}
+                      />
+                    {{else}}
+                      <h2 class="capture-title">Claude looks at your shots</h2>
+                      <p class="capture-note">The first question comes in a
+                        moment. Keep talking if you like.</p>
+                    {{/if}}
+                    {{#if chat.commandError}}
+                      <p
+                        class="capture-note"
+                        role="alert"
+                      >{{chat.commandError}}</p>
+                    {{/if}}
+                  </Chat>
+                </Livery>
+              {{/if}}
+              {{#if this.said}}
+                <p
+                  class="capture-direction"
+                  data-testid="capture-said"
+                >“{{this.said}}”</p>
+              {{/if}}
+            {{/if}}
+
+            {{#if this.hasOpenMic}}
+              {{#if this.mic}}
+                <div class="capture-talk {{if this.listening 'is-on'}}">
+                  <VoiceButton
+                    @session={{this.mic}}
+                    @mode="toggle"
+                    @labels={{this.micLabels}}
+                    class="capture-voice"
+                  />
+                  <div class="capture-wave" aria-hidden="true">{{#each
+                      this.bars
+                    }}<span class="wave-bar"></span>{{/each}}</div>
+                  <p class="capture-talk-text">{{this.micText}}</p>
+                </div>
+              {{/if}}
+            {{else if this.hasMic}}
               <div
                 class="capture-talk
                   {{if this.talking 'is-on'}}
@@ -1333,6 +1646,29 @@ export default class CapturePage extends Component<Signature> {
               </div>
             {{/if}}
 
+            {{#if this.isAskPhase}}
+              {{#if this.question}}
+                <p
+                  class="capture-eyebrow capture-ask-count"
+                  data-testid="capture-ask-count"
+                >{{this.askCount}}</p>
+              {{/if}}
+              <div class="capture-actions">
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  disabled={{this.polishing}}
+                  {{on "click" this.skip}}
+                ><Icon @icon={{ArrowRight}} />Skip</button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  disabled={{this.polishing}}
+                  {{on "click" this.nextQuestion}}
+                ><Icon @icon={{ArrowRight}} />{{this.nextLabel}}</button>
+              </div>
+            {{/if}}
+
             {{#if this.isTalkPhase}}
               {{#if this.takes.length}}
                 <ul class="capture-takes" data-testid="capture-takes">
@@ -1375,28 +1711,44 @@ export default class CapturePage extends Component<Signature> {
                   {{/each}}
                 </ul>
               {{/if}}
-              <div class="capture-actions">
-                <button
-                  type="button"
-                  class="pill-button is-quiet"
-                  {{on "click" this.next}}
-                ><Icon @icon={{ArrowRight}} />Next</button>
-                <button
-                  type="button"
-                  class="pill-button"
-                  data-testid="capture-polish"
-                  disabled={{if this.canPolish false true}}
-                  {{on "click" this.runPolish}}
-                >{{#if this.polishing}}<svg
-                      class="capture-spinner"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    ><circle cx="12" cy="12" r="9" /><path
-                        d="M21 12a9 9 0 0 0-9-9"
-                      /></svg>Polishing…{{else}}<Icon
-                      @icon={{Sparkles}}
-                    />Suggest a caption and story{{/if}}</button>
-              </div>
+              {{#if this.session}}
+                <div class="capture-actions">
+                  <button
+                    type="button"
+                    class="pill-button is-quiet"
+                    disabled={{this.polishing}}
+                    {{on "click" this.runPolish}}
+                  ><Icon @icon={{ArrowRight}} />Next</button>
+                  <button
+                    type="button"
+                    class="pill-button"
+                    {{on "click" this.startAsk}}
+                  ><Icon @icon={{MessageSquare}} />Ask me</button>
+                </div>
+              {{else}}
+                <div class="capture-actions">
+                  <button
+                    type="button"
+                    class="pill-button is-quiet"
+                    {{on "click" this.next}}
+                  ><Icon @icon={{ArrowRight}} />Next</button>
+                  <button
+                    type="button"
+                    class="pill-button"
+                    data-testid="capture-polish"
+                    disabled={{if this.canPolish false true}}
+                    {{on "click" this.runPolish}}
+                  >{{#if this.polishing}}<svg
+                        class="capture-spinner"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      ><circle cx="12" cy="12" r="9" /><path
+                          d="M21 12a9 9 0 0 0-9-9"
+                        /></svg>Polishing…{{else}}<Icon
+                        @icon={{Sparkles}}
+                      />Suggest a caption and story{{/if}}</button>
+                </div>
+              {{/if}}
             {{/if}}
 
             {{#if this.isDirectPhase}}
@@ -1419,7 +1771,7 @@ export default class CapturePage extends Component<Signature> {
               {{/if}}
             {{/if}}
 
-            {{#unless this.isTalkPhase}}
+            {{#if this.hasScript}}
               <div class="capture-card capture-script">
                 {{#if this.isDirectPhase}}
                   <span class="capture-version">{{this.versionLabel}}</span>
@@ -1446,7 +1798,7 @@ export default class CapturePage extends Component<Signature> {
                   ><Icon @icon={{Undo2}} />{{this.backLabel}}</button>
                 {{/if}}
               </div>
-            {{/unless}}
+            {{/if}}
 
             {{#if this.isSuggestPhase}}
               {{#if this.polish}}

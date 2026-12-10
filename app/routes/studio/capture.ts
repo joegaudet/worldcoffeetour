@@ -43,11 +43,25 @@ export default class StudioCaptureRoute extends Route {
       resultOf(
         await api<Answer>(this.store, `${url}/cafe`, { cafe_id }, 'PUT'),
       );
+    // The Ask phase: the Interviewer of the draft, when the server has one (else 503).
+    const interview =
+      (await ui
+        .connectInterview(async () => {
+          const { status, data } = await api<{
+            session: string;
+            user: string;
+            token: string;
+            expiresAt: string;
+          }>(this.store, `${url}/interview`, {});
+          return status === 200 && data?.token ? data : null;
+        })
+        .catch(() => null)) ?? undefined;
     const stamp = () =>
       new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     return {
       post: first.post,
       ui,
+      interview,
       searchCafes: async (q: string) =>
         (
           await api<{ cafes: CafeSummary[] }>(

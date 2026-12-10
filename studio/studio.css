@@ -1975,6 +1975,66 @@ button.capture-phase {
   display: contents;
 }
 
+/* The content box of the Foreman livery. */
+.foreman-livery.capture-ask > div {
+  display: contents;
+}
+
+/* The open mic: the VoiceButton of Foreman, drawn as the capture mic, with the mic icon. */
+.capture .capture-voice > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 6rem;
+  block-size: 6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cap-accent);
+  color: var(--cap-accent-ink);
+  font-size: 0;
+  cursor: pointer;
+}
+
+.capture .capture-voice > button::before {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  background: currentcolor;
+  content: "";
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.capture .capture-voice > button:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.capture .capture-voice > button:focus-visible {
+  outline: 2px solid var(--cap-cream);
+  outline-offset: 4px;
+}
+
+.capture-ask-count {
+  margin: 0;
+}
+
+.capture-talk.is-on .capture-voice > button {
+  background: var(--cap-rec);
+  color: #fff;
+}
+
+.capture-talk.is-on .capture-voice > button::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--cap-rec);
+  border-radius: 50%;
+  content: "";
+  animation: capture-ring 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
 .capture-ask-photo {
   display: flex;
   gap: 12px;
@@ -2376,6 +2436,7 @@ button.capture-phase {
 @media (prefers-reduced-motion: reduce) {
   .capture-talk.is-on .capture-mic::before,
   .capture-talk.is-on .capture-mic::after,
+  .capture-talk.is-on .capture-voice > button::after,
   .capture-rec-dot,
   .capture-spinner,
   .capture-shimmer span {

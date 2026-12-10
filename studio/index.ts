@@ -13,6 +13,7 @@ export { default as CafesPage } from './cafes-page';
 export { default as CalendarPage } from './calendar-page';
 export { default as CommentsPage } from './comments-page';
 export { default as CapturePage } from './capture-page';
+export { connectInterview } from './ask/connect';
 export { durationOf, extensionOf, jpegOf, posterOf } from './capture-media';
 export { locateCafe } from './locate-cafe';
 export { default as InstagramCheck } from './instagram-check';
