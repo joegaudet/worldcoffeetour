@@ -15,12 +15,16 @@ export function isRailScreen(width: number, height: number): boolean {
   return short >= 440 && short <= 520 && long / short <= 1.6;
 }
 
+/** The Duo's inner screen, long side, in CSS px. */
+const OPEN_WIDTH = 951;
+
 /**
  * The width of the strip of screen past the page, where the Duo shows its system rail: the
  * screen's width for the way the phone is turned, less the page's. iOS keeps `screen` at
  * 466 × 678 when the phone turns, so the side to use comes from the page's own shape.
  * Closed, the strip is 84 px either way up: 466 − 382 in portrait, 678 − 594 in landscape.
- * Open, the page is wider than that screen, and the strip is 0.
+ * Open, `screen` stays the outer screen; the inner screen is 951 px wide in landscape
+ * (867 + 84, measured in the app), and portrait has no strip.
  */
 export function railStrip(
   screenWidth: number,
@@ -30,8 +34,12 @@ export function railStrip(
 ): number {
   if (!isRailScreen(screenWidth, screenHeight)) return 0;
   const landscape = pageWidth > pageHeight;
+  const long = Math.max(screenWidth, screenHeight);
+  // shortcut: the inner screen's width is measured, not read; upgrade if WebKit gives it.
   const side = landscape
-    ? Math.max(screenWidth, screenHeight)
+    ? pageWidth > long
+      ? OPEN_WIDTH
+      : long
     : Math.min(screenWidth, screenHeight);
   const strip = side - pageWidth;
   return strip >= 40 && strip <= 200 ? strip : 0;
@@ -71,11 +79,15 @@ export function railSwitch(
 }
 
 /**
- * The side of the page the strip is on. Closed and turned 90°, the Duo has the strip at the
- * left, on the camera side; in each other way it was measured, at the right.
+ * The side of the page the strip is on. In landscape turned 90°, the Duo has the strip at the
+ * left, on the camera side. The app also gives 90° in the closed portrait view, where the strip
+ * is at the right, so the page's shape decides too.
  */
-export function railSide(angle: number | undefined): 'left' | 'right' {
-  return angle === 90 ? 'left' : 'right';
+export function railSide(
+  angle: number | undefined,
+  landscape: boolean,
+): 'left' | 'right' {
+  return landscape && angle === 90 ? 'left' : 'right';
 }
 
 /** What the readout shows. */
@@ -89,6 +101,26 @@ function railAt(): string {
   if (!rail) return 'none';
   const r = rail.getBoundingClientRect();
   return `x ${Math.round(r.left)}, y ${Math.round(r.top)}, ${Math.round(r.width)} × ${Math.round(r.height)}`;
+}
+
+/**
+ * One test tile in the strip, outside the app and with no clip on the page: the first strip test
+ * had both (app.css clips the body, and the tiles were in AppShell), so it proved nothing.
+ * shortcut: remove once the device shows whether the strip paints.
+ */
+function stripTile(side: 'left' | 'right'): HTMLElement {
+  const tile = document.createElement('div');
+  tile.textContent = 'strip';
+  tile.dataset['testid'] = 'duo-strip-tile';
+  tile.style.cssText =
+    `position:fixed;top:220px;${side === 'left' ? 'right' : 'left'}:100%;` +
+    'width:84px;height:60px;z-index:99;background:#e879f9;color:#000;' +
+    'font:700 16px/60px sans-serif;text-align:center;pointer-events:none';
+  document.documentElement.append(tile);
+  for (const el of [document.documentElement, document.body])
+    el.style.overflow = 'visible';
+  document.documentElement.style.touchAction = 'pan-y pinch-zoom';
+  return tile;
 }
 
 /** Whether the studio shows the rail, and where a page puts its actions in it. */
@@ -144,7 +176,7 @@ export default class StudioRailService extends Service {
       // The installed app's page stops at the strip, and nothing paints past it (the strip test,
       // ?rail=probe, on the device). So the rail is a column inside the page, beside the strip.
       this.on = railOn(strip, installed, this.mode);
-      this.side = railSide(screen.orientation?.angle);
+      this.side = railSide(screen.orientation?.angle, innerWidth > innerHeight);
       // The rail renders after `on` changes, so the readout looks again a moment later.
       if (this.debug)
         setTimeout(() => {
@@ -170,11 +202,26 @@ export default class StudioRailService extends Service {
         agent: navigator.userAgent,
       };
     };
+    let tile: HTMLElement | null = null;
+    const testStrip = () => {
+      tile?.remove();
+      const installed =
+        matchMedia('(display-mode: standalone)').matches ||
+        (navigator as { standalone?: boolean }).standalone === true;
+      tile =
+        installed && isRailScreen(screen.width, screen.height)
+          ? stripTile(this.side)
+          : null;
+    };
     check();
+    testStrip();
     window.addEventListener('resize', check);
+    window.addEventListener('resize', testStrip);
     registerDestructor(this, () => {
       window.removeEventListener('resize', check);
+      window.removeEventListener('resize', testStrip);
       probe.remove();
+      tile?.remove();
     });
   }
 }
