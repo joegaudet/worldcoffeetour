@@ -167,6 +167,7 @@
     "@vercel/functions": "3.12.2",
     "ai": "^7.1.2",
     "hono": "^4.13.23",
+    "jpeg-js": "0.4.4",
     "maplibre-gl": "^6.21.0",
     "micromark": "4.0.3",
     "yjs": "^13.6.33"

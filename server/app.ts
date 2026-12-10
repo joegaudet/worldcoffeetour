@@ -19,6 +19,7 @@ import type { PhotoFiles } from './blob-files';
 import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import type { IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
+import type { Interviewer } from './interviewer';
 import { createStudioApi, publishDue } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
@@ -121,6 +122,8 @@ export interface ServerOptions {
   instagram?: () => Promise<SyncResult>;
   /** Speech to text and the polish of a capture (server/narrate.ts). Default: none. */
   narrator?: Narrator;
+  /** The Interviewer of the Ask phase (server/interviewer.ts), on a Node host. Default: none. */
+  interviewer?: Interviewer;
   /** The publish to Instagram (server/ig-publish.ts). Default: none, not set up. */
   publisher?: { call: IgCall; igUserId: string; ledger: IgLedger };
   env: Env;
@@ -148,6 +151,7 @@ export function createServer({
   files,
   instagram,
   narrator,
+  interviewer,
   publisher,
   env,
   assets,
@@ -223,10 +227,14 @@ export function createServer({
       instagram,
       comments: store,
       narrator,
+      interviewer,
       publisher,
       onChange: () => (cached = null),
     }),
   );
+  // The Foreman API of the Interviewer, at FOREMAN_BASE (/studio/foreman), behind the sign-in.
+  // Its own routes check the Foreman token of the draft (server/interviewer.ts).
+  if (interviewer) app.route('/studio', interviewer.foreman.app);
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
   // No RUM in the studio: its pages show the data of the team (reader pages only).
   const shell = studioShell(assets);

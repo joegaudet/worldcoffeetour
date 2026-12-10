@@ -57,9 +57,10 @@ describe('the interview of a draft', () => {
       posts.addLike('p', like()),
       posts.addLike('p', like({ id: 'l2', text: 'bright' })),
     ]);
-    expect((await posts.get('p'))?.interview?.likes.map((l) => l.id)).toEqual(
-      ['l1', 'l2'],
-    );
+    expect((await posts.get('p'))?.interview?.likes.map((l) => l.id)).toEqual([
+      'l1',
+      'l2',
+    ]);
   });
 
   it('counts the questions up to the limit, and no further', async () => {

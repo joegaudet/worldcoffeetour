@@ -41,7 +41,7 @@ export interface Narrator {
 // the free Qwen 3.7 Flash, which took about 45 s. The rules in the instructions are cached, so a
 // polish costs about a tenth of a cent. It needs gateway credit: the free tier has no Claude.
 // The speech to text is Microsoft's, at about $0.10 an hour of audio.
-const MODEL = 'anthropic/claude-haiku-5.5';
+export const MODEL = 'anthropic/claude-haiku-5.5';
 const SPEECH = 'microsoft/mai-transcribe-2.5';
 
 const INSTRUCTIONS = `You polish a spoken narration of a cafe visit into a World Coffee Tour post.
