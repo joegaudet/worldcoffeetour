@@ -2030,26 +2030,19 @@ button.capture-phase {
 }
 
 /*
- * The rail of the iPhone Duo outer screen (studio-rail service): a column in the strip of the
- * system rail, with the menu and the actions of the page (studio-rail.ts says when).
- *
- * In the strip, Safari paints only the part of the document past the page: a fixed element
- * there never shows. So the rail is in the document, just past the right edge of the studio,
- * and its inner part sticks to the top while the page scrolls. The page cannot pan sideways
- * to it.
+ * The rail of the iPhone Duo outer screen (studio-rail service): a column at the edge of the
+ * page, beside the strip of the system rail, with the menu and the actions of the page
+ * (studio-rail.ts says when). The installed app's page stops at the strip and nothing paints
+ * past it, so the column is fixed inside the page, and the page leaves room for it.
  */
-html:has(.studio.has-rail) {
-  overflow-x: hidden;
+.studio.has-rail {
+  --studio-rail: 4.5rem;
+
+  padding-inline-end: var(--studio-rail);
 }
 
-/* app.css clips the body; with the rail, the body must let it show past the page. */
-html:has(.studio.has-rail) body {
-  overflow-x: visible;
-}
-
-html:has(.studio.has-rail),
-html:has(.studio.has-rail) body {
-  touch-action: pan-y pinch-zoom;
+.studio.has-rail[data-rail-side="left"] {
+  padding-inline: var(--studio-rail) 0;
 }
 
 /* Outside the rail a group of actions is only a wrapper. */
@@ -2064,35 +2057,30 @@ html:has(.studio.has-rail) body {
 .studio-rail {
   --studio-rail-button: 3rem;
 
-  position: absolute;
+  position: fixed;
   inset-block: 0;
-
-  /* studio-rail.ts sets it to the page's visible width, where the strip starts. */
-  left: var(--studio-rail-left, 100%);
+  right: 0;
   z-index: 20;
-  inline-size: var(--studio-rail, 5.25rem);
+  inline-size: var(--studio-rail);
+  border-inline-start: 1px solid var(--border);
   background: var(--background);
 }
 
+.studio[data-rail-side="left"] .studio-rail {
+  right: auto;
+  left: 0;
+  border-inline: 0 1px solid var(--border);
+}
+
 .studio-rail-inner {
-  position: sticky;
-  top: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  block-size: 100dvh;
+  block-size: 100%;
   box-sizing: border-box;
-
-  /* Portrait: the clock and the signal take the top of the strip, about 200 px. */
-  padding-block: 13.5rem calc(1.5rem + env(safe-area-inset-bottom));
-}
-
-/* Landscape: the system pill is at the bottom of the strip, so the buttons start at the top. */
-@media (orientation: landscape) {
-  .studio-rail-inner {
-    padding-block: 1rem 7.5rem;
-  }
+  padding-block: calc(1rem + env(safe-area-inset-top))
+    calc(1rem + env(safe-area-inset-bottom));
 }
 
 .studio-rail-actions {
@@ -2161,7 +2149,7 @@ html:has(.studio.has-rail) body {
 /* The Instagram message shows over the page, not in the narrow rail. */
 .studio-rail-actions .studio-message:not(:empty) {
   position: fixed;
-  inset-inline: 1rem calc(var(--studio-rail) + 1rem);
+  inset-inline: calc(var(--studio-rail) + 1rem);
   inset-block-end: calc(env(safe-area-inset-bottom) + 1rem);
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
@@ -2400,71 +2388,4 @@ html:has(.studio.has-rail) body {
 .studio-rail-debug dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-/*
- * ?rail=probe: five tiles across the right edge of the page, half in it and half in the Duo's
- * strip, each placed a different way. The inside half shows the tile is there; the outside half
- * shows whether the strip paints that way.
- * 1 page flow, 2 absolute, 3 absolute with a sticky inner part, 4 fixed, 5 moved by a transform.
- */
-.duo-probe {
-  position: relative;
-  block-size: 0;
-}
-
-.duo-probe-tile {
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  inline-size: 60px;
-  block-size: 50px;
-  justify-items: start;
-  padding-inline-start: 6px;
-  box-sizing: border-box;
-  border-radius: 10px;
-  color: #000;
-  font: 700 28px/1 var(--font-sans, sans-serif);
-}
-
-.duo-probe-flow {
-  position: relative;
-  top: 150px;
-  margin-left: calc(100% - 30px);
-  background: #f87171;
-}
-
-.duo-probe-absolute {
-  position: absolute;
-  top: 220px;
-  left: calc(100% - 30px);
-  background: #4ade80;
-}
-
-.duo-probe-sticky-column {
-  position: absolute;
-  inset-block: 0;
-  left: calc(100% - 30px);
-  inline-size: 60px;
-}
-
-.duo-probe-sticky {
-  position: sticky;
-  top: 290px;
-  background: #60a5fa;
-}
-
-.duo-probe-fixed {
-  position: fixed;
-  top: 360px;
-  left: calc(100% - 30px);
-  background: #facc15;
-}
-
-.duo-probe-shifted {
-  position: absolute;
-  top: 430px;
-  left: calc(100% - 90px);
-  transform: translateX(60px);
-  background: #e879f9;
 }

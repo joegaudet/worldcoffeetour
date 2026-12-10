@@ -137,6 +137,7 @@ export default class StudioShell extends Component<Signature> {
       <AppShell
         @name="Studio"
         class="studio {{if this.rail.on 'has-rail'}}"
+        data-rail-side={{if this.rail.on this.rail.side}}
         data-testid="studio-shell"
         as |shell|
       >
@@ -264,9 +265,6 @@ export default class StudioShell extends Component<Signature> {
                       <m.Item @onSelect={{fn this.go "/studio?rail=debug"}}>
                         <Icon @icon={{Menu}} />Screen numbers
                       </m.Item>
-                      <m.Item @onSelect={{fn this.go "/studio?rail=probe"}}>
-                        <Icon @icon={{Menu}} />Strip test
-                      </m.Item>
                       <m.Separator />
                       <m.Item @onSelect={{this.signOut}}>
                         <Icon @icon={{LogOut}} />Sign out
@@ -289,8 +287,10 @@ export default class StudioShell extends Component<Signature> {
         <shell.Main>
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
-              {{! The top bar keeps its menu while the Duo rail is not yet proven on the device. }}
-              <s.Trigger />
+              {{! With the Duo rail, its menu button opens the sidebar. }}
+              {{#unless this.rail.on}}
+                <s.Trigger />
+              {{/unless}}
               <a
                 class="studio-wordmark"
                 href="/studio"
@@ -303,12 +303,6 @@ export default class StudioShell extends Component<Signature> {
             </div>
             <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
           </header>
-          {{#if this.rail.probe}}
-            {{! Tile 1, in the page flow: it runs past the page edge into the strip. }}
-            <div class="duo-probe" data-testid="duo-probe">
-              <div class="duo-probe-tile duo-probe-flow">1</div>
-            </div>
-          {{/if}}
           <div data-testid="studio-page">{{yield}}</div>
           {{#if this.rail.debug}}
             <dl class="studio-rail-debug" data-testid="studio-rail-debug">
@@ -319,16 +313,8 @@ export default class StudioShell extends Component<Signature> {
             </dl>
           {{/if}}
         </shell.Main>
-        {{#if this.rail.probe}}
-          <div class="duo-probe-tile duo-probe-absolute">2</div>
-          <div class="duo-probe-sticky-column">
-            <div class="duo-probe-tile duo-probe-sticky">3</div>
-          </div>
-          <div class="duo-probe-tile duo-probe-fixed">4</div>
-          <div class="duo-probe-tile duo-probe-shifted">5</div>
-        {{/if}}
         {{#if this.rail.on}}
-          {{! Past the right edge of the page, in the strip of the Duo's system rail. }}
+          {{! A column at the edge of the page, beside the strip of the Duo's system rail. }}
           <aside
             class="studio-rail"
             aria-label="Menu and actions"

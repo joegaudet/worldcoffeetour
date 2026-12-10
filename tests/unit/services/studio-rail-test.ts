@@ -2,6 +2,7 @@ import { module, test } from 'qunit';
 import {
   isRailScreen,
   railOn,
+  railSide,
   railStrip,
   railSwitch,
 } from 'worldcoffeetour/services/studio-rail';
@@ -63,13 +64,19 @@ module('Unit | Service | studio-rail | the switch', function () {
     assert.deepEqual(railSwitch('', 'nonsense'), { mode: 'auto', keep: null });
   });
 
-  test('?rail=probe turns the rail off for the page, and shows the probe and the readout', function (assert) {
+  test('?rail=probe is gone: it keeps the switch, with no probe', function (assert) {
     assert.deepEqual(railSwitch('?rail=probe', 'on'), {
-      mode: 'off',
+      mode: 'on',
       keep: 'on',
-      debug: true,
-      probe: true,
     });
+  });
+
+  test('the strip is on the left only with the phone turned 90°', function (assert) {
+    // Measured on the Duo: closed at 90° the strip is on the camera side, at the left.
+    assert.strictEqual(railSide(90), 'left');
+    assert.strictEqual(railSide(270), 'right');
+    assert.strictEqual(railSide(0), 'right');
+    assert.strictEqual(railSide(undefined), 'right');
   });
 
   test('?rail=debug shows the readout and keeps the switch', function (assert) {

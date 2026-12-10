@@ -61,16 +61,21 @@ export const RAIL_KEY = 'wct-studio-rail';
 export function railSwitch(
   search: string,
   kept: string | null,
-): { mode: RailMode; keep: RailMode | null; debug?: true; probe?: true } {
+): { mode: RailMode; keep: RailMode | null; debug?: true } {
   const asked = new URLSearchParams(search).get('rail');
   const stored: RailMode = kept === 'on' || kept === 'off' ? kept : 'auto';
   if (asked === 'on' || asked === 'off') return { mode: asked, keep: asked };
   if (asked === 'auto') return { mode: 'auto', keep: null };
   const held = { mode: stored, keep: stored === 'auto' ? null : stored };
-  // The probe draws test tiles into the Duo's strip; the rail stays off so it does not interfere.
-  if (asked === 'probe')
-    return { mode: 'off', keep: held.keep, debug: true, probe: true };
   return asked === 'debug' ? { ...held, debug: true } : held;
+}
+
+/**
+ * The side of the page the strip is on. Closed and turned 90°, the Duo has the strip at the
+ * left, on the camera side; in each other way it was measured, at the right.
+ */
+export function railSide(angle: number | undefined): 'left' | 'right' {
+  return angle === 90 ? 'left' : 'right';
 }
 
 /** What the readout shows. */
@@ -86,25 +91,12 @@ function railAt(): string {
   return `x ${Math.round(r.left)}, y ${Math.round(r.top)}, ${Math.round(r.width)} × ${Math.round(r.height)}`;
 }
 
-/** Where the probe's tiles are, for the readout: number and left edge. */
-function probeAt(): string {
-  const tiles = [...document.querySelectorAll('.duo-probe-tile')];
-  if (!tiles.length) return 'on, no tiles';
-  return tiles
-    .map(
-      (t) =>
-        `${t.textContent?.trim()}@${Math.round(t.getBoundingClientRect().left)}`,
-    )
-    .join(' ');
-}
-
 /** Whether the studio shows the rail, and where a page puts its actions in it. */
 export default class StudioRailService extends Service {
   @tracked on = false;
   @tracked slot: HTMLElement | null = null;
   @tracked debug = false;
-  /** ?rail=probe: test tiles in the strip, one for each way to place them. */
-  @tracked probe = false;
+  @tracked side: 'left' | 'right' = 'right';
   @tracked numbers: RailNumbers = {};
   mode: RailMode = 'auto';
   /** Fills the readout of ?rail=debug. */
@@ -122,8 +114,7 @@ export default class StudioRailService extends Service {
     }
     const sw = railSwitch(location.search, kept);
     this.mode = sw.mode;
-    const askedDebug = sw.debug ?? false;
-    const askedProbe = sw.probe ?? false;
+    this.debug = sw.debug ?? false;
     try {
       if (sw.keep) localStorage.setItem(RAIL_KEY, sw.keep);
       else localStorage.removeItem(RAIL_KEY);
@@ -150,17 +141,10 @@ export default class StudioRailService extends Service {
         innerWidth,
         innerHeight,
       );
-      // shortcut: the strip test and the readout show by themselves in the installed app on a
-      // Duo, while the rail is measured on the device; remove both once the rail works there.
-      const duoApp = installed && isRailScreen(screen.width, screen.height);
-      this.probe = askedProbe || duoApp;
-      this.on = railOn(strip, installed, this.probe ? 'off' : this.mode);
-      this.debug = askedDebug || duoApp;
-      // The rail sits past the page, in the strip: a fixed element there never shows, so it is
-      // in the document, as wide as the strip (84 px when set by hand on another screen).
-      const root = document.documentElement.style;
-      root.setProperty('--studio-rail', `${strip || 84}px`);
-      root.setProperty('--studio-rail-left', `${innerWidth}px`);
+      // The installed app's page stops at the strip, and nothing paints past it (the strip test,
+      // ?rail=probe, on the device). So the rail is a column inside the page, beside the strip.
+      this.on = railOn(strip, installed, this.mode);
+      this.side = railSide(screen.orientation?.angle);
       // The rail renders after `on` changes, so the readout looks again a moment later.
       if (this.debug)
         setTimeout(() => {
@@ -173,7 +157,7 @@ export default class StudioRailService extends Service {
         strip: `${strip}`,
         rail: `${this.on}`,
         'rail at': railAt(),
-        probe: this.probe ? probeAt() : 'off',
+        side: this.side,
         turned: `${screen.orientation?.angle ?? '?'}° ${screen.orientation?.type ?? ''}`,
         scroll: `${document.documentElement.scrollWidth} wide`,
         window: `${innerWidth} × ${innerHeight}`,
