@@ -159,6 +159,12 @@ function fakeDevices() {
   };
 }
 
+/** The room that the shell leaves for the larger island of the phone, as the shell has it. */
+const islandRoom = () =>
+  document
+    .querySelector<HTMLElement>('[data-jn-app-shell]')
+    ?.style.getPropertyValue('--jn-shell-island');
+
 module('Integration | Studio | capture page', function (hooks) {
   setupRenderingTest(hooks);
   let restore: () => Promise<void>;
@@ -1271,6 +1277,8 @@ module('Integration | Studio | capture page', function (hooks) {
       ]);
       assert.strictEqual(await page.railStep(), 'Shoot');
       assert.false(await page.shutterShows(), 'one shutter: that of the rail');
+      // The camera makes the island of the phone larger: the rail leaves room for it.
+      assert.strictEqual(islandRoom(), '52px', 'room for the island');
       // The camera is live.
       await waitFor('[data-testid="shutter"]:not([disabled])', {
         timeout: 3000,
@@ -1301,12 +1309,21 @@ module('Integration | Studio | capture page', function (hooks) {
         'Post',
       ]);
       assert.strictEqual(await page.railStep(), 'Talk');
+      assert.strictEqual(islandRoom(), '52px', 'the microphone is open too');
       await page.pressRail('Talk');
       await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
       await page.pressRail('Stop');
       await waitUntil(() => did.voice > 0, { timeout: 5000 });
       await settled();
       assert.strictEqual(did.voice, 1, 'the take is uploaded');
+    });
+
+    test('a step with no camera and no microphone leaves no room for the island', async function (assert) {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Post');
+      await settled();
+      assert.strictEqual(islandRoom(), '0px');
     });
 
     test('the Post step has Publish, which publishes', async function (assert) {

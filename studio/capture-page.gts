@@ -9,6 +9,7 @@ import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
+import { shellCapture } from '@ember-joinery/primitives/shell';
 import {
   ButtonGroup,
   Icon,
@@ -370,6 +371,19 @@ export default class CapturePage extends Component<Signature> {
     const step = STEPS.find((s) => s.id === id);
     if (step) this.goTo(step.id);
   };
+
+  /**
+   * Whether the step has the camera or the microphone open. The phone then makes its island
+   * larger, and a page cannot see that: the shell must know, so its rail leaves room.
+   */
+  get captures(): boolean {
+    // The microphone is open for the whole Tell step, and for a take that still runs.
+    return this.isShoot || this.step === 'tell' || this.talking;
+  }
+
+  get captureKind(): 'camera' | 'microphone' {
+    return this.isShoot ? 'camera' : 'microphone';
+  }
 
   /** Back in the rail: the same as the Close link of the page. */
   close = () => void this.router.transitionTo('studio.index');
@@ -1102,6 +1116,7 @@ export default class CapturePage extends Component<Signature> {
       data-step={{this.step}}
       data-testid="studio-capture"
       {{this.section}}
+      {{shellCapture this.captures this.captureKind}}
     >
       {{!
         The rail set of the capture on the iPhone Duo: Back, the main action of the step, and the
