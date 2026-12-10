@@ -5,7 +5,7 @@ import InstagramCheck, {
   type SyncAnswer,
 } from '../../../studio/instagram-check';
 
-// The page shows the message: the button can be in the rail of the shell, which has no room.
+// The page shows the message, under its header.
 let message = '';
 const say = (text: string) => (message = text);
 const status = () => message;

@@ -1,8 +1,7 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
-import type { ComponentLike } from '@glint/template';
-import { RailButton, type RailButtonSignature } from '@ember-joinery/ember';
+import { Button, Icon } from '@ember-joinery/ember';
 import { RefreshCw } from './icons';
 import type { SyncResult } from '../server/ig-sync';
 
@@ -31,16 +30,13 @@ export function syncMessage(answer: SyncAnswer): string {
 
 /**
  * The "Check Instagram" button of the posts list: the same sync as the daily cron. It gives
- * its message to the page (`@onMessage`): the button can be in the rail of the shell, which has
- * no room for words.
+ * its message to the page (`@onMessage`), which shows it under the header.
  */
 export default class InstagramCheck extends Component<{
   Args: {
     onCheck: () => Promise<SyncAnswer>;
     /** Called with each message: the progress, then the result. */
     onMessage: (message: string) => void;
-    /** The button to render: a button of a rail group. Default: a rail button of its own. */
-    button?: ComponentLike<RailButtonSignature>;
   };
 }> {
   @tracked busy = false;
@@ -56,14 +52,12 @@ export default class InstagramCheck extends Component<{
   };
 
   <template>
-    {{#let (if @button @button RailButton) as |CheckButton|}}
-      <CheckButton
-        @icon={{RefreshCw}}
-        @label="Check Instagram"
-        disabled={{this.busy}}
-        data-testid="instagram-check"
-        {{on "click" this.check}}
-      />
-    {{/let}}
+    <Button
+      @variant="outline"
+      type="button"
+      disabled={{this.busy}}
+      data-testid="instagram-check"
+      {{on "click" this.check}}
+    ><Icon @icon={{RefreshCw}} />Check Instagram</Button>
   </template>
 }

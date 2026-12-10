@@ -4,15 +4,7 @@ import type Owner from '@ember/owner';
 import { registerDestructor } from '@ember/destroyable';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
-import {
-  Badge,
-  Page,
-  RailAction,
-  RailGroup,
-  ShellMenuItems,
-  ShellToolbarItems,
-  ToggleGroup,
-} from '@ember-joinery/ember';
+import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
 import PostActions from './post-actions';
 import { Camera, Plus } from './icons';
@@ -75,10 +67,6 @@ export default class PostsPage extends Component<Signature> {
   @tracked syncMessage = '';
 
   showSync = (message: string) => (this.syncMessage = message);
-
-  get hasGroup() {
-    return Boolean(this.args.onNewPost || this.args.onCheckInstagram);
-  }
 
   showError = (message: string) => (this.deleteError = message);
 
@@ -144,43 +132,30 @@ export default class PostsPage extends Component<Signature> {
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
-          {{! In the rail of the shell where the device has one, else here. }}
-          <ShellToolbarItems>
-            {{#if this.hasGroup}}
-              <RailGroup @label="Posts" as |group|>
-                {{#if @onNewPost}}
-                  <group.Button
-                    @icon={{Plus}}
-                    @label="New post"
-                    {{on "click" @onNewPost}}
-                  />
-                {{/if}}
-                {{#if @onCheckInstagram}}
-                  <InstagramCheck
-                    @button={{group.Button}}
-                    @onCheck={{@onCheckInstagram}}
-                    @onMessage={{this.showSync}}
-                  />
-                {{/if}}
-              </RailGroup>
-            {{/if}}
-            {{#if @onNewCapture}}
-              <RailAction
-                @icon={{Camera}}
-                @label="New at a cafe"
-                {{on "click" @onNewCapture}}
-              />
-            {{/if}}
-          </ShellToolbarItems>
-          {{! The main action stays in the rail while the menu of the shell is open. }}
+          {{!
+            "New post" and "New at a cafe" show only on a desktop (studio.css). On the other
+            devices the camera of the studio shell starts a capture.
+          }}
+          {{#if @onNewPost}}
+            <Button
+              @variant="outline"
+              type="button"
+              class="studio-desktop-action"
+              {{on "click" @onNewPost}}
+            ><Icon @icon={{Plus}} />New post</Button>
+          {{/if}}
+          {{#if @onCheckInstagram}}
+            <InstagramCheck
+              @onCheck={{@onCheckInstagram}}
+              @onMessage={{this.showSync}}
+            />
+          {{/if}}
           {{#if @onNewCapture}}
-            <ShellMenuItems>
-              <RailAction
-                @icon={{Camera}}
-                @label="New at a cafe"
-                {{on "click" @onNewCapture}}
-              />
-            </ShellMenuItems>
+            <Button
+              type="button"
+              class="studio-desktop-action"
+              {{on "click" @onNewCapture}}
+            ><Icon @icon={{Camera}} />New at a cafe</Button>
           {{/if}}
         </page.Actions>
       </page.Header>

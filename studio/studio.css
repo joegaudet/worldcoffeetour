@@ -163,6 +163,24 @@ html:has(.capture) body {
   padding-block-end: calc(56px + 2.5rem);
 }
 
+/*
+ * With the rail in the strip, the page fades at the top and the bottom of its scroll box (the
+ * scroll fade of the shell). The top bar scrolls with the content, with no fill, so the fade shows.
+ */
+.studio[data-chrome="rail"] .studio-topbar {
+  position: static;
+  background: none;
+  backdrop-filter: none;
+}
+
+/*
+ * "New post" and "New at a cafe" of the posts page show only on a desktop. On the other devices
+ * the camera of the shell starts a capture.
+ */
+.studio:not([data-chrome="bar"]) .studio-desktop-action {
+  display: none;
+}
+
 .studio-wordmark {
   display: flex;
   align-items: center;
@@ -577,7 +595,7 @@ html:has(.capture) body {
 }
 
 /*
- * In the studio the capture is a take-over of Joinery's shell: it fills the surface, which is as
+ * In the studio the capture is a modal of Joinery's shell: it fills the surface, which is as
  * wide as the page, and the surface paints under the system strip of the iPhone Duo.
  */
 .capture-surface {
@@ -1418,6 +1436,8 @@ html:has(.capture) body {
 }
 
 .viewfinder-next {
+  /* The column stays when the rail has the shutter, and the one of the page does not show. */
+  grid-column: 3;
   justify-self: end;
 }
 
@@ -2275,4 +2295,22 @@ button.capture-phase {
   .capture-shimmer span {
     animation: none;
   }
+}
+
+/*
+ * With the rail in the strip (the iPhone Duo), the rail has the shutter, the microphone, Publish,
+ * Back and the tabs of the steps (capture-page.gts): the same controls of the page do not show,
+ * so each action is there one time.
+ */
+.studio[data-chrome="rail"]
+  :is(
+    .shutter,
+    .capture-mic,
+    .capture-group-button.is-primary,
+    .capture-count,
+    .capture-eyebrow,
+    .capture-close,
+    .capture-head a.round-button
+  ) {
+  display: none;
 }

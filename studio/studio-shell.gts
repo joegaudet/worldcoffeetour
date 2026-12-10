@@ -1,5 +1,6 @@
 import Component from '@glimmer/component';
 import { fn } from '@ember/helper';
+import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { modifier } from 'ember-modifier';
 import { service } from '@ember/service';
@@ -9,11 +10,17 @@ import {
   Avatar,
   DropdownMenu,
   Icon,
+  RailAction,
+  RailTabs,
+  ShellMenuItems,
+  ShellToolbarItems,
   SidebarProvider,
 } from '@ember-joinery/ember';
 import {
+  Camera,
   ChevronsUpDown,
   CalendarDays,
+  Dock,
   FileText,
   Globe,
   KeyRound,
@@ -25,6 +32,7 @@ import {
 } from './icons';
 import { can } from './authz';
 import PassportStamp from '../app/components/passport-stamp';
+import type StudioCaptureService from '../app/services/studio-capture';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
 import type { StudioUser } from '../server/users-store';
 
@@ -54,6 +62,11 @@ const ROLE_LABEL: Record<string, string> = {
   moderator: 'Moderator',
 };
 
+/** The rail is in the system strip (the installed app on the iPhone Duo). */
+const inStrip = (chrome: string) => chrome === 'rail';
+/** The phone is closed: the menu is then the whole page, and its button has the dock icon. */
+const isClosed = (posture: string) => posture.startsWith('closed');
+
 interface Signature {
   Args: {
     /** The comments that wait for review: the badge of Comments. */
@@ -70,12 +83,15 @@ interface Signature {
  * to its icons (⌘B), and on a phone it opens as a sheet.
  *
  * The app shell is also the shell of the device. On the iPhone Duo outer screen, the installed
- * app has its menu button and the actions of the page (`<ShellToolbarItems>`) in a rail in the
- * system strip. On a phone with no strip they float on the page. On a desktop they are in place.
+ * app has a rail in the system strip: the menu button, the camera (a new cafe capture, on each
+ * page) directly under it, and the tabs of the sections at the bottom. On a phone with no strip
+ * the menu button and the camera float on the page. On a desktop the shell has none of these:
+ * the sidebar has the sections, and the posts page has "New at a cafe".
  */
 export default class StudioShell extends Component<Signature> {
   @service declare router: RouterService;
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
+  @service('studio-capture') declare capture: StudioCaptureService;
 
   /** The crumb row: a page puts its breadcrumbs here (studio-crumbs.gts). */
   crumbSlot = modifier((element: HTMLElement) => {
@@ -102,6 +118,14 @@ export default class StudioShell extends Component<Signature> {
   // The decisions come with the page, so the lists do not change while it shows.
   content = CONTENT.filter((item) => can('read', item.kind));
   team = TEAM.filter((item) => can('read', item.kind));
+  canCapture = can('create', 'post');
+
+  /** The section of the page that shows: the chosen tab of the rail. None on the other pages. */
+  get section(): string {
+    return this.content.find((item) => this.isActive(item.route))?.route ?? '';
+  }
+
+  toSection = (route: string) => void this.router.transitionTo(route);
 
   roleLabel = (role: string | undefined) =>
     (role && ROLE_LABEL[role]) ?? 'Studio';
@@ -128,13 +152,17 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
+        @scrollFade={{true}}
         class="studio"
         data-testid="studio-shell"
         as |shell|
       >
         {{! The menu button, at the top of the rail or of the floating controls. }}
         <shell.Toolbar>
-          <s.Trigger @icon={{Menu}} @label="Menu" />
+          <s.Trigger
+            @icon={{if (isClosed shell.posture.posture) Dock Menu}}
+            @label="Menu"
+          />
         </shell.Toolbar>
         <shell.Sidebar>
           <s.Sidebar @collapsible="icon">
@@ -277,6 +305,46 @@ export default class StudioShell extends Component<Signature> {
           </s.Sidebar>
         </shell.Sidebar>
         <shell.Main>
+          {{#if shell.hasToolbar}}
+            {{! In the strip the camera is directly under the menu button. Else it floats. }}
+            <ShellToolbarItems>
+              {{#if this.canCapture}}
+                <RailAction
+                  @icon={{Camera}}
+                  @label="New at a cafe"
+                  @push={{if (inStrip shell.chrome) false true}}
+                  {{on "click" this.capture.start}}
+                />
+              {{/if}}
+              {{#if (inStrip shell.chrome)}}
+                <RailTabs
+                  @label="Sections"
+                  @value={{this.section}}
+                  @onValueChange={{this.toSection}}
+                  as |tabs|
+                >
+                  {{#each this.content as |item|}}
+                    <tabs.Tab
+                      @value={{item.route}}
+                      @icon={{item.icon}}
+                      @label={{item.label}}
+                    />
+                  {{/each}}
+                </RailTabs>
+              {{/if}}
+            </ShellToolbarItems>
+            {{! The camera stays in its place while the menu is open. }}
+            {{#if this.canCapture}}
+              <ShellMenuItems>
+                <RailAction
+                  @icon={{Camera}}
+                  @label="New at a cafe"
+                  @push={{false}}
+                  {{on "click" this.capture.start}}
+                />
+              </ShellMenuItems>
+            {{/if}}
+          {{/if}}
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
               {{! With a rail or floating controls, the menu button is there. }}
