@@ -1,6 +1,6 @@
 import Service from '@ember/service';
 import { tracked } from '@glimmer/tracking';
-import { registerDestructor } from '@ember/destroyable';
+import { isDestroyed, registerDestructor } from '@ember/destroyable';
 import type Owner from '@ember/owner';
 
 /**
@@ -75,6 +75,14 @@ export interface RailNumbers {
   [name: string]: string;
 }
 
+/** Where the rail is on the page, for the readout: left, top, width and height. */
+function railAt(): string {
+  const rail = document.querySelector('[data-testid="studio-rail"]');
+  if (!rail) return 'none';
+  const r = rail.getBoundingClientRect();
+  return `x ${Math.round(r.left)}, y ${Math.round(r.top)}, ${Math.round(r.width)} × ${Math.round(r.height)}`;
+}
+
 /** Whether the studio shows the rail, and where a page puts its actions in it. */
 export default class StudioRailService extends Service {
   @tracked on = false;
@@ -82,6 +90,9 @@ export default class StudioRailService extends Service {
   @tracked debug = false;
   @tracked numbers: RailNumbers = {};
   mode: RailMode = 'auto';
+  /** Fills the readout of ?rail=debug. */
+  read: (s: CSSStyleDeclaration, strip: number, installed: boolean) => void =
+    () => {};
 
   constructor(owner: Owner) {
     super(owner);
@@ -112,8 +123,6 @@ export default class StudioRailService extends Service {
     document.body.append(probe);
     const check = () => {
       const s = getComputedStyle(probe);
-      const left = parseFloat(s.paddingLeft) || 0;
-      const right = parseFloat(s.paddingRight) || 0;
       const installed =
         matchMedia('(display-mode: standalone)').matches ||
         (navigator as { standalone?: boolean }).standalone === true;
@@ -129,20 +138,29 @@ export default class StudioRailService extends Service {
       const root = document.documentElement.style;
       root.setProperty('--studio-rail', `${strip || 84}px`);
       root.setProperty('--studio-rail-left', `${innerWidth}px`);
+      // The rail renders after `on` changes, so the readout looks again a moment later.
       if (this.debug)
-        this.numbers = {
-          mode: this.mode,
-          strip: `${strip}`,
-          rail: `${this.on}`,
-          window: `${innerWidth} × ${innerHeight}`,
-          client: `${document.documentElement.clientWidth} × ${document.documentElement.clientHeight}`,
-          visual: `${visualViewport?.width ?? '?'} × ${visualViewport?.height ?? '?'}`,
-          screen: `${screen.width} × ${screen.height}`,
-          safe: `top ${s.paddingTop} right ${right} bottom ${s.paddingBottom} left ${left}`,
-          pointer: matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine',
-          app: installed ? 'installed' : 'browser',
-          agent: navigator.userAgent,
-        };
+        setTimeout(() => {
+          if (!isDestroyed(this)) this.read(s, strip, installed);
+        }, 300);
+    };
+    this.read = (s: CSSStyleDeclaration, strip: number, installed: boolean) => {
+      this.numbers = {
+        mode: this.mode,
+        strip: `${strip}`,
+        rail: `${this.on}`,
+        'rail at': railAt(),
+        turned: `${screen.orientation?.angle ?? '?'}° ${screen.orientation?.type ?? ''}`,
+        scroll: `${document.documentElement.scrollWidth} wide`,
+        window: `${innerWidth} × ${innerHeight}`,
+        client: `${document.documentElement.clientWidth} × ${document.documentElement.clientHeight}`,
+        visual: `${visualViewport?.width ?? '?'} × ${visualViewport?.height ?? '?'}`,
+        screen: `${screen.width} × ${screen.height}`,
+        safe: `top ${s.paddingTop} right ${s.paddingRight} bottom ${s.paddingBottom} left ${s.paddingLeft}`,
+        pointer: matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine',
+        app: installed ? 'installed' : 'browser',
+        agent: navigator.userAgent,
+      };
     };
     check();
     window.addEventListener('resize', check);
