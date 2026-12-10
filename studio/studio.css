@@ -1970,6 +1970,26 @@ button.capture-phase {
   font-size: 0.875rem;
 }
 
+/* The Ask phase: a question of the Interviewer (studio/ask/registry.gts). */
+.capture-ask {
+  display: contents;
+}
+
+.capture-ask-photo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+}
+
+.capture-ask-photo img {
+  flex: none;
+  inline-size: 96px;
+  block-size: 120px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
 .capture-version {
   font-family: var(--font-mono);
   font-size: 0.75rem;
