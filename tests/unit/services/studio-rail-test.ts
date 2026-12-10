@@ -1,5 +1,6 @@
 import { module, test } from 'qunit';
 import {
+  canDrawInRail,
   duoView,
   isRailScreen,
   railLayout,
@@ -53,6 +54,15 @@ module('Unit | Service | studio-rail', function () {
       rail: false,
       fit: false,
     });
+  });
+
+  test('the rail is free to draw in when the page can see all of its width', function (assert) {
+    assert.false(
+      canDrawInRail(382, 466, false),
+      'Safari: its rail hides 84 px',
+    );
+    assert.true(canDrawInRail(466, 466, false), 'the app: nothing hidden');
+    assert.true(canDrawInRail(382, 466, true), 'the app says so itself');
   });
 
   test('the switch sets the rail by hand', function (assert) {

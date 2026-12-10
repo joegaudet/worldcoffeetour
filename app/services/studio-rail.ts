@@ -40,13 +40,30 @@ export function duoView(
  */
 export function railLayout(
   view: DuoView,
-  installed: boolean,
+  free: boolean,
   mode: RailMode,
 ): { rail: boolean; fit: boolean } {
   const closed = view === 'closed';
-  const rail = mode === 'auto' ? closed && installed : mode === 'on';
+  const rail = mode === 'auto' ? closed && free : mode === 'on';
   return { rail, fit: closed && !rail };
 }
+
+/**
+ * Whether the page can draw where the rail is. Safari makes the visible width
+ * (`innerWidth`, 382) smaller than the width the page lays out at (`clientWidth`, 466), because
+ * its own buttons cover the rest. The installed app shows the whole width. `installed` is the
+ * display mode, a second signal, as iOS does not always report it.
+ */
+export function canDrawInRail(
+  visibleWidth: number,
+  pageWidth: number,
+  installed: boolean,
+): boolean {
+  return installed || visibleWidth >= pageWidth - 4;
+}
+
+/** The width of the Duo's system rail, from the screenshots of the device. */
+export const RAIL_WIDTH = 84;
 
 export type RailMode = 'auto' | 'on' | 'off';
 
@@ -115,15 +132,36 @@ export default class StudioRailService extends Service {
       const s = getComputedStyle(probe);
       const left = parseFloat(s.paddingLeft) || 0;
       const right = parseFloat(s.paddingRight) || 0;
-      const installed = matchMedia('(display-mode: standalone)').matches;
+      const installed =
+        matchMedia('(display-mode: standalone)').matches ||
+        (navigator as { standalone?: boolean }).standalone === true;
       const view = duoView(
         screen.width,
         screen.height,
         document.documentElement.clientWidth,
       );
-      const layout = railLayout(view, installed, this.mode);
+      const free = canDrawInRail(
+        innerWidth,
+        document.documentElement.clientWidth,
+        installed,
+      );
+      const layout = railLayout(view, free, this.mode);
       this.on = layout.rail;
       this.fit = layout.fit;
+      // The system rail is the last 84 px of the screen, wherever the page ends: the app's page
+      // is 382 wide and draws past its edge, Safari's is 466 and its rail covers the rest.
+      const root = document.documentElement.style;
+      if (view === 'closed') {
+        const edge = Math.min(screen.width, screen.height) - RAIL_WIDTH;
+        root.setProperty('--studio-rail-left', `${edge}px`);
+        root.setProperty(
+          '--studio-pad',
+          `${Math.max(0, document.documentElement.clientWidth - edge)}px`,
+        );
+      } else {
+        root.removeProperty('--studio-rail-left');
+        root.removeProperty('--studio-pad');
+      }
       if (this.debug)
         this.numbers = {
           mode: this.mode,
