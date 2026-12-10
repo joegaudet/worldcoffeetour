@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover">
+<title>Duo Probe</title>
+<link rel="manifest" href="/duo-lab/lab.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html { background: #0a0a0a; color: #eee; font: 12px/1.35 ui-monospace, monospace; }
+  body { margin: 0; padding: calc(env(safe-area-inset-top) + 8px) 10px 60px; }
+  h1 { font: 700 16px -apple-system, sans-serif; margin: 6px 0; }
+  a { color: #7dd3fc; }
+  .marks { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; position: sticky; top: 0; background: #0a0a0a; padding: 6px 0; z-index: 2; }
+  .marks button { font: 600 13px -apple-system, sans-serif; color: #000; background: #d4a574; border: 0; border-radius: 8px; padding: 8px 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 2px 6px 2px 0; vertical-align: top; border-bottom: 1px solid #222; overflow-wrap: anywhere; }
+  td:first-child { color: #888; width: 46%; }
+  tr.na td:last-child { color: #555; }
+  tr.hot td { background: #14532d; }
+  h2 { font: 700 12px -apple-system, sans-serif; color: #d4a574; margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .06em; }
+  #changes { color: #8f8; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Duo Probe <small id="build"></small></h1>
+<p>Each value the page can read. A row goes green when it changes, and each change goes to the log. Tap a mark just before you do the thing, so the log shows what caused a change. <a href="/">back to the lab</a></p>
+<div class="marks">
+  <button data-mark="recording starts">Recording starts</button>
+  <button data-mark="recording stops">Recording stops</button>
+  <button data-mark="call or timer starts">Call / timer</button>
+  <button data-mark="turned">Turned</button>
+  <button data-mark="opened or closed">Opened / closed</button>
+  <button data-mark="other">Other</button>
+</div>
+<h2>Changes</h2>
+<div id="changes">none yet</div>
+<div id="tables"></div>
+<script>
+  const BUILD = 'probe-1';
+  document.getElementById('build').textContent = BUILD;
+  const post = (body) => fetch('/duo-lab/report', { method: 'POST', keepalive: true, body: JSON.stringify({ page: 'probe', build: BUILD, ...body }) }).catch(() => {});
+
+  // An env() value, read through a hidden element. The fallback is a number no real value has,
+  // so "not supported" shows as that.
+  const NONE = 7777;
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none';
+  document.body.append(holder);
+  const lengths = {};
+  const length = (label, css) => {
+    const el = document.createElement('div');
+    el.style.cssText = `position:absolute;height:0;width:${css}`;
+    holder.append(el);
+    lengths[label] = el;
+  };
+  const ENV = [];
+  for (const side of ['top', 'right', 'bottom', 'left']) ENV.push(`safe-area-inset-${side}`, `safe-area-max-inset-${side}`);
+  for (const part of ['width', 'height', 'top', 'right', 'bottom', 'left']) for (const cell of ['0 0', '1 0', '0 1']) ENV.push(`viewport-segment-${part} ${cell}`);
+  ENV.push('titlebar-area-x', 'titlebar-area-y', 'titlebar-area-width', 'titlebar-area-height', 'keyboard-inset-top', 'keyboard-inset-right', 'keyboard-inset-bottom', 'keyboard-inset-left', 'keyboard-inset-width', 'keyboard-inset-height');
+  for (const name of ENV) length(`env(${name})`, `env(${name}, ${NONE}px)`);
+  for (const unit of ['vw', 'svw', 'lvw', 'dvw']) length(`100${unit}`, `100${unit}`);
+  const heights = {};
+  for (const unit of ['vh', 'svh', 'lvh', 'dvh']) { const el = document.createElement('div'); el.style.cssText = `position:absolute;width:0;height:100${unit}`; holder.append(el); heights[`100${unit}`] = el; }
+  const fixedBox = document.createElement('div');
+  fixedBox.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
+  document.body.append(fixedBox);
+
+  const MEDIA = ['(display-mode: standalone)', '(display-mode: fullscreen)', '(display-mode: minimal-ui)', '(display-mode: browser)', '(orientation: portrait)', '(orientation: landscape)',
+    '(device-posture: continuous)', '(device-posture: folded)', '(horizontal-viewport-segments: 1)', '(horizontal-viewport-segments: 2)', '(vertical-viewport-segments: 1)', '(vertical-viewport-segments: 2)',
+    '(hover: hover)', '(pointer: coarse)', '(pointer: fine)', '(prefers-reduced-transparency: reduce)', '(dynamic-range: high)'];
+  const rects = (list) => (list ? [...list].map((r) => [r.x, r.y, r.width, r.height].map(Math.round).join(',')).join(' | ') || 'empty' : 'no API');
+  const safe = (fn) => { try { const v = fn(); return v === undefined ? 'undefined' : v === null ? 'null' : String(v); } catch (e) { return `error: ${e.message}`; } };
+
+  const read = () => {
+    const v = visualViewport, d = document.documentElement, f = fixedBox.getBoundingClientRect();
+    const groups = { 'Sizes': {}, 'CSS env()': {}, 'CSS units': {}, 'Fold and posture APIs': {}, 'Media queries that match': {}, 'Other': {} };
+    Object.assign(groups['Sizes'], {
+      'inner': `${innerWidth} × ${innerHeight}`, 'outer': `${outerWidth} × ${outerHeight}`,
+      'screen': `${screen.width} × ${screen.height}`, 'screen.avail': `${screen.availWidth} × ${screen.availHeight}`,
+      'screen.availLeft/Top': safe(() => `${screen.availLeft}, ${screen.availTop}`),
+      'client': `${d.clientWidth} × ${d.clientHeight}`, 'scroll size': `${d.scrollWidth} × ${d.scrollHeight}`,
+      'visualViewport': `${Math.round(v.width)} × ${Math.round(v.height)} at ${Math.round(v.offsetLeft)},${Math.round(v.offsetTop)} scale ${v.scale.toFixed(3)}`,
+      'visualViewport.page': `${Math.round(v.pageLeft)}, ${Math.round(v.pageTop)}`,
+      'fixed inset:0 box': [f.left, f.top, f.width, f.height].map(Math.round).join(','),
+      'screenX/Y': `${window.screenX}, ${window.screenY}`, 'screenLeft/Top': `${window.screenLeft}, ${window.screenTop}`,
+      'devicePixelRatio': devicePixelRatio,
+      'orientation': safe(() => `${screen.orientation.angle}° ${screen.orientation.type}`), 'window.orientation': safe(() => window.orientation),
+    });
+    for (const [label, el] of Object.entries(lengths)) {
+      const px = Math.round(el.getBoundingClientRect().width * 100) / 100;
+      (label.startsWith('env') ? groups['CSS env()'] : groups['CSS units'])[label] = px === NONE ? 'not supported' : `${px}px`;
+    }
+    for (const [label, el] of Object.entries(heights)) groups['CSS units'][label] = `${Math.round(el.getBoundingClientRect().height * 100) / 100}px`;
+    Object.assign(groups['Fold and posture APIs'], {
+      'navigator.devicePosture.type': safe(() => navigator.devicePosture.type),
+      'window.viewport.segments': safe(() => rects(window.viewport && window.viewport.segments)),
+      'visualViewport.segments': safe(() => rects(visualViewport.segments)),
+      'window.getWindowSegments()': safe(() => rects(window.getWindowSegments && window.getWindowSegments())),
+      'windowControlsOverlay': safe(() => { const o = navigator.windowControlsOverlay; if (!o) return 'no API'; const r = o.getTitlebarAreaRect(); return `visible ${o.visible} ${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`; }),
+      'virtualKeyboard.boundingRect': safe(() => { const r = navigator.virtualKeyboard && navigator.virtualKeyboard.boundingRect; return r ? [r.x, r.y, r.width, r.height].map(Math.round).join(',') : 'no API'; }),
+      'window.isExtended (screens)': safe(() => screen.isExtended),
+    });
+    groups['Media queries that match']['matches'] = MEDIA.filter((m) => matchMedia(m).matches).join('  ') || 'none';
+    Object.assign(groups['Other'], {
+      'standalone': safe(() => navigator.standalone), 'visibility': document.visibilityState, 'has focus': document.hasFocus(),
+      'maxTouchPoints': navigator.maxTouchPoints, 'agent': navigator.userAgent,
+    });
+    return groups;
+  };
+
+  let last = {}, count = 0, mark = 'start';
+  const flat = (g) => Object.fromEntries(Object.values(g).flatMap((o) => Object.entries(o)));
+  const draw = (groups, hot) => {
+    document.getElementById('tables').innerHTML = Object.entries(groups).map(([title, rows]) =>
+      `<h2>${title}</h2><table>${Object.entries(rows).map(([k, val]) => `<tr class="${hot.has(k) ? 'hot' : ''} ${/not supported|no API|undefined|error/.test(val) ? 'na' : ''}"><td>${k}</td><td>${val}</td></tr>`).join('')}</table>`).join('');
+  };
+  const everHot = new Set();
+  const tick = (why) => {
+    const groups = read(), now = flat(groups);
+    const diff = Object.keys(now).filter((k) => last[k] !== undefined && last[k] !== now[k]);
+    if (!Object.keys(last).length) post({ why: 'first', mark, values: now });
+    if (diff.length) {
+      count++;
+      for (const k of diff) everHot.add(k);
+      const lines = diff.map((k) => `${k}: ${last[k]} → ${now[k]}`);
+      const box = document.getElementById('changes');
+      box.textContent = `${count}. after "${mark}" (${why})\n  ${lines.join('\n  ')}\n` + (count === 1 ? '' : box.textContent);
+      post({ why, mark, changed: Object.fromEntries(diff.map((k) => [k, { from: last[k], to: now[k] }])) });
+    }
+    last = now;
+    draw(groups, everHot);
+  };
+  for (const b of document.querySelectorAll('[data-mark]')) b.addEventListener('click', () => { mark = b.dataset.mark; post({ why: 'mark', mark, values: flat(read()) }); b.style.background = '#4ade80'; setTimeout(() => { b.style.background = ''; }, 500); });
+  // Each event that can say the system changed something, and a look every 0.3 s for what has no event.
+  for (const type of ['resize', 'orientationchange', 'pageshow', 'focus', 'blur']) addEventListener(type, () => tick(type));
+  for (const type of ['resize', 'scroll']) visualViewport.addEventListener(type, () => tick(`visualViewport ${type}`));
+  document.addEventListener('visibilitychange', () => tick('visibilitychange'));
+  safe(() => navigator.devicePosture.addEventListener('change', () => tick('devicePosture change')));
+  safe(() => screen.orientation.addEventListener('change', () => tick('orientation change')));
+  safe(() => navigator.windowControlsOverlay.addEventListener('geometrychange', () => tick('geometrychange')));
+  addEventListener('error', (e) => post({ why: 'error', message: e.message, line: e.lineno }));
+  setInterval(() => tick('watch'), 300);
+  tick('load');
+</script>
+</body>
+</html>
