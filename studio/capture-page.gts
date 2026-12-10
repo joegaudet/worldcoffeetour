@@ -306,6 +306,10 @@ export default class CapturePage extends Component<Signature> {
   micLabels = MIC_LABELS;
   /** What Joe said last in the Ask phase. */
   @tracked said = '';
+  /** "What you liked" shows in place of the question. */
+  @tracked showLiked = false;
+  /** The ids of the likes that Joe dropped: the polish does not use them. */
+  @tracked dropped: string[] = [];
 
   // The page keeps its own copy of the post: the template keys it by post id (capture.gts).
   constructor(owner: Owner, args: Signature['Args']) {
@@ -718,8 +722,55 @@ export default class CapturePage extends Component<Signature> {
       for (const call of turn.toolCalls)
         if (call.name === 'record_like' && isLike(call.result))
           byId.set(call.result.id, call.result);
-    return [...byId.values()];
+    return [...byId.values()].filter((l) => !this.dropped.includes(l.id));
   }
+
+  /** The likes of "What you liked": how Joe gave each one, and its photo. */
+  get likedItems() {
+    const photoOf = photosOf(this.post.photos);
+    return this.likes.map((like) => {
+      const photo = like.photoId ? photoOf(like.photoId) : undefined;
+      const how = like.via === 'tap' ? 'TAPPED' : 'SAID';
+      return {
+        ...like,
+        src: photo?.src ?? null,
+        mark: photo ? `${how} · ${photo.name.toUpperCase()}` : how,
+      };
+    });
+  }
+
+  dropLike = (id: string) => (this.dropped = [...this.dropped, id]);
+
+  /** The Interviewer answered with no new question: it has no more to ask. */
+  get interviewerDone(): boolean {
+    const last = this.session?.lastTurn;
+    return (
+      this.questions.length > 0 &&
+      last?.author === 'agent' &&
+      last.state === 'done' &&
+      !last.messages.some((m) =>
+        m.parts.some((p) => p.type === 'ui' && asQuestion(p.spec)),
+      )
+    );
+  }
+
+  get canAskMore(): boolean {
+    return this.questions.length < MAX_QUESTIONS;
+  }
+
+  get isLikedView(): boolean {
+    return this.phase === 'ask' && this.showLiked;
+  }
+
+  get isQuestionView(): boolean {
+    return this.phase === 'ask' && !this.showLiked;
+  }
+
+  /** One more question, after "What you liked". */
+  oneMore = () => {
+    this.showLiked = false;
+    void this.session?.send('One more question.');
+  };
 
   /** What the polish gets from the interview. */
   get interview(): Interview {
@@ -753,7 +804,7 @@ export default class CapturePage extends Component<Signature> {
 
   /** The open mic shows in Talk and Ask when the draft has an interview. */
   get hasOpenMic(): boolean {
-    return Boolean(this.mic) && (this.phase === 'talk' || this.phase === 'ask');
+    return Boolean(this.mic) && (this.phase === 'talk' || this.isQuestionView);
   }
 
   get listening(): boolean {
@@ -771,15 +822,19 @@ export default class CapturePage extends Component<Signature> {
   }
 
   get nextLabel(): string {
-    return this.questions.length < MAX_QUESTIONS ? 'Next question' : 'Next';
+    return this.canAskMore && !this.interviewerDone
+      ? 'Next question'
+      : 'What you liked';
   }
 
   /** Skip: the copy now, from the takes and the likes so far. */
   skip = () => void this.runPolish();
 
   nextQuestion = () => {
-    if (this.questions.length >= MAX_QUESTIONS) return this.skip();
-    void this.session?.send('Next question.');
+    if (this.nextLabel === 'Next question')
+      return void this.session?.send('Next question.');
+    this.showLiked = true;
+    this.mic?.cancel();
   };
 
   /** A spoken direction: its text, then a new version. The audio is not a take. */
@@ -928,8 +983,9 @@ export default class CapturePage extends Component<Signature> {
     return this.phase === 'direct';
   }
 
+  /** The hold mic: Talk with no interview, and Direct. Ask has the open mic only. */
   get hasMic() {
-    return this.phase !== 'suggest';
+    return this.phase !== 'suggest' && this.phase !== 'ask';
   }
 
   get quick() {
@@ -991,13 +1047,27 @@ export default class CapturePage extends Component<Signature> {
   };
 
   get edits() {
-    return (this.polish?.edits ?? []).map((e, i) => ({
-      ...e,
-      i,
-      n: i + 1,
-      rejected: this.rejected.includes(i),
-    }));
+    const photoOf = photosOf(this.post.photos);
+    return (this.polish?.edits ?? []).map((e, i) => {
+      const photo = e.photoId ? photoOf(e.photoId) : undefined;
+      return {
+        ...e,
+        i,
+        n: i + 1,
+        rejected: this.rejected.includes(i),
+        /** A line from an answer of the Ask phase: "ASK · CORTADO". */
+        ask: e.source === 'ask',
+        mark: photo ? `ASK · ${photo.name.toUpperCase()}` : 'ASK',
+      };
+    });
   }
+
+  /** Takes out a line that came from an answer, and drops its like. */
+  dropEdit = (i: number) => {
+    const likeId = this.polish?.edits[i]?.likeId;
+    this.reject(i);
+    if (likeId) this.dropLike(likeId);
+  };
 
   /** The failed checks and the tone notes of the polish. */
   get notes(): string[] {
@@ -1487,7 +1557,7 @@ export default class CapturePage extends Component<Signature> {
               <h2 class="capture-title">How should it change?</h2>
             {{/if}}
 
-            {{#if this.isAskPhase}}
+            {{#if this.isQuestionView}}
               {{#if this.session}}
                 <Livery
                   @livery={{this.livery}}
@@ -1528,6 +1598,32 @@ export default class CapturePage extends Component<Signature> {
                   data-testid="capture-said"
                 >“{{this.said}}”</p>
               {{/if}}
+            {{else if this.isLikedView}}
+              <h2 class="capture-title">What you liked</h2>
+              <p class="capture-note">Only these and your takes go into the
+                copy.</p>
+              <ul
+                class="capture-edits capture-liked"
+                data-testid="capture-liked"
+              >
+                {{#each this.likedItems key="id" as |like|}}
+                  <li>
+                    <span class="capture-like">
+                      {{#if like.src}}<img src={{like.src}} alt="" />{{/if}}
+                      <span class="capture-like-text">
+                        <span>{{like.text}}</span>
+                        <span class="capture-version">{{like.mark}}</span>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      class="text-button"
+                      aria-label="Drop {{like.text}}"
+                      {{on "click" (fn this.dropLike like.id)}}
+                    ><Icon @icon={{X}} />Drop</button>
+                  </li>
+                {{/each}}
+              </ul>
             {{/if}}
 
             {{#if this.hasOpenMic}}
@@ -1646,7 +1742,7 @@ export default class CapturePage extends Component<Signature> {
               </div>
             {{/if}}
 
-            {{#if this.isAskPhase}}
+            {{#if this.isQuestionView}}
               {{#if this.question}}
                 <p
                   class="capture-eyebrow capture-ask-count"
@@ -1666,6 +1762,21 @@ export default class CapturePage extends Component<Signature> {
                   disabled={{this.polishing}}
                   {{on "click" this.nextQuestion}}
                 ><Icon @icon={{ArrowRight}} />{{this.nextLabel}}</button>
+              </div>
+            {{else if this.isLikedView}}
+              <div class="capture-actions">
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  disabled={{if this.canAskMore false true}}
+                  {{on "click" this.oneMore}}
+                ><Icon @icon={{MessageSquare}} />One more</button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  disabled={{this.polishing}}
+                  {{on "click" this.runPolish}}
+                ><Icon @icon={{Sparkles}} />Suggest a caption and story</button>
               </div>
             {{/if}}
 
@@ -1805,16 +1916,30 @@ export default class CapturePage extends Component<Signature> {
                 <ul class="capture-edits" data-testid="capture-edits">
                   {{#each this.edits as |e|}}
                     <li class={{if e.rejected "is-rejected"}}>
-                      <span><s>{{e.before}}</s> → {{e.after}}</span>
-                      {{#if e.revertible}}
+                      {{#if e.ask}}
+                        <span><span class="capture-version">{{e.mark}}</span>
+                          +
+                          {{e.after}}</span>
                         {{#unless e.rejected}}
                           <button
                             type="button"
                             class="text-button"
-                            aria-label="Reject edit {{e.n}}"
-                            {{on "click" (fn this.reject e.i)}}
-                          ><Icon @icon={{Undo2}} />Keep</button>
+                            aria-label="Drop edit {{e.n}}"
+                            {{on "click" (fn this.dropEdit e.i)}}
+                          ><Icon @icon={{X}} />Drop</button>
                         {{/unless}}
+                      {{else}}
+                        <span><s>{{e.before}}</s> → {{e.after}}</span>
+                        {{#if e.revertible}}
+                          {{#unless e.rejected}}
+                            <button
+                              type="button"
+                              class="text-button"
+                              aria-label="Reject edit {{e.n}}"
+                              {{on "click" (fn this.reject e.i)}}
+                            ><Icon @icon={{Undo2}} />Keep</button>
+                          {{/unless}}
+                        {{/if}}
                       {{/if}}
                     </li>
                   {{/each}}

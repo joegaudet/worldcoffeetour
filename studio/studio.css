@@ -2016,6 +2016,34 @@ button.capture-phase {
   outline-offset: 4px;
 }
 
+/* What you liked: each like with its photo and how Joe gave it. */
+.capture-liked li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 0.75rem;
+  background: var(--cap-card);
+}
+
+.capture-like {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.capture-like img {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.capture-like-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .capture-ask-count {
   margin: 0;
 }

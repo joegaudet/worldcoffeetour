@@ -322,7 +322,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     assert.false(mic.open, 'a tap on the mic closes it');
   });
 
-  test('Next question asks for the next one; after the third, Next goes to Suggest', async function (assert) {
+  test('Next question asks for the next one; after the third, What you liked, then Suggest', async function (assert) {
     const { page, connection, polishes } = await setup();
     await page.askMe();
     await connection.agentTurn(question(1, 'And the cortado itself?'));
@@ -332,10 +332,132 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     await connection.agentTurn(question(3, 'The guy at the bar was…?'));
     await page.question.should.equal('The guy at the bar was…?');
     await page.askCount.should.equal('Question 3 of 3');
-    await page.next();
+    await page.whatYouLiked();
+    await page.suggest();
     await settled();
     await page.phase.should.equal('Suggest');
     assert.deepEqual(polishes[0]?.interview, { likes: [], asked: 3 });
+  });
+
+  test('when the Interviewer is done, What you liked lists each like with Drop; the polish gets the kept ones', async function (assert) {
+    const { page, connection, mic, polishes } = await setup({
+      said: ['The milk was really silky.'],
+    });
+    await page.askMe();
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await page.tapChip('The rosetta');
+    await page.talk();
+    await mic.pause();
+    const tapped: Like = {
+      id: 'l1',
+      kind: 'like',
+      text: 'The rosetta',
+      photoId: 'p1',
+      via: 'tap',
+    };
+    const said: Like = {
+      id: 'l2',
+      kind: 'like',
+      text: 'The milk was really silky.',
+      photoId: 'p1',
+      via: 'said',
+    };
+    await connection.resource(recorded('a1', tapped), recorded('a1', said));
+    await connection.agentTurn({
+      id: 'a2',
+      by: 'interviewer',
+      parent: 'a1',
+      text: 'That is all I need.',
+    });
+    await page.whatYouLiked();
+    await page.heading.should.equal('What you liked');
+    await page.liked.should.deep.equal([
+      'The rosetta TAPPED · CORTADO',
+      'The milk was really silky. SAID · CORTADO',
+    ]);
+    await page.listening.should.equal(false);
+    await page.dropLike('The rosetta');
+    await page.liked.should.deep.equal([
+      'The milk was really silky. SAID · CORTADO',
+    ]);
+    await page.suggest();
+    await settled();
+    await page.phase.should.equal('Suggest');
+    assert.deepEqual(polishes[0]?.interview, { likes: [said], asked: 1 });
+  });
+
+  test('One more asks the Interviewer for another question', async function (assert) {
+    const { page, connection } = await setup();
+    await page.askMe();
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await connection.agentTurn({
+      id: 'a2',
+      by: 'interviewer',
+      parent: 'a1',
+      text: 'That is all I need.',
+    });
+    await page.whatYouLiked();
+    await page.oneMore();
+    assert.deepEqual(messages(connection), ['Ask me.', 'One more question.']);
+    await connection.agentTurn(question(3, 'The room?'));
+    await page.question.should.equal('The room?');
+  });
+
+  test('Suggest marks each line from an answer with ASK and its photo; Drop takes the line out and drops the like', async function (assert) {
+    const like: Like = {
+      id: 'l1',
+      kind: 'like',
+      text: 'Silky milk',
+      photoId: 'p1',
+      via: 'tap',
+    };
+    const marked: PolishAnswer = {
+      ...polished,
+      caption: 'Metropolis. The milk was silky. #worldcoffeetour',
+      edits: [
+        {
+          kind: 'speech',
+          before: 'So this is Metropolis',
+          after: 'Metropolis',
+          reason: 'filler',
+          revertible: true,
+          source: 'talk',
+          likeId: null,
+          photoId: null,
+        },
+        {
+          kind: 'ask',
+          before: '',
+          after: ' The milk was silky.',
+          reason: 'a like',
+          revertible: true,
+          source: 'ask',
+          likeId: 'l1',
+          photoId: 'p1',
+        },
+      ],
+    };
+    const { page, connection, polishes } = await setup({
+      polish: () => Promise.resolve(marked),
+    });
+    await page.askMe();
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await connection.resource(recorded('a1', like));
+    await page.skip();
+    await settled();
+    await page.edits.should.deep.equal([
+      'So this is Metropolis → Metropolis Keep',
+      'ASK · CORTADO + The milk was silky. Drop',
+    ]);
+    await page.dropEdit(2);
+    assert.strictEqual(
+      await page.value('Caption'),
+      'Metropolis. #worldcoffeetour',
+    );
+    await page.giveDirection();
+    await page.direct('Shorter');
+    await settled();
+    assert.deepEqual(polishes[1]?.interview?.likes, []);
   });
 
   test('Next in Talk goes straight to Suggest', async function (assert) {

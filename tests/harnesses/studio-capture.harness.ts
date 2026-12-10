@@ -204,6 +204,51 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: 'Next question' })).click();
     }
 
+    /** The title of the screen (the first heading of level 2). */
+    async heading(): Promise<string> {
+      return (
+        await this.#q(role('heading', { level: 2 }))
+          .first()
+          .text()
+      ).trim();
+    }
+
+    async whatYouLiked(): Promise<void> {
+      await this.#q(role('button', { name: 'What you liked' })).click();
+    }
+
+    /** The likes of "What you liked": "text MARK · PHOTO". */
+    async liked(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [testId('capture-liked')]).texts()
+      ).map((t) =>
+        t
+          .replace(/\s+/g, ' ')
+          .replace(/ Drop$/, '')
+          .trim(),
+      );
+    }
+
+    async dropLike(text: string): Promise<void> {
+      await this.#q(role('button', { name: `Drop ${text}` })).click();
+    }
+
+    async oneMore(): Promise<void> {
+      await this.#q(role('button', { name: 'One more' })).click();
+    }
+
+    /** "Suggest a caption and story". */
+    async suggest(): Promise<void> {
+      await this.#q(
+        role('button', { name: 'Suggest a caption and story' }),
+      ).click();
+    }
+
+    /** Drops the line of an edit that came from an answer (Suggest). */
+    async dropEdit(n: number): Promise<void> {
+      await this.#q(role('button', { name: `Drop edit ${n}` })).click();
+    }
+
     async giveDirection(): Promise<void> {
       await this.#q(role('button', { name: 'Give direction' })).click();
     }
