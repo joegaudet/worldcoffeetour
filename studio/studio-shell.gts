@@ -136,6 +136,7 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
+        @fullscreen={{this.rail.on}}
         class="studio {{if this.rail.on 'has-rail'}}"
         data-rail-side={{if this.rail.on this.rail.side}}
         data-testid="studio-shell"

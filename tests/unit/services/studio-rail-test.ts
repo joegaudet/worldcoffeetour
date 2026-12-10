@@ -71,12 +71,20 @@ module('Unit | Service | studio-rail | the switch', function () {
     });
   });
 
-  test('the strip is on the left only with the phone turned 90°', function (assert) {
-    // Measured on the Duo: closed at 90° the strip is on the camera side, at the left.
-    assert.strictEqual(railSide(90), 'left');
-    assert.strictEqual(railSide(270), 'right');
-    assert.strictEqual(railSide(0), 'right');
-    assert.strictEqual(railSide(undefined), 'right');
+  test('the strip is on the left only in landscape with the phone turned 90°', function (assert) {
+    // Measured on the Duo: closed landscape at 90° has the strip on the camera side, at the left.
+    assert.strictEqual(railSide(90, true), 'left');
+    assert.strictEqual(railSide(270, true), 'right');
+    // The installed app gives 90° in the closed portrait view too, with the strip at the right.
+    assert.strictEqual(railSide(90, false), 'right');
+    assert.strictEqual(railSide(undefined, false), 'right');
+  });
+
+  test('open in landscape, the strip is 84 px; open in portrait there is none', function (assert) {
+    // Open landscape in the app: the page is 867 × 669 on a 951 px wide inner screen.
+    assert.strictEqual(railStrip(466, 678, 867, 669), 84);
+    // Open portrait in the app: the page is 669 × 951, with no strip.
+    assert.strictEqual(railStrip(466, 678, 669, 951), 0);
   });
 
   test('?rail=debug shows the readout and keeps the switch', function (assert) {
