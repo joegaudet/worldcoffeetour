@@ -3,12 +3,65 @@
  * Joinery lays out the shell by data attributes.
  */
 
+/*
+ * The outer screen of the iPhone Duo puts the system controls in a rail at the side, and Safari
+ * 27 fills the rail with the page background: no page draws there yet. A gradient cannot fill
+ * it, so the studio has a plain background in the color of its bar and pages, and the rail
+ * looks like part of the layout. The capture is dark in each theme.
+ */
+html:has(.studio),
+html:has(.studio) body {
+  background: var(--background);
+
+  /* No bounce past the top or the bottom: an installed app on iOS stretched the top bar. */
+  overscroll-behavior: none;
+}
+
+html:has(.capture),
+html:has(.capture) body {
+  background: #0a0a0a;
+}
+
 /* As an app on the phone, the page runs under the status bar and over the home bar: keep the
    studio inside the safe area. The values are 0 in a browser tab. */
 .studio {
   box-sizing: border-box;
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+/* An icon in a button of the capture, the calendar or the photos: beside its words, at their size. */
+:is(
+    .pill-button,
+    .text-button,
+    .glass-button,
+    .round-button,
+    .capture-group-button,
+    .capture-quick-button,
+    .capture-close,
+    .calendar-arrow,
+    .calendar-today,
+    .studio-photo-tool
+  )
+  > svg {
+  flex: none;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+}
+
+:is(
+  .pill-button,
+  .text-button,
+  .glass-button,
+  .capture-group-button,
+  .capture-quick-button,
+  .calendar-today,
+  .studio-photo-tool
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
 }
 
 /* The sidebar (Joinery): the logo stamp, the brand, the comment badge and the user. */
@@ -51,13 +104,84 @@
   margin-inline-start: auto;
 }
 
-/* The sidebar trigger above the page: it collapses the sidebar, or opens it on a phone. */
+/*
+ * The top bar: the sidebar trigger and the wordmark, then the breadcrumbs of the page. It stays
+ * at the top. On a phone the crumbs are a second row; on a wide screen they join the first.
+ */
 .studio-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding-top: env(safe-area-inset-top, 0);
+  border-bottom: 1px solid var(--glass-line);
+  background: var(--glass-strong);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+
+.studio-topbar-row {
   display: flex;
   align-items: center;
-  height: 2.75rem;
-  padding: 0 0.75rem;
-  box-sizing: border-box;
+  gap: 0.5rem;
+  min-width: 0;
+  height: 3.5rem;
+  padding: 0 0.5rem 0 0.25rem;
+}
+
+.studio-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.studio-wordmark-stamp {
+  flex: none;
+  width: 1.85rem;
+  height: 1.85rem;
+}
+
+.studio-wordmark-name {
+  font: 700 1rem/1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.studio-wordmark-tag {
+  padding: 0.2rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: 999px;
+  color: var(--primary);
+  font: 600 0.625rem/1 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.studio-topbar-crumbs {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--glass-line);
+  white-space: nowrap;
+}
+
+.studio-topbar-crumbs:empty {
+  display: none;
+}
+
+/* A wide screen, or a short one (the Duo outer screen in landscape is 368 px tall): one row. */
+@media (width >= 768px), (height <= 420px) {
+  .studio-topbar-crumbs {
+    flex: 1 1 auto;
+    padding: 0;
+    border-top: 0;
+  }
 }
 
 /* A studio page in the Joinery Page frame: the header, then the body. */
@@ -108,6 +232,8 @@
 .studio-grid {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .studio-grid .lt-grid {
@@ -440,7 +566,7 @@
 .viewfinder {
   position: absolute;
   inset: 0;
-  background: #000;
+  background: var(--cap-bg);
 }
 
 .viewfinder-video {
@@ -606,8 +732,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 2.9rem;
-  block-size: 2.9rem;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
   overflow: hidden;
   border-radius: 0.65rem;
   background: var(--cap-accent-soft);
@@ -835,6 +961,7 @@
 }
 
 .capture-talk.is-on .capture-mic {
+  position: relative;
   background: var(--cap-rec);
   color: #fff;
 }
@@ -894,9 +1021,26 @@
   padding: 0.9rem;
 }
 
-.capture-script-text {
-  margin: 0;
-  line-height: 1.6;
+/* The polished caption and story, and what a take said: boxes to edit. */
+.capture-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.capture-field textarea,
+.capture-transcript {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 0.6rem;
+  background: var(--cap-card);
+  color: var(--cap-fg);
+  font: 400 1rem/1.5 var(--font-sans);
+  resize: vertical;
 }
 
 .capture-takes,
@@ -920,6 +1064,7 @@
 }
 
 .capture-takes li {
+  flex-wrap: wrap;
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
   background: var(--cap-card);
@@ -1348,6 +1493,16 @@
   list-style: none;
 }
 
+.studio-post-card {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.studio-error {
+  margin: 0 0 0.75rem;
+  color: var(--destructive);
+}
+
 .studio-post-card-link {
   display: flex;
   gap: 0.75rem;
@@ -1592,4 +1747,759 @@
   .calendar-mark img {
     display: none;
   }
+}
+
+/* The menu as a sheet on a phone (Joinery's mobile sidebar): a near-solid panel over a dark
+   overlay, and larger text, so it reads over the page. */
+.jn-sidebar-mobile.jn-sidebar-mobile {
+  background: color-mix(in srgb, var(--background) 96%, transparent);
+  backdrop-filter: blur(24px) saturate(1.2);
+}
+
+.jn-sheet-overlay.jn-sheet-overlay {
+  background: rgb(0 0 0 / 60%);
+}
+
+.jn-sidebar-mobile .jn-sidebar-menu-button {
+  min-height: 2.75rem;
+  font-size: 1.0625rem;
+}
+
+.jn-sidebar-mobile .jn-sidebar-group-label {
+  font-size: 0.875rem;
+}
+
+/*
+ * The column resize grip: Lattice's handle is 8 px wide and shows only on hover, so a finger
+ * cannot find it. In the studio it is wider, and two short bars always show where to drag.
+ * While a drag runs (:active) or the grip has the focus, the bars are gold.
+ */
+.studio-grid .lt-resize-handle {
+  inline-size: 16px;
+  inset-inline-end: -8px;
+  z-index: 2;
+  opacity: 1;
+  background:
+    linear-gradient(var(--muted-foreground), var(--muted-foreground))
+      calc(50% - 2px) center / 2px 14px no-repeat,
+    linear-gradient(var(--muted-foreground), var(--muted-foreground))
+      calc(50% + 2px) center / 2px 14px no-repeat;
+}
+
+.studio-grid .lt-resize-handle:active,
+.studio-grid .lt-resize-handle:focus-visible {
+  background: linear-gradient(var(--primary), var(--primary)) center / 4px 100%
+    no-repeat;
+}
+
+@media (pointer: coarse) {
+  .studio-grid .lt-resize-handle {
+    inline-size: 24px;
+    inset-inline-end: -12px;
+  }
+}
+
+/* The icon buttons of a post: Edit, View, Archive, Delete (studio/post-actions.gts). */
+.studio-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+
+  /* On a card, under the link, at the end. */
+  justify-self: end;
+}
+
+.studio-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.studio-row-action:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.studio-row-action.is-danger {
+  color: color-mix(in srgb, var(--destructive), var(--foreground) 25%);
+}
+
+@media (pointer: coarse) {
+  .studio-row-action {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+}
+
+/* Remove on a shot in the tray: a small mark, with a 44 px tap area in the corner. */
+.capture-remove {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0.2rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.capture-remove-mark {
+  box-sizing: border-box;
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  padding: 0.3rem;
+  border: 1px solid rgb(243 220 194 / 35%);
+  border-radius: 50%;
+  background: rgb(10 10 10 / 85%);
+  fill: none;
+  stroke: var(--cap-fg);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.capture-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cap-cream);
+}
+
+/* The narration phases: Talk, Suggest, Direct. */
+.capture-phases {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-phase {
+  padding: 0.35rem 0.25rem;
+  border: 0;
+  background: none;
+  color: #7a7a7a;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+button.capture-phase {
+  cursor: pointer;
+  color: var(--cap-cream);
+}
+
+.capture-phase.is-current {
+  color: var(--cap-accent);
+}
+
+.capture-talk.is-small {
+  flex-direction: row;
+  padding: 0.9rem 1rem;
+}
+
+.capture-talk.is-small .capture-mic {
+  inline-size: 4rem;
+  block-size: 4rem;
+}
+
+.capture-talk.is-small .capture-wave {
+  display: none;
+}
+
+.capture-fillers {
+  flex: 1;
+  font-size: 0.8rem;
+  color: var(--cap-muted);
+}
+
+.capture-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-block-start: auto;
+}
+
+.capture-actions .pill-button {
+  flex: 1;
+}
+
+.capture-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.capture-quick-button {
+  min-block-size: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cap-fg);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.capture-quick-button[aria-pressed="true"] {
+  border-color: var(--cap-accent);
+  background: var(--cap-accent-soft);
+}
+
+.capture-direction {
+  align-self: flex-end;
+  max-inline-size: 85%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.9rem 0.9rem 0.25rem;
+  background: var(--cap-accent-soft);
+  color: var(--cap-cream);
+  font-size: 0.875rem;
+}
+
+/* The Ask phase: a question of the Interviewer (studio/ask/registry.gts). */
+.capture-ask {
+  display: contents;
+}
+
+/* The content box of the Foreman livery. */
+.foreman-livery.capture-ask > div {
+  display: contents;
+}
+
+/* The open mic: the VoiceButton of Foreman, drawn as the capture mic, with the mic icon. */
+.capture .capture-voice > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 6rem;
+  block-size: 6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cap-accent);
+  color: var(--cap-accent-ink);
+  font-size: 0;
+  cursor: pointer;
+}
+
+.capture .capture-voice > button::before {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  background: currentcolor;
+  content: "";
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.capture .capture-voice > button:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.capture .capture-voice > button:focus-visible {
+  outline: 2px solid var(--cap-cream);
+  outline-offset: 4px;
+}
+
+/* What you liked: each like with its photo and how Joe gave it. */
+.capture-liked li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 0.75rem;
+  background: var(--cap-card);
+}
+
+.capture-like {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.capture-like img {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.capture-like-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.capture-ask-count {
+  margin: 0;
+}
+
+.capture-talk.is-on .capture-voice > button {
+  background: var(--cap-rec);
+  color: #fff;
+}
+
+.capture-talk.is-on .capture-voice > button::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--cap-rec);
+  border-radius: 50%;
+  content: "";
+  animation: capture-ring 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+.capture-ask-photo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+}
+
+.capture-ask-photo img {
+  flex: none;
+  inline-size: 96px;
+  block-size: 120px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.capture-version {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--cap-muted);
+}
+
+/* The actions of the Post step, joined in one group (Joinery ButtonGroup). */
+.capture-group {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: 100%;
+  overflow: hidden;
+  border: 1px solid var(--cap-line);
+  border-radius: 1rem;
+}
+
+.capture-group-button {
+  flex: 1 1 auto;
+  min-block-size: 3rem;
+  padding: 0 1rem;
+  border: 0;
+  border-inline-start: 1px solid var(--cap-line);
+  background: var(--cap-card);
+  color: var(--cap-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.capture-group-button:first-child {
+  border-inline-start: 0;
+}
+
+.capture-group-button:disabled {
+  color: var(--cap-muted);
+  cursor: not-allowed;
+}
+
+.capture-group-button.is-primary {
+  flex-basis: 100%;
+  border-inline-start: 0;
+  border-block-end: 1px solid var(--cap-line);
+  background: var(--cap-accent);
+  color: var(--cap-accent-ink);
+}
+
+.capture-group-button.is-primary:disabled {
+  background: var(--cap-accent-soft);
+  color: var(--cap-cream);
+}
+
+.capture-group-button.is-danger {
+  color: #f08a8d;
+}
+
+.capture-group-button.is-primary + .capture-group-button {
+  border-inline-start: 0;
+}
+
+/*
+ * The rail of the iPhone Duo outer screen (studio-rail service): a column at the edge of the
+ * page, beside the strip of the system rail, with the menu and the actions of the page
+ * (studio-rail.ts says when). The installed app's page stops at the strip and nothing paints
+ * past it, so the column is fixed inside the page, and the page leaves room for it.
+ */
+.studio.has-rail {
+  --studio-rail: 4.5rem;
+
+  padding-inline-end: var(--studio-rail);
+}
+
+.studio.has-rail[data-rail-side="left"] {
+  padding-inline: var(--studio-rail) 0;
+}
+
+/* Outside the rail a group of actions is only a wrapper. */
+.studio-action-group {
+  display: contents;
+}
+
+/*
+ * The rail looks like the system's own buttons beside it: round glass buttons with only an
+ * icon, a group of them as one pill, and the main action at the bottom in the accent.
+ */
+.studio-rail {
+  --studio-rail-button: 3rem;
+
+  position: fixed;
+  inset-block: 0;
+  right: 0;
+  z-index: 20;
+  inline-size: var(--studio-rail);
+  border-inline-start: 1px solid var(--border);
+  background: var(--background);
+}
+
+.studio[data-rail-side="left"] .studio-rail {
+  right: auto;
+  left: 0;
+  border-inline: 0 1px solid var(--border);
+}
+
+.studio-rail-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  block-size: 100%;
+  box-sizing: border-box;
+  padding-block: calc(1rem + env(safe-area-inset-top))
+    calc(1rem + env(safe-area-inset-bottom));
+}
+
+.studio-rail-actions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.studio-rail .studio-rail-menu,
+.studio-rail-actions .jn-button {
+  justify-content: center;
+  inline-size: var(--studio-rail-button);
+  block-size: var(--studio-rail-button);
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  backdrop-filter: blur(18px) saturate(1.4);
+  color: var(--foreground);
+
+  /* The words stay the button's name; only the icon shows. */
+  font-size: 0;
+}
+
+.studio-rail .studio-rail-menu svg,
+.studio-rail-actions .jn-button svg {
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+}
+
+/* Only the icon: a label in an element of its own goes too (the bare words are size 0). */
+.studio-rail :is(.studio-rail-menu, .jn-button) > :not(svg) {
+  display: none;
+}
+
+/* The main action: the accent, at the bottom of the rail. */
+.studio-rail-actions .jn-button[data-variant="default"] {
+  order: 99;
+  margin-block-start: auto;
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* A group: one pill, its buttons stacked, with no circle of their own. */
+.studio-rail-actions :is(.studio-action-group, .jn-button-group) {
+  display: flex;
+  flex-direction: column;
+  inline-size: var(--studio-rail-button);
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.studio-rail-actions
+  :is(.studio-action-group, .jn-button-group)
+  :is(.jn-button, .jn-button:hover) {
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+/* The Instagram message shows over the page, not in the narrow rail. */
+.studio-rail-actions .studio-message:not(:empty) {
+  position: fixed;
+  inset-inline: calc(var(--studio-rail) + 1rem);
+  inset-block-end: calc(env(safe-area-inset-bottom) + 1rem);
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+/* The row buttons of a post: one joined group. */
+.studio-row-actions:has(.studio-row-action) {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.studio-row-action + .studio-row-action {
+  border-inline-start: 1px solid var(--border);
+  border-radius: 0;
+}
+
+/* Recording: the mic is a stop square, rings move out from it, and the bars follow the voice. */
+.capture-stop {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 0.4rem;
+  background: #fff;
+}
+
+.capture-talk.is-on .capture-mic::before,
+.capture-talk.is-on .capture-mic::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--cap-rec);
+  border-radius: 50%;
+  content: "";
+  animation: capture-ring 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+.capture-talk.is-on .capture-mic::after {
+  animation-delay: 0.8s;
+}
+
+@keyframes capture-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+.capture-talk.is-on .capture-wave .wave-bar {
+  background: var(--cap-rec);
+  block-size: calc(6px + var(--level, 0) * 30px * var(--k, 1));
+  opacity: 1;
+  animation: none;
+  transition: block-size 80ms linear;
+}
+
+.capture-talk.is-on .wave-bar:nth-child(odd) {
+  --k: 0.7;
+}
+
+.capture-talk.is-on .wave-bar:nth-child(3n) {
+  --k: 1;
+}
+
+.capture-talk.is-on .wave-bar:nth-child(4n + 1) {
+  --k: 0.45;
+}
+
+.capture-rec-dot {
+  animation: capture-blink 1s steps(1) infinite;
+}
+
+@keyframes capture-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Polishing: a spinner, the steps, and the caption and story still to come. */
+.capture-spinner {
+  flex: none;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: capture-spin 0.9s linear infinite;
+}
+
+.capture-spinner circle {
+  stroke: currentcolor;
+  opacity: 0.3;
+}
+
+.capture-spinner path {
+  stroke: currentcolor;
+}
+
+@keyframes capture-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.capture-polishing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem;
+}
+
+.capture-polishing-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.capture-polishing-clock {
+  font-family: var(--font-mono);
+  color: var(--cap-muted);
+}
+
+.capture-polishing-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: #7a7a7a;
+}
+
+.capture-polishing-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.capture-polishing-steps .is-done {
+  color: var(--cap-muted);
+}
+
+.capture-polishing-steps .is-now {
+  color: var(--cap-fg);
+}
+
+.capture-step-mark {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  color: var(--cap-accent);
+}
+
+.capture-step-wait {
+  box-sizing: border-box;
+  border: 2px solid var(--cap-line);
+  border-radius: 50%;
+}
+
+.capture-shimmer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.capture-shimmer span {
+  block-size: 0.75rem;
+  border-radius: 0.375rem;
+  background: linear-gradient(
+      90deg,
+      #1f1b17 0,
+      var(--cap-accent-soft) 50%,
+      #1f1b17 100%
+    )
+    0 0 / 400px 100%;
+  animation: capture-shimmer 1.4s linear infinite;
+}
+
+.capture-shimmer span:nth-child(2) {
+  inline-size: 80%;
+}
+
+.capture-shimmer span:nth-child(4) {
+  inline-size: 60%;
+}
+
+@keyframes capture-shimmer {
+  from {
+    background-position: -200px 0;
+  }
+
+  to {
+    background-position: 200px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-talk.is-on .capture-mic::before,
+  .capture-talk.is-on .capture-mic::after,
+  .capture-talk.is-on .capture-voice > button::after,
+  .capture-rec-dot,
+  .capture-spinner,
+  .capture-shimmer span {
+    animation: none;
+  }
+}
+
+/* The numbers of ?rail=debug: what the device tells the page about its screen and its rail. */
+.studio-rail-debug {
+  position: fixed;
+  inset-inline: 0.75rem;
+  inset-block-end: calc(env(safe-area-inset-bottom) + 0.75rem);
+  z-index: 50;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  font: 0.75rem/1.4 var(--font-mono, monospace);
+}
+
+.studio-rail-debug dt {
+  color: var(--muted-foreground);
+}
+
+.studio-rail-debug dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-rail-turn {
+  color: var(--muted-foreground);
+  font: 0.6875rem/1 var(--font-mono, monospace);
 }

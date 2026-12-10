@@ -1,10 +1,10 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
-import { LinkTo } from '@ember/routing';
 import { service } from '@ember/service';
 import type Owner from '@ember/owner';
-import { Breadcrumb, Button } from '@ember-joinery/ember';
+import { Button, Icon } from '@ember-joinery/ember';
+import StudioCrumbs from './studio-crumbs';
 import { SchemaForm } from '@ember-formwright/json-schema';
 import { MeridianMap } from '@meridian-ts/ember';
 import { defineMeridian } from '@meridian-ts/core';
@@ -15,6 +15,7 @@ import type ThemeService from '../app/services/theme';
 import { loadMapLib } from '../app/utils/map-lib';
 import type { CafeDetail, CafeInput } from '../server/posts-store';
 import type { CafeResult } from './types';
+import { X } from './icons';
 
 interface Signature {
   Args: {
@@ -31,6 +32,8 @@ interface Pin {
 }
 
 type Model = Record<string, unknown>;
+
+const CAFES = [{ label: 'Cafes', route: 'studio.cafes' }];
 
 /** The form has the cafe fields of app/schema/cafe.json. The map and the coordinates set the pin. */
 const formFields: Record<string, unknown> = { ...cafeSchema.properties };
@@ -167,17 +170,7 @@ export default class CafePage extends Component<Signature> {
   <template>
     <article class="studio-post" data-testid="studio-cafe">
       <header class="studio-post-head">
-        <Breadcrumb data-testid="studio-crumbs" as |crumbs|>
-          <crumbs.List>
-            <crumbs.Item>
-              <LinkTo @route="studio.cafes" {{crumbs.link}}>Cafes</LinkTo>
-            </crumbs.Item>
-            <crumbs.Separator />
-            <crumbs.Item>
-              <crumbs.Page>{{this.cafe.name}}</crumbs.Page>
-            </crumbs.Item>
-          </crumbs.List>
-        </Breadcrumb>
+        <StudioCrumbs @trail={{CAFES}} @page={{this.cafe.name}} />
         <h1 class="display">{{this.cafe.name}}</h1>
         <p class="muted studio-hint">
           {{#if this.cafe.pinned}}On the globe.{{else}}To be on the globe, the
@@ -242,7 +235,7 @@ export default class CafePage extends Component<Signature> {
               type="button"
               class="cafe-pin-remove"
               {{on "click" this.removePin}}
-            >Remove the pin</Button>
+            ><Icon @icon={{X}} />Remove the pin</Button>
           {{/if}}
         </aside>
       </div>

@@ -22,7 +22,14 @@ import { memoryStore, type CommunityStore } from './community-store';
 import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import { IgError, igStep, type IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
-import { checkVoice, keepRevertible, type Check } from './voice-checks';
+import type { Interviewer } from './interviewer';
+import {
+  checkAsk,
+  checkVoice,
+  keepRevertible,
+  markSources,
+  type Check,
+} from './voice-checks';
 import {
   AUDIO_TYPES,
   baseType,
@@ -128,8 +135,9 @@ const kindOf = (payload: unknown): UploadKind => {
 };
 
 const NO_NARRATOR = 'The narration is not set up on this server.';
+const NO_INTERVIEWER = 'The Ask phase is not set up on this server.';
 /** How many published reviews the polish reads for Joe's voice. */
-const REVIEWS = 12;
+const REVIEWS = 6;
 
 /** A user name: lower-case letters, digits, dot, dash and underscore. */
 const USERNAME = /^[a-z0-9][a-z0-9._-]{1,31}$/;
@@ -292,6 +300,106 @@ export async function publishDue(
   return result;
 }
 
+/** What `polishDraft` works from, besides the post. */
+export interface PolishOptions {
+  /** The words to polish (the Talk phase box). Without them, the transcripts of the takes. */
+  transcript?: string;
+  /** What Joe wants changed, in the Direct phase. */
+  direction?: string;
+  /** The version that the direction changes. */
+  previous?: { caption: string; story: string };
+  /** The likes to use, by id: the studio can drop a like. Default: all the recorded likes. */
+  likeIds?: string[];
+  /** The chips of the questions of the Interviewer, for the check of the Ask phase. */
+  offered?: string[];
+}
+
+/**
+ * The polish of a draft: the words, the cafe record and Joe's published reviews go to the
+ * narrator, then the voice checks run on the result. The polish route and the `suggest_copy`
+ * tool of the Interviewer (server/interviewer.ts) use it. Nothing is saved.
+ */
+export async function polishDraft(
+  { posts, narrator }: { posts: PostsStore; narrator: Narrator },
+  post: PostDetail,
+  {
+    transcript: given,
+    direction,
+    previous,
+    likeIds,
+    offered = [],
+  }: PolishOptions = {},
+) {
+  const transcript = given?.trim()
+    ? given.trim()
+    : post.narrations
+        .map((n) => n.transcript?.trim())
+        .filter(Boolean)
+        .join('\n\n');
+  if (!transcript)
+    return {
+      status: 409 as const,
+      body: { error: 'Record and transcribe a voice take first.' },
+    };
+  const cafe = post.cafe ? await posts.cafe(post.cafe.id) : null;
+  // Only a recorded like is Joe's word; the studio can only take likes away.
+  const likes = (post.interview?.likes ?? []).filter(
+    (l) => !likeIds || likeIds.includes(l.id),
+  );
+  try {
+    const reviews = (await posts.reviews(REVIEWS + 1))
+      .filter((r) => r.caption !== post.caption)
+      .slice(0, REVIEWS);
+    const input = {
+      transcript,
+      reviews,
+      ...(direction?.trim() ? { direction: direction.trim() } : {}),
+      ...(previous ? { previous } : {}),
+      ...(likes.length ? { likes } : {}),
+      cafe: {
+        name: cafe?.name ?? post.title,
+        ...(cafe?.instagram ? { instagram: cafe.instagram } : {}),
+        ...(cafe?.neighbourhood ? { neighbourhood: cafe.neighbourhood } : {}),
+        ...(cafe?.city ? { city: cafe.city } : {}),
+      },
+    };
+    // A small model can give back the shape with no words in it: ask once more.
+    const empty = (r: { caption: string; story: string }) =>
+      !r.caption.trim() && !r.story.trim();
+    let result = await narrator.polish(input);
+    if (empty(result)) result = await narrator.polish(input);
+    if (empty(result))
+      return {
+        status: 502 as const,
+        body: {
+          error:
+            'The model gave back no caption and no story. Try again, or say a little more.',
+        },
+      };
+    const edits = markSources(result.edits, likes);
+    const asked =
+      likes.length || offered.length || edits.some((e) => e.source === 'ask');
+    return {
+      status: 200 as const,
+      body: {
+        ...result,
+        edits: keepRevertible(edits, result.caption, result.story),
+        checks: [
+          ...checkVoice({
+            ...result,
+            source: [transcript, ...likes.map((l) => l.text)].join('\n'),
+          }),
+          ...(asked
+            ? [checkAsk({ ...result, transcript, likes, offered, edits })]
+            : []),
+        ],
+      },
+    };
+  } catch (error) {
+    return { status: 502 as const, body: { error: (error as Error).message } };
+  }
+}
+
 export function createStudioApi({
   authz = studioAuthz(),
   users = memoryUsers(),
@@ -300,6 +408,7 @@ export function createStudioApi({
   instagram,
   comments = memoryStore(),
   narrator,
+  interviewer,
   publisher,
   onChange = () => {},
 }: {
@@ -313,6 +422,8 @@ export function createStudioApi({
   instagram?: () => Promise<SyncResult>;
   /** Speech to text and the polish (server/narrate.ts). Undefined: not set up. */
   narrator?: Narrator | undefined;
+  /** The Interviewer of the Ask phase (server/interviewer.ts). Undefined: not set up. */
+  interviewer?: Pick<Interviewer, 'open' | 'offered'> | undefined;
   /** The publish to Instagram (server/ig-publish.ts). Undefined: not set up. */
   publisher?: { call: IgCall; igUserId: string; ledger: IgLedger } | undefined;
   posts: PostsStore;
@@ -683,6 +794,45 @@ export function createStudioApi({
     },
   );
 
+  // A spoken direction of the Direct phase: the text only. It is not a take, so its audio goes.
+  app.post('/posts/:id/direction', allowPost('update'), async (c) => {
+    if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
+    const id = c.req.param('id');
+    const input = await body(c);
+    const url = typeof input?.['url'] === 'string' ? input['url'] : '';
+    const type =
+      typeof input?.['media_type'] === 'string'
+        ? baseType(input['media_type'])
+        : '';
+    if (
+      !files.base ||
+      // Only a direction file: this route deletes the file that it is given.
+      !url.startsWith(`${files.base}/posts/${id}/direction-`) ||
+      url.includes('..') ||
+      !AUDIO_TYPES.includes(type)
+    )
+      return c.json(
+        {
+          error:
+            'Give the url of an audio file in the folder of the post, and its audio media type.',
+        },
+        400,
+      );
+    try {
+      const text = await narrator.transcribe(
+        await readableUrl(files, url),
+        type,
+      );
+      return c.json({ text });
+    } catch (error) {
+      return c.json({ error: (error as Error).message }, 502);
+    } finally {
+      await files.remove(url).catch((error: unknown) => {
+        console.error('The file delete failed', url, error);
+      });
+    }
+  });
+
   // Joe corrects a transcript by hand.
   app.patch('/posts/:id/narrations/:nid', allowPost('update'), async (c) => {
     const transcript = (await body(c))?.['transcript'];
@@ -701,42 +851,77 @@ export function createStudioApi({
 
   // The polish of the transcripts. Nothing is saved: Joe accepts the result in the studio,
   // which saves the caption and the story with PATCH /posts/:id.
+  // The body may give the words (the Talk phase box), and a direction with the version that it
+  // changes (the Direct phase). Without words, the transcripts of the takes.
   app.post('/posts/:id/polish', allowPost('update'), async (c) => {
     if (!narrator) return c.json({ error: NO_NARRATOR }, 503);
     const post = await posts.get(c.req.param('id'));
     if (!post) return notFound(c);
-    const transcript = post.narrations
-      .map((n) => n.transcript?.trim())
-      .filter(Boolean)
-      .join('\n\n');
-    if (!transcript)
+    const input = (await body(c)) ?? {};
+    const given = input['transcript'];
+    const direction = input['direction'];
+    const previous = input['previous'] as
+      { caption?: unknown; story?: unknown } | undefined;
+    const interview = input['interview'] as { likes?: unknown } | undefined;
+    const likes = interview?.likes;
+    if (
+      interview !== undefined &&
+      (!Array.isArray(likes) ||
+        !likes.every(
+          (l) => typeof (l as { id?: unknown } | null)?.id === 'string',
+        ))
+    )
       return c.json(
-        { error: 'Record and transcribe a voice take first.' },
-        409,
+        { error: 'Give the interview as a list of likes, each with its id.' },
+        400,
       );
-    const cafe = post.cafe ? await posts.cafe(post.cafe.id) : null;
-    try {
-      const reviews = (await posts.reviews(REVIEWS + 1))
-        .filter((r) => r.caption !== post.caption)
-        .slice(0, REVIEWS);
-      const result = await narrator.polish({
-        transcript,
-        reviews,
-        cafe: {
-          name: cafe?.name ?? post.title,
-          ...(cafe?.instagram ? { instagram: cafe.instagram } : {}),
-          ...(cafe?.neighbourhood ? { neighbourhood: cafe.neighbourhood } : {}),
-          ...(cafe?.city ? { city: cafe.city } : {}),
+    if (
+      (given !== undefined &&
+        (typeof given !== 'string' || given.length > 20000)) ||
+      (direction !== undefined &&
+        (typeof direction !== 'string' || direction.length > 1000)) ||
+      (previous !== undefined &&
+        (typeof previous?.caption !== 'string' ||
+          typeof previous.story !== 'string' ||
+          previous.caption.length + previous.story.length > 20000))
+    )
+      return c.json(
+        {
+          error:
+            'Give the words and the direction as text, and the previous version as a caption and a story.',
         },
-      });
-      return c.json({
-        ...result,
-        edits: keepRevertible(result.edits, result.caption, result.story),
-        checks: checkVoice({ ...result, source: transcript }),
-      });
-    } catch (error) {
-      return c.json({ error: (error as Error).message }, 502);
-    }
+        400,
+      );
+    const polished = await polishDraft({ posts, narrator }, post, {
+      ...(typeof given === 'string' ? { transcript: given } : {}),
+      ...(typeof direction === 'string' ? { direction } : {}),
+      ...(previous
+        ? {
+            previous: {
+              caption: previous.caption as string,
+              story: previous.story as string,
+            },
+          }
+        : {}),
+      ...(Array.isArray(likes)
+        ? { likeIds: likes.map((l) => (l as { id: string }).id) }
+        : {}),
+      offered: interviewer ? await interviewer.offered(post.id) : [],
+    });
+    return c.json(polished.body, polished.status);
+  });
+
+  // The Ask phase: the Foreman session of the draft and a token for it (SERVER-NOTES.md of the
+  // plan). The Foreman routes are at FOREMAN_BASE (server/app.ts).
+  app.post('/posts/:id/interview', allowPost('update'), async (c) => {
+    if (!interviewer) return c.json({ error: NO_INTERVIEWER }, 503);
+    const id = c.req.param('id');
+    const opened = await interviewer.open(id, c.var.principal.id);
+    const interview = (await posts.get(id))?.interview ?? {
+      likes: [],
+      asked: 0,
+    };
+    return c.json({ ...opened, interview });
   });
 
   // One step of the publish: Instagram first, then the site. The studio calls it again while it

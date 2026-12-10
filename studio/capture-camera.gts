@@ -13,6 +13,8 @@ import {
   srcObject,
   type CaptureMachine,
 } from '@ember-joinery/primitives/capture';
+import { Camera, ImagePlus } from './icons';
+import { Icon } from '@ember-joinery/ember';
 
 interface Signature {
   Args: {
@@ -197,7 +199,7 @@ export default class CaptureCamera extends Component<Signature> {
             class="glass-button"
             data-testid="camera-start"
             {{on "click" this.start}}
-          >Start camera</button>
+          ><Icon @icon={{Camera}} />Start camera</button>
         </div>
       {{/if}}
 
@@ -221,7 +223,7 @@ export default class CaptureCamera extends Component<Signature> {
             type="button"
             class="glass-button"
             {{on "click" this.chooseFiles}}
-          >Add from the library</button>
+          ><Icon @icon={{ImagePlus}} />Add from the library</button>
         </div>
       {{/if}}
       <div class="viewfinder-controls">

@@ -1,6 +1,7 @@
 import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
+import type RouterService from '@ember/routing/router-service';
 import { api } from 'worldcoffeetour/utils/api';
 import { resultOf, type Answer } from './post';
 import type {
@@ -9,13 +10,19 @@ import type {
   PostFields,
 } from '../../../server/posts-store';
 import type { PostResult } from '../../../studio/types';
-import type { PolishAnswer, PublishAnswer } from '../../../studio/capture-page';
+import type {
+  DirectAnswer,
+  PolishAnswer,
+  PolishRequest,
+  PublishAnswer,
+} from '../../../studio/capture-page';
 
 type Studio = typeof import('../../../studio/index');
 
 /** The cafe capture of one draft (studio/capture-page.gts, server/studio-api.ts). */
 export default class StudioCaptureRoute extends Route {
   @service declare store: Store;
+  @service declare router: RouterService;
 
   async model({ id }: { id: string }) {
     const url = `/studio/api/posts/${encodeURIComponent(id)}`;
@@ -36,11 +43,25 @@ export default class StudioCaptureRoute extends Route {
       resultOf(
         await api<Answer>(this.store, `${url}/cafe`, { cafe_id }, 'PUT'),
       );
+    // The Ask phase: the Interviewer of the draft, when the server has one (else 503).
+    const interview =
+      (await ui
+        .connectInterview(async () => {
+          const { status, data } = await api<{
+            session: string;
+            user: string;
+            token: string;
+            expiresAt: string;
+          }>(this.store, `${url}/interview`, {});
+          return status === 200 && data?.token ? data : null;
+        })
+        .catch(() => null)) ?? undefined;
     const stamp = () =>
       new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     return {
       post: first.post,
       ui,
+      interview,
       searchCafes: async (q: string) =>
         (
           await api<{ cafes: CafeSummary[] }>(
@@ -147,10 +168,69 @@ export default class StudioCaptureRoute extends Route {
             {},
           ),
         ),
-      polish: async (): Promise<PolishAnswer> => {
+      correct: async (narrationId: string, transcript: string) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/narrations/${encodeURIComponent(narrationId)}`,
+            { transcript },
+            'PATCH',
+          ),
+        ),
+      /** A spoken direction: upload it, and get its text. The server deletes the audio. */
+      direct: async (take: Blob): Promise<DirectAnswer> => {
+        try {
+          const fileUrl = await ui.uploadFile(
+            this.store,
+            id,
+            take,
+            `direction-${stamp()}.${ui.extensionOf(take.type)}`,
+            'voice',
+          );
+          const { status, data } = await api<{ text?: string; error?: string }>(
+            this.store,
+            `${url}/direction`,
+            { url: fileUrl, media_type: take.type },
+          );
+          return status === 200 && typeof data?.text === 'string'
+            ? { ok: true, text: data.text }
+            : {
+                ok: false,
+                message: data?.error ?? `The server answered ${status}.`,
+              };
+        } catch (error) {
+          return { ok: false, message: (error as Error).message };
+        }
+      },
+      removeMedia: async (photoId: string) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/photos/${encodeURIComponent(photoId)}`,
+            {},
+            'DELETE',
+          ),
+        ),
+      /** Deletes the draft, then goes to the posts. */
+      remove: async (): Promise<
+        { ok: true } | { ok: false; message: string }
+      > => {
+        const { status, data } = await api<{
+          deleted?: string;
+          error?: string;
+        }>(this.store, url, {}, 'DELETE');
+        if (status !== 200 || !data?.deleted)
+          return {
+            ok: false,
+            message: data?.error ?? `The server answered ${status}.`,
+          };
+        void this.router.transitionTo('studio.index');
+        return { ok: true };
+      },
+      polish: async (input: PolishRequest): Promise<PolishAnswer> => {
         const { status, data } = await api<
           Omit<Extract<PolishAnswer, { ok: true }>, 'ok'> & { error?: string }
-        >(this.store, `${url}/polish`, {});
+        >(this.store, `${url}/polish`, input);
         return status === 200 && data && !data.error
           ? { ok: true, ...data }
           : {

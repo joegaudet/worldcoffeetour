@@ -75,6 +75,7 @@ export default class CafesPage extends Component<{
             {{on "input" this.search}}
           />
           <ToggleGroup
+            @spacing={{0}}
             @type="single"
             @variant="outline"
             @value={{this.filter}}

@@ -4,6 +4,7 @@ import { render, settled, waitFor, waitUntil } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import CapturePage, {
   type PolishAnswer,
+  type PolishRequest,
   type PublishAnswer,
 } from '../../../studio/capture-page';
 import type { PostResult, StudioPostDetail } from '../../../studio/types';
@@ -247,12 +248,281 @@ module('Integration | Studio | capture page', function (hooks) {
     const page = new StudioCaptureHarness(ember());
     await page.step('Rate and tell');
     await page.takes.should.deep.equal([
-      'Take 1 · 1:12 · Transcribed',
+      'Take 1 · 1:12 · Transcribed Took out um ×1 Put back',
       'Take 2 · Failed Transcribe',
     ]);
     await page.transcribe(2);
     await settled();
     assert.deepEqual(asked, ['t2']);
+  });
+
+  test('what a take said shows in an edit box, and a correction is saved', async function (assert) {
+    const saved: [string, string][] = [];
+    const p = spoken();
+    const correct = (id: string, text: string) => {
+      saved.push([id, text]);
+      return Promise.resolve<PostResult>({ ok: true, post: p });
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onTranscript={{correct}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    assert.strictEqual(
+      await page.transcript(1),
+      'So this place is right on the corner',
+    );
+    assert.strictEqual(await page.fillerNote(1), 'Took out um ×1');
+    await page.editTranscript(1, 'This place is on the corner');
+    await settled();
+    assert.deepEqual(saved, [['t1', 'This place is on the corner']]);
+  });
+
+  test('Put back shows a take as it was said', async function (assert) {
+    const p = spoken();
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    await page.phase.should.equal('Talk');
+    await page.putBack(1);
+    assert.strictEqual(
+      await page.transcript(1),
+      'Um, so this place is right on the corner',
+    );
+    assert.strictEqual(await page.fillerNote(1), '');
+  });
+
+  test('a direction makes a new version from the last one; Back goes to the one before', async function (assert) {
+    const p = spoken();
+    const asked: PolishRequest[] = [];
+    const lively: PolishAnswer = polished.ok
+      ? { ...polished, caption: 'Corner spot, and a pour over right on point!' }
+      : polished;
+    const polish = (input: PolishRequest) => {
+      asked.push(input);
+      return Promise.resolve(asked.length === 1 ? polished : lively);
+    };
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{polish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    await page.polish();
+    await settled();
+    await page.giveDirection();
+    await page.phase.should.equal('Direct');
+    await page.direct('More lively');
+    await settled();
+    assert.deepEqual(asked[1], {
+      transcript: 'So this place is right on the corner',
+      direction: 'More lively',
+      previous: {
+        caption: polished.ok ? polished.caption : '',
+        story: polished.ok ? polished.story : '',
+      },
+    });
+    await page.direction.should.equal('“More lively”');
+    assert.strictEqual(
+      await page.value('Caption'),
+      'Corner spot, and a pour over right on point!',
+    );
+    await page.backVersion();
+    assert.strictEqual(
+      await page.value('Caption'),
+      polished.ok ? polished.caption : '',
+    );
+  });
+
+  test('a spoken direction is turned into text, then polished', async function (assert) {
+    const p = spoken();
+    const asked: PolishRequest[] = [];
+    const polish = (input: PolishRequest) => {
+      asked.push(input);
+      return Promise.resolve(polished);
+    };
+    const direct = (take: Blob) =>
+      Promise.resolve(
+        take.type.startsWith('audio/')
+          ? { ok: true as const, text: 'Make it shorter' }
+          : { ok: false as const, message: 'no audio' },
+      );
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onDirect={{direct}}
+          @onPolish={{polish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    await page.polish();
+    await settled();
+    await page.giveDirection();
+    await page.talk();
+    await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
+    await page.stopTalking();
+    await waitUntil(() => asked.length === 2, { timeout: 5000 });
+    await settled();
+    assert.strictEqual(asked[1]!.direction, 'Make it shorter');
+  });
+
+  test('a removed shot can come back with Undo; else it is deleted', async function (assert) {
+    const removed: string[] = [];
+    const p = post({
+      photos: [media('a', 'image/jpeg'), media('b', 'video/webm')],
+    });
+    const remove = (id: string) => {
+      removed.push(id);
+      return Promise.resolve<PostResult>({
+        ok: true,
+        post: { ...p, photos: p.photos.filter((m) => m.id !== id) },
+      });
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onRemoveMedia={{remove}}
+          @undoMs={{60}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.openShots();
+    await page.removeShot('photo 1');
+    await page.items.should.deep.equal(['Clip 1, site only']);
+    await page.undo();
+    await page.items.should.deep.equal(['Photo 1', 'Clip 2, site only']);
+    await page.removeShot('clip 2');
+    await waitUntil(() => removed.length === 1, { timeout: 2000 });
+    await settled();
+    assert.deepEqual(removed, ['b']);
+    await page.items.should.deep.equal(['Photo 1']);
+  });
+
+  test('the polish says that it works, then shows the caption and the story to edit', async function (assert) {
+    const p = spoken();
+    let answer: (a: PolishAnswer) => void = () => {};
+    const asked: unknown[] = [];
+    const polish = (input: unknown) => {
+      asked.push(input);
+      return new Promise<PolishAnswer>((resolve) => (answer = resolve));
+    };
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{polish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    await page.polish();
+    await page.polishLabel.should.equal('Polishing…');
+    await page.note.should.contain('Polishing in your voice');
+    await page.polishProgress.should.contain('Writing the caption and story');
+    assert.deepEqual(asked, [
+      { transcript: 'So this place is right on the corner' },
+    ]);
+    answer(polished);
+    await settled();
+    await page.phase.should.equal('Suggest');
+    assert.strictEqual(
+      await page.value('Caption'),
+      polished.ok ? polished.caption : '',
+    );
+    assert.strictEqual(
+      await page.value('Story'),
+      polished.ok ? polished.story : '',
+    );
   });
 
   test('the polish lists each edit; a rejected edit puts the spoken words back', async function (assert) {
@@ -325,9 +595,9 @@ module('Integration | Studio | capture page', function (hooks) {
     );
     const page = new StudioCaptureHarness(ember());
     await page.step('Rate and tell');
-    await page.polish();
-    await settled();
     await page.rate('5 cups');
+    await settled();
+    await page.polish();
     await settled();
     await page.step('Post');
     await page.saveText();
@@ -532,6 +802,49 @@ module('Integration | Studio | capture page', function (hooks) {
       'publish',
     ]);
   });
+  test('the Post step has one group: Publish, Post later, Save the text and Delete', async function (assert) {
+    let deleted = 0;
+    const remove = () => {
+      deleted += 1;
+      return Promise.resolve({ ok: true as const });
+    };
+    const p = spoken();
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+          @onSchedule={{fail}}
+          @onDelete={{remove}}
+          @countdown={{0}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
+    await page.postActions.should.deep.equal([
+      'Publish to both',
+      'Post later',
+      'Save the text',
+      'Delete',
+    ]);
+    await page.deletePost();
+    await settled();
+    assert.strictEqual(deleted, 1);
+  });
+
   test('the steps: Shoot, then Rate and tell, then Post', async function () {
     const p = post();
     const noPolish = () =>
@@ -683,7 +996,7 @@ module('Integration | Studio | capture page', function (hooks) {
     assert.deepEqual(sent, ['photo']);
   });
 
-  test('a voice take is uploaded, transcribed and polished with no other tap', async function (assert) {
+  test('a voice take is uploaded and transcribed with no other tap, and shows with the fillers out', async function (assert) {
     const steps: string[] = [];
     const take = {
       id: 't9',
@@ -708,7 +1021,11 @@ module('Integration | Studio | capture page', function (hooks) {
         post: {
           ...p,
           narrations: [
-            { ...take, transcript: 'Um, so', status: 'transcribed' },
+            {
+              ...take,
+              transcript: 'Um, so this place rocks',
+              status: 'transcribed',
+            },
           ],
         },
       });
@@ -740,13 +1057,11 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.talk();
     await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
     await page.stopTalking();
-    await waitUntil(() => steps.includes('polish'), { timeout: 5000 });
+    await waitUntil(() => steps.includes('transcribe t9'), { timeout: 5000 });
     await settled();
-    assert.deepEqual(steps, ['voice', 'transcribe t9', 'polish']);
-    await page.edits.should.deep.equal([
-      'Um, so this place → This place Keep',
-      'Pace Coffee → @pacecoffeecl Keep',
-    ]);
+    assert.deepEqual(steps, ['voice', 'transcribe t9']);
+    assert.strictEqual(await page.transcript(1), 'So this place rocks');
+    await page.phase.should.equal('Talk');
   });
 
   test('"Post later" saves the text, sets the time, and can take it off', async function (assert) {

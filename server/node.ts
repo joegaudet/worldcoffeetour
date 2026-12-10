@@ -14,7 +14,10 @@ const otel = startObserve(process.env);
 
 const app = new Hono()
   .use(serveStatic({ root: process.env.STATIC_ROOT ?? 'static' }))
-  .route('/', siteServer(process.env, otel ? { otel } : {}));
+  .route(
+    '/',
+    siteServer(process.env, otel ? { otel } : {}, { interviewer: true }),
+  );
 
 // `::` takes IPv4 and IPv6: the cron services call over the private network of Railway (IPv6).
 const server = serve({

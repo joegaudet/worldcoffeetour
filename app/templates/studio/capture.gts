@@ -17,10 +17,15 @@ const Capture: TOC<{
       @onMedia={{m.media}}
       @onVoice={{m.voice}}
       @onTranscribe={{m.transcribe}}
+      @onTranscript={{m.correct}}
       @onPolish={{m.polish}}
+      @onDirect={{m.direct}}
+      @onRemoveMedia={{m.removeMedia}}
+      @onDelete={{m.remove}}
       @onSave={{m.save}}
       @onPublish={{m.publish}}
       @onSchedule={{m.schedule}}
+      @interview={{m.interview}}
     />
   {{/each}}
 </template>;

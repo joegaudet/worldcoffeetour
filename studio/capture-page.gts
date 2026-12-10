@@ -5,14 +5,58 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
-import { ToggleGroup } from '@ember-joinery/ember';
+import { isDestroying } from '@ember/destroyable';
+import { modifier } from 'ember-modifier';
+import { ButtonGroup, Icon, ToggleGroup } from '@ember-joinery/ember';
+import { Render, type ActionHandler } from '@ember-marquetry/ember';
+import type { Spec } from '@ember-marquetry/core';
+import {
+  Chat,
+  ChatSession,
+  Livery,
+  toSpec,
+  VoiceButton,
+  type ChatConnection,
+} from '@foreman-ts/ember';
+import type {
+  SpeechToText,
+  Transcriber,
+  VoiceSession,
+} from '@foreman-ts/voice';
+import type { LikeDetail } from './ask/catalog';
+import { ASK_LIVERY } from './ask/livery';
+import { openMic, openMicSpeech } from './ask/open-mic';
+import { askRegistry, catalog as askCatalog, photosOf } from './ask/registry';
+import {
+  INTERVIEWER,
+  interviewRoom,
+  type Interview,
+  type Like,
+} from './interview-types';
 import CaptureCamera from './capture-camera';
 import CafePicker from './cafe-picker';
 import { hold } from './hold';
 import { igTakes } from '../server/ig-publish';
+import { cleanFillers, fillerNote } from '../server/fillers';
 import type { Check, Edit } from '../server/voice-checks';
 import type { CafeSummary, PostFields } from '../server/posts-store';
 import type { PostResult, StudioPostDetail } from './types';
+import {
+  ArrowRight,
+  Check as CheckMark,
+  ChevronLeft,
+  Clock,
+  FileText,
+  MessageSquare,
+  Pencil,
+  RefreshCw,
+  Save,
+  Send,
+  Sparkles,
+  Trash2,
+  Undo2,
+  X,
+} from './icons';
 
 export type PolishAnswer =
   | {
@@ -24,6 +68,83 @@ export type PolishAnswer =
       tone: { sounds_like_joe: boolean; notes: string[] };
     }
   | { ok: false; message: string };
+
+/** What the polish works from: the words, and in the Direct phase a direction and a version. */
+export interface PolishRequest {
+  transcript?: string;
+  direction?: string;
+  previous?: { caption: string; story: string };
+  /** The likes that Joe keeps. The server uses only the recorded ones. */
+  interview?: Interview;
+}
+
+/** The Foreman session of the interview of the draft (SERVER-NOTES.md of the Ask design). */
+export interface InterviewLink {
+  connection: ChatConnection;
+  /** The id of the user: the author of the user turns. */
+  user: string;
+  /** Closes the connection when the page goes away. */
+  close?: () => void;
+}
+
+/** A spoken direction, as text. */
+export type DirectAnswer =
+  { ok: true; text: string } | { ok: false; message: string };
+
+type Phase = 'talk' | 'ask' | 'suggest' | 'direct';
+const PHASES: { id: Phase; label: string }[] = [
+  { id: 'talk', label: 'Talk' },
+  { id: 'ask', label: 'Ask' },
+  { id: 'suggest', label: 'Suggest' },
+  { id: 'direct', label: 'Direct' },
+];
+/** The most questions of the Interviewer for one draft. */
+const MAX_QUESTIONS = 3;
+/** The labels of the open mic, for each state of the voice machine. */
+const MIC_LABELS = {
+  idle: 'Talk',
+  connecting: 'Opening the mic',
+  listening: 'Stop listening',
+  thinking: 'Writing it down',
+  speaking: 'Stop listening',
+  error: 'Try again',
+};
+
+/** A like that the `record_like` tool gave back. */
+const isLike = (value: unknown): value is Like =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Like).id === 'string' &&
+  typeof (value as Like).text === 'string';
+
+/** The questions of the server, made once for each part: a chip tap starts `like`. */
+const questionOf = new WeakMap<object, Spec | null>();
+function asQuestion(part: Record<string, unknown>): Spec | null {
+  if (!questionOf.has(part)) {
+    const spec = toSpec(part);
+    const elements = Object.entries(spec?.elements ?? {});
+    questionOf.set(
+      part,
+      spec && elements.some(([, e]) => e.type === 'PhotoQuestion')
+        ? {
+            ...spec,
+            elements: Object.fromEntries(
+              elements.map(([id, e]) => [
+                id,
+                e.type === 'PhotoQuestion' || e.type === 'LikeChips'
+                  ? { ...e, on: { like: { action: 'like' } } }
+                  : e,
+              ]),
+            ),
+          }
+        : null,
+    );
+  }
+  return questionOf.get(part) ?? null;
+}
+
+/** The directions that a tap gives in the Direct phase. */
+const QUICK = ['More lively', 'Shorter', 'More on the coffee', 'Less formal'];
 
 /** One step of the publish: still at work, done, or refused. */
 export type PublishAnswer =
@@ -42,13 +163,27 @@ interface Signature {
     /** Uploads a voice take, and records it. */
     onVoice: (take: Blob) => Promise<PostResult>;
     onTranscribe: (narrationId: string) => Promise<PostResult>;
-    onPolish: () => Promise<PolishAnswer>;
+    /** Saves a correction of what a take said. */
+    onTranscript?: (narrationId: string, text: string) => Promise<PostResult>;
+    onPolish: (input: PolishRequest) => Promise<PolishAnswer>;
+    /** Turns a spoken direction into text (the Direct phase, and the answers of Ask). */
+    onDirect?: (take: Blob) => Promise<DirectAnswer>;
+    /** The interview of the draft. Without it, no Ask phase and no open mic. */
+    interview?: InterviewLink;
+    /** Makes the speech to text of the open mic from a transcriber. Default: `openMicSpeech`. */
+    speech?: (transcriber: Transcriber) => SpeechToText;
+    /** Deletes a photo or a clip of the post. Without it, no remove. */
+    onRemoveMedia?: (id: string) => Promise<PostResult>;
+    /** How long Undo shows before a removed shot is deleted. Default 5 s. */
+    undoMs?: number;
     onSave: (fields: Partial<PostFields>) => Promise<PostResult>;
     onPublish: () => Promise<PublishAnswer>;
     /** The wait between two publish steps. Default 3 s. */
     pollMs?: number;
     /** The seconds before the Post step posts on its own. Default 5; 0 posts at once. */
     countdown?: number;
+    /** Deletes the draft, then leaves the page. Without it, no Delete. */
+    onDelete?: () => Promise<{ ok: true } | { ok: false; message: string }>;
     /** "Post later": sets the time of the runner (ISO 8601), or null. Without it, no "Post later". */
     onSchedule?: (at: string | null) => Promise<PostResult>;
   };
@@ -118,6 +253,28 @@ export default class CapturePage extends Component<Signature> {
   @tracked story: string;
   @tracked rating: string;
   @tracked busy = false;
+  @tracked polishing = false;
+  /** The seconds since the polish started: its timer and its steps. */
+  @tracked polishSeconds = 0;
+  #polishTimer: ReturnType<typeof setInterval> | undefined;
+  /** The level meter of the microphone while Joe talks: it moves the bars. */
+  #meter: { stop: () => void } | null = null;
+  #waveEl: HTMLElement | null = null;
+  @tracked phase: Phase = 'talk';
+  /** The takes that show as they were said, with their fillers. */
+  @tracked putBack: string[] = [];
+  /** Each version of the caption and the story, and the direction that made it. */
+  @tracked versions: {
+    caption: string;
+    story: string;
+    direction: string | null;
+  }[] = [];
+  /** The shots that are removed, but can still come back with Undo. */
+  @tracked hidden: string[] = [];
+  @tracked removing: { id: string; name: string } | null = null;
+  /** Delete was tapped once: the next tap deletes the draft. */
+  @tracked confirmingDelete = false;
+  #undoTimer: ReturnType<typeof setTimeout> | undefined;
   @tracked published: boolean;
   @tracked step: Step = 'shoot';
   /** The seconds left before the post goes out on its own; null when no countdown runs. */
@@ -137,6 +294,22 @@ export default class CapturePage extends Component<Signature> {
   #heldFrom = 0;
   /** The user stopped a countdown: the page does not start another one by itself. */
   #waited = false;
+  /** The chat with the Interviewer, when the draft has an interview. */
+  session: ChatSession | null = null;
+  /** The open mic of Talk and Ask, when the draft has an interview. */
+  mic: VoiceSession | null = null;
+  /** The Marquetry registry of the questions, with the photos of this post. */
+  registry = askRegistry((id) => photosOf(this.post.photos)(id));
+  askCatalog = askCatalog;
+  livery = ASK_LIVERY;
+  interviewer = INTERVIEWER;
+  micLabels = MIC_LABELS;
+  /** What Joe said last in the Ask phase. */
+  @tracked said = '';
+  /** "What you liked" shows in place of the question. */
+  @tracked showLiked = false;
+  /** The ids of the likes that Joe dropped: the polish does not use them. */
+  @tracked dropped: string[] = [];
 
   // The page keeps its own copy of the post: the template keys it by post id (capture.gts).
   constructor(owner: Owner, args: Signature['Args']) {
@@ -146,13 +319,31 @@ export default class CapturePage extends Component<Signature> {
     this.story = args.post.story ?? '';
     this.rating = args.post.rating ?? '';
     this.published = Boolean(args.post.instagram.media);
+    if (args.interview) {
+      this.session = ChatSession.for(this, {
+        id: interviewRoom(args.post.id),
+        user: { id: args.interview.user, name: 'Joe' },
+        connection: args.interview.connection,
+        agents: [{ id: INTERVIEWER, name: 'Claude' }],
+      });
+      this.mic = openMic(
+        (args.speech ?? openMicSpeech)(this.#transcriber),
+        this.#clip,
+      );
+    }
   }
 
   willDestroy() {
     super.willDestroy();
     clearTimeout(this.#timer);
+    clearInterval(this.#polishTimer);
+    this.#meter?.stop();
+    // A shot removed just before the page closes is still deleted.
+    if (this.removing) void this.#commitRemove();
     if (this.#recorder?.state === 'recording') this.#recorder.stop();
     this.#closeMic();
+    this.mic?.cancel();
+    this.args.interview?.close?.();
   }
 
   get steps() {
@@ -257,6 +448,7 @@ export default class CapturePage extends Component<Signature> {
     this.stopCountdown();
     this.pickingCafe = false;
     if (step !== 'tell' && !this.talking) this.#closeMic();
+    if (step !== 'tell') this.mic?.cancel();
     this.step = step;
     if (step === 'tell') this.#openMic();
     if (
@@ -391,13 +583,17 @@ export default class CapturePage extends Component<Signature> {
     });
     recorder.addEventListener('stop', () => {
       clearInterval(timer);
+      this.#meter?.stop();
+      this.#meter = null;
       this.#recorder = null;
       this.talking = false;
-      void this.#spoke(
-        new Blob(chunks, { type: recorder.mimeType || type || 'audio/webm' }),
-      );
+      const take = new Blob(chunks, {
+        type: recorder.mimeType || type || 'audio/webm',
+      });
+      void (this.phase === 'direct' ? this.#directed(take) : this.#spoke(take));
     });
     recorder.start();
+    this.#meter = this.#startMeter(stream);
     this.#recorder = recorder;
     this.talked = 0;
     this.talking = true;
@@ -406,42 +602,315 @@ export default class CapturePage extends Component<Signature> {
       recorder.stop();
   };
 
+  /** Measures the voice: `--level` (0 to 1) on the bars, about 60 times a second. */
+  #startMeter(stream: MediaStream): { stop: () => void } | null {
+    try {
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      let frame = 0;
+      const tick = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (const v of data) sum += ((v - 128) / 128) ** 2;
+        const level = Math.min(1, Math.sqrt(sum / data.length) * 4);
+        this.#waveEl?.style.setProperty('--level', level.toFixed(3));
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      return {
+        stop: () => {
+          cancelAnimationFrame(frame);
+          this.#waveEl?.style.setProperty('--level', '0');
+          void context.close();
+        },
+      };
+    } catch {
+      // No Web Audio: the bars keep their own beat.
+      return null;
+    }
+  }
+
+  wave = modifier((element: HTMLElement) => {
+    this.#waveEl = element;
+    return () => {
+      if (this.#waveEl === element) this.#waveEl = null;
+    };
+  });
+
   stopTalking = () => {
     this.#recorder?.stop();
   };
 
-  /** A voice take: upload it, transcribe what is new, then polish, with no other tap. */
-  async #spoke(take: Blob) {
+  /** A voice take: upload it, then transcribe what is new, with no other tap. Gives its words. */
+  async #spoke(take: Blob): Promise<string> {
     const token = waiter.beginAsync();
     try {
       this.busy = true;
       this.message = 'Saving your take…';
-      if (!this.#took(await this.args.onVoice(take))) return;
+      if (!this.#took(await this.args.onVoice(take))) return '';
       for (const n of this.post.narrations.filter((n) => !n.transcript)) {
         this.message = 'Writing down what you said…';
-        if (!this.#took(await this.args.onTranscribe(n.id))) return;
+        if (!this.#took(await this.args.onTranscribe(n.id))) return '';
       }
       this.message = '';
-      this.busy = false;
-      if (this.canPolish) await this.runPolish();
+      return this.post.narrations.at(-1)?.transcript ?? '';
     } finally {
       this.busy = false;
       waiter.endAsync(token);
     }
   }
 
-  /** The items of the strip, with what Instagram takes (10 at most). */
-  get items() {
-    let onIg = 0;
-    return this.post.photos.map((m, i) => {
-      const clip = (m.media_type ?? '').startsWith('video/');
-      const ig = igTakes(m) && ++onIg <= 10;
+  /**
+   * The transcriber of the open mic. In Talk a clip is a take; in Ask its words go only to the
+   * Interviewer, through the route of the spoken directions.
+   */
+  #transcriber: Transcriber = {
+    transcribe: async (clip) => {
+      if (this.phase === 'talk') return this.#spoke(clip);
+      const answer = await this.args.onDirect?.(clip);
+      if (answer && !answer.ok) this.message = answer.message;
+      return answer?.ok ? answer.text : '';
+    },
+  };
+
+  /** The words of a clip: the first take starts Ask; in Ask they go to the Interviewer. */
+  #clip = async (text: string) => {
+    if (this.phase === 'talk') return this.startAsk();
+    if (this.phase !== 'ask' || !this.session) return;
+    this.said = text;
+    await this.session.send(text);
+  };
+
+  /** Ask starts: the Interviewer reads the takes and the photos, and asks its first question. */
+  startAsk = () => {
+    if (!this.session || this.phase === 'ask') return;
+    this.phase = 'ask';
+    if (!this.questions.length) void this.session.send('Ask me.');
+  };
+
+  /** The questions of the Interviewer, the first one first. */
+  get questions(): Spec[] {
+    return (this.session?.path ?? []).flatMap((turn) =>
+      turn.author === 'agent'
+        ? turn.messages.flatMap((m) =>
+            m.parts.flatMap((part) => {
+              const spec = part.type === 'ui' ? asQuestion(part.spec) : null;
+              return spec ? [spec] : [];
+            }),
+          )
+        : [],
+    );
+  }
+
+  get question(): Spec | null {
+    return this.questions.at(-1) ?? null;
+  }
+
+  get askCount(): string {
+    return `Question ${this.questions.length} of ${MAX_QUESTIONS}`;
+  }
+
+  /** The likes that the Interviewer recorded: those of the draft, then those of this chat. */
+  get likes(): Like[] {
+    const byId = new Map<string, Like>();
+    for (const like of this.post.interview?.likes ?? [])
+      byId.set(like.id, like);
+    for (const turn of this.session?.turns ?? [])
+      for (const call of turn.toolCalls)
+        if (call.name === 'record_like' && isLike(call.result))
+          byId.set(call.result.id, call.result);
+    return [...byId.values()].filter((l) => !this.dropped.includes(l.id));
+  }
+
+  /** The likes of "What you liked": how Joe gave each one, and its photo. */
+  get likedItems() {
+    const photoOf = photosOf(this.post.photos);
+    return this.likes.map((like) => {
+      const photo = like.photoId ? photoOf(like.photoId) : undefined;
+      const how = like.via === 'tap' ? 'TAPPED' : 'SAID';
       return {
-        label: `${clip ? 'Clip' : 'Photo'} ${i + 1}${ig ? '' : ', site only'}`,
-        src: clip ? m.poster_url : m.url,
-        clip,
+        ...like,
+        src: photo?.src ?? null,
+        mark: photo ? `${how} · ${photo.name.toUpperCase()}` : how,
       };
     });
+  }
+
+  dropLike = (id: string) => (this.dropped = [...this.dropped, id]);
+
+  /** The Interviewer answered with no new question: it has no more to ask. */
+  get interviewerDone(): boolean {
+    const last = this.session?.lastTurn;
+    return (
+      this.questions.length > 0 &&
+      last?.author === 'agent' &&
+      last.state === 'done' &&
+      !last.messages.some((m) =>
+        m.parts.some((p) => p.type === 'ui' && asQuestion(p.spec)),
+      )
+    );
+  }
+
+  get canAskMore(): boolean {
+    return this.questions.length < MAX_QUESTIONS;
+  }
+
+  get isLikedView(): boolean {
+    return this.phase === 'ask' && this.showLiked;
+  }
+
+  get isQuestionView(): boolean {
+    return this.phase === 'ask' && !this.showLiked;
+  }
+
+  /** One more question, after "What you liked". */
+  oneMore = () => {
+    this.showLiked = false;
+    void this.session?.send('One more question.');
+  };
+
+  /** What the polish gets from the interview. */
+  get interview(): Interview {
+    return {
+      likes: this.likes,
+      asked: Math.max(this.post.interview?.asked ?? 0, this.questions.length),
+    };
+  }
+
+  /** The actions of the questions: a chip tap goes to the Interviewer as Joe's answer. */
+  askActions: Record<string, ActionHandler> = {
+    like: (_params, { detail }) => {
+      const { text, kind } = detail as LikeDetail;
+      void this.session?.send(
+        `${kind === 'dislike' ? 'Dislike' : 'Like'}: ${text}`,
+      );
+    },
+  };
+
+  /** The bars of the wave of the open mic. */
+  bars = Array.from({ length: 12 });
+
+  /** The caption and the story show in Suggest and Direct. */
+  get hasScript() {
+    return this.phase === 'suggest' || this.phase === 'direct';
+  }
+
+  get isAskPhase() {
+    return this.phase === 'ask';
+  }
+
+  /** The open mic shows in Talk and Ask when the draft has an interview. */
+  get hasOpenMic(): boolean {
+    return Boolean(this.mic) && (this.phase === 'talk' || this.isQuestionView);
+  }
+
+  get listening(): boolean {
+    return this.mic?.state === 'listening';
+  }
+
+  get micText(): string {
+    if (this.phase === 'ask')
+      return this.listening
+        ? 'Listening. Answer out loud, or tap what is true.'
+        : 'Tap to answer out loud, or tap what is true.';
+    return this.listening
+      ? 'Listening. Claude asks when you pause.'
+      : 'Tap to talk. Keep talking; Claude asks when you pause.';
+  }
+
+  get nextLabel(): string {
+    return this.canAskMore && !this.interviewerDone
+      ? 'Next question'
+      : 'What you liked';
+  }
+
+  /** Skip: the copy now, from the takes and the likes so far. */
+  skip = () => void this.runPolish();
+
+  nextQuestion = () => {
+    if (this.nextLabel === 'Next question')
+      return void this.session?.send('Next question.');
+    this.showLiked = true;
+    this.mic?.cancel();
+  };
+
+  /** A spoken direction: its text, then a new version. The audio is not a take. */
+  async #directed(take: Blob) {
+    const token = waiter.beginAsync();
+    try {
+      if (!this.args.onDirect) return;
+      this.message = 'Writing down your direction…';
+      const answer = await this.args.onDirect(take);
+      this.message = '';
+      if (!answer.ok) {
+        this.message = answer.message;
+        return;
+      }
+      if (answer.text.trim()) await this.direct(answer.text.trim());
+    } finally {
+      waiter.endAsync(token);
+    }
+  }
+
+  /** The items of the strip, with what Instagram takes (10 at most). A removed shot is gone. */
+  get items() {
+    let onIg = 0;
+    return this.post.photos
+      .filter((m) => !this.hidden.includes(m.id))
+      .map((m, i) => {
+        const clip = (m.media_type ?? '').startsWith('video/');
+        const ig = igTakes(m) && ++onIg <= 10;
+        const name = `${clip ? 'Clip' : 'Photo'} ${i + 1}`;
+        return {
+          id: m.id,
+          name,
+          remove: `Remove ${name.toLowerCase()}`,
+          label: `${name}${ig ? '' : ', site only'}`,
+          src: clip ? m.poster_url : m.url,
+          clip,
+        };
+      });
+  }
+
+  get canRemove(): boolean {
+    return Boolean(this.args.onRemoveMedia);
+  }
+
+  /** Removes a shot from the strip; it is deleted when Undo goes away. */
+  removeShot = (id: string, name: string) => {
+    if (this.removing) void this.#commitRemove();
+    this.hidden = [...this.hidden, id];
+    this.removing = { id, name };
+    this.#undoTimer = setTimeout(
+      () => void this.#commitRemove(),
+      this.args.undoMs ?? 5000,
+    );
+  };
+
+  undo = () => {
+    clearTimeout(this.#undoTimer);
+    const id = this.removing?.id;
+    this.removing = null;
+    this.hidden = this.hidden.filter((h) => h !== id);
+  };
+
+  async #commitRemove() {
+    clearTimeout(this.#undoTimer);
+    const pending = this.removing;
+    if (!pending || !this.args.onRemoveMedia) return;
+    this.removing = null;
+    const token = waiter.beginAsync();
+    try {
+      this.#took(await this.args.onRemoveMedia(pending.id));
+    } finally {
+      // Deleted, or refused: then the shot shows again, with the reason.
+      if (!isDestroying(this))
+        this.hidden = this.hidden.filter((h) => h !== pending.id);
+      waiter.endAsync(token);
+    }
   }
 
   get counts(): string {
@@ -453,28 +922,152 @@ export default class CapturePage extends Component<Signature> {
     return `${photos} photos · ${clips} clips · ${takes} voice ${takes === 1 ? 'take' : 'takes'}`;
   }
 
+  /** The takes, each with its words: the fillers out, unless Joe put them back. */
   get takes() {
-    return this.post.narrations.map((n, i) => ({
-      ...n,
-      n: i + 1,
-      length: n.duration_seconds ? clock(n.duration_seconds) : null,
-      state: STATUS[n.status],
-      canTranscribe: n.status !== 'transcribed',
-    }));
+    return this.post.narrations.map((n, i) => {
+      const raw = n.transcript ?? '';
+      const asSaid = this.putBack.includes(n.id);
+      const cleaned = cleanFillers(raw);
+      return {
+        ...n,
+        n: i + 1,
+        length: n.duration_seconds ? clock(n.duration_seconds) : null,
+        state: STATUS[n.status],
+        canTranscribe: n.status !== 'transcribed',
+        words: asSaid ? raw : cleaned.text,
+        fillers: asSaid ? '' : fillerNote(cleaned.removed),
+      };
+    });
+  }
+
+  /** The words of all the takes: what the suggestion works from. */
+  get words(): string {
+    return this.takes
+      .map((t) => t.words.trim())
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   get canPolish(): boolean {
-    return !this.busy && this.post.narrations.some((n) => n.transcript);
+    return !this.busy && !this.polishing && Boolean(this.words);
   }
 
-  get edits() {
-    return (this.polish?.edits ?? []).map((e, i) => ({
-      ...e,
-      i,
+  put = (id: string) => (this.putBack = [...this.putBack, id]);
+
+  get phases() {
+    // Ask is a phase only when the draft has an interview.
+    const phases = PHASES.filter((p) => p.id !== 'ask' || this.session);
+    const at = phases.findIndex((p) => p.id === this.phase);
+    return phases.map((p, i) => ({
+      ...p,
       n: i + 1,
-      rejected: this.rejected.includes(i),
+      current: p.id === this.phase,
+      done: i < at,
+      // Ask opens when it has a question; a later phase when there is a version to show.
+      open:
+        i === 0 ||
+        (p.id === 'ask' && this.questions.length > 0) ||
+        this.versions.length > 0,
     }));
   }
+
+  get isTalkPhase() {
+    return this.phase === 'talk';
+  }
+
+  get isSuggestPhase() {
+    return this.phase === 'suggest';
+  }
+
+  get isDirectPhase() {
+    return this.phase === 'direct';
+  }
+
+  /** The hold mic: Talk with no interview, and Direct. Ask has the open mic only. */
+  get hasMic() {
+    return this.phase !== 'suggest' && this.phase !== 'ask';
+  }
+
+  get quick() {
+    const last = this.versions.at(-1)?.direction;
+    return QUICK.map((label) => ({ label, on: label === last }));
+  }
+
+  /** The direction that made the version that shows, as Joe said it. */
+  get lastDirection(): string | null {
+    return this.versions.at(-1)?.direction ?? null;
+  }
+
+  get versionLabel(): string {
+    return `Version ${this.versions.length}`;
+  }
+
+  get canGoBack(): boolean {
+    return this.versions.length > 1;
+  }
+
+  get backLabel(): string {
+    return `Back to version ${this.versions.length - 1}`;
+  }
+
+  giveDirection = () => this.goPhase('direct');
+
+  askDelete = () => (this.confirmingDelete = true);
+
+  keep = () => (this.confirmingDelete = false);
+
+  deletePost = async () => {
+    this.confirmingDelete = false;
+    const answer = await this.args.onDelete?.();
+    if (answer && !answer.ok) this.message = answer.message;
+  };
+
+  goPhase = (phase: Phase) => {
+    if (phase === 'ask') return this.startAsk();
+    // The open mic is for Talk and Ask only.
+    if (phase !== 'talk') this.mic?.cancel();
+    this.phase = phase;
+  };
+
+  backVersion = () => {
+    if (this.versions.length < 2) return;
+    this.versions = this.versions.slice(0, -1);
+    const last = this.versions.at(-1)!;
+    this.caption = last.caption;
+    this.story = last.story;
+  };
+
+  /** A correction of what a take said: saved when the box loses the focus. */
+  #correcting: Promise<unknown> = Promise.resolve();
+  correct = (id: string, event: Event) => {
+    const text = (event.target as HTMLTextAreaElement).value;
+    const save = this.args.onTranscript?.(id, text);
+    if (!save) return;
+    this.#correcting = save.then((result) => this.#took(result));
+  };
+
+  get edits() {
+    const photoOf = photosOf(this.post.photos);
+    return (this.polish?.edits ?? []).map((e, i) => {
+      const photo = e.photoId ? photoOf(e.photoId) : undefined;
+      return {
+        ...e,
+        i,
+        n: i + 1,
+        rejected: this.rejected.includes(i),
+        /** A line from an answer of the Ask phase: "ASK · CORTADO". */
+        ask: e.source === 'ask',
+        mark: photo ? `ASK · ${photo.name.toUpperCase()}` : 'ASK',
+      };
+    });
+  }
+
+  /** Takes out a line that came from an answer, and drops its like. */
+  dropEdit = (i: number) => {
+    const likeId = this.polish?.edits[i]?.likeId;
+    this.reject(i);
+    if (likeId) this.dropLike(likeId);
+  };
 
   /** The failed checks and the tone notes of the polish. */
   get notes(): string[] {
@@ -578,11 +1171,60 @@ export default class CapturePage extends Component<Signature> {
     this.#took(await this.args.onTranscribe(id));
   };
 
-  runPolish = async () => {
-    this.busy = true;
+  /** Phase 2: a caption and a story from the words. */
+  runPolish = () =>
+    this.#polishWith(
+      {
+        transcript: this.words,
+        ...(this.session ? { interview: this.interview } : {}),
+      },
+      null,
+    );
+
+  /** Phase 3: a new version from the one that shows, as Joe directs. */
+  direct = (direction: string) =>
+    this.#polishWith(
+      {
+        transcript: this.words,
+        direction,
+        previous: { caption: this.caption, story: this.story },
+        ...(this.session ? { interview: this.interview } : {}),
+      },
+      direction,
+    );
+
+  /**
+   * The steps of the polish, for the card that shows while it works. The server does not report
+   * its progress: the reviews are read in the first seconds, then the model writes.
+   */
+  get polishSteps() {
+    const read = this.polishSeconds >= 2;
+    return [
+      { label: 'Reading your 6 newest reviews', done: read, now: !read },
+      { label: 'Writing the caption and story', done: false, now: read },
+      { label: 'Tone check', done: false, now: false },
+    ];
+  }
+
+  get polishClock(): string {
+    return clock(this.polishSeconds);
+  }
+
+  async #polishWith(input: PolishRequest, direction: string | null) {
+    this.polishing = true;
+    this.polishSeconds = 0;
+    const started = Date.now();
+    clearInterval(this.#polishTimer);
+    this.#polishTimer = setInterval(() => {
+      this.polishSeconds = Math.floor((Date.now() - started) / 1000);
+    }, 500);
+    this.message = 'Polishing in your voice. It takes up to a minute.';
+    await this.#correcting;
+    const answer = await this.args.onPolish(input).finally(() => {
+      this.polishing = false;
+      clearInterval(this.#polishTimer);
+    });
     this.message = '';
-    const answer = await this.args.onPolish();
-    this.busy = false;
     if (!answer.ok) {
       this.message = answer.message;
       return;
@@ -591,7 +1233,12 @@ export default class CapturePage extends Component<Signature> {
     this.rejected = [];
     this.caption = answer.caption;
     this.story = answer.story;
-  };
+    this.versions = [
+      ...this.versions,
+      { caption: answer.caption, story: answer.story, direction },
+    ];
+    if (this.phase === 'talk' || this.phase === 'ask') this.goPhase('suggest');
+  }
 
   /** Puts the spoken words of an edit back in the caption or the story. */
   reject = (i: number) => {
@@ -760,7 +1407,7 @@ export default class CapturePage extends Component<Signature> {
                 @route="studio.index"
                 class="glass-chip capture-close"
                 aria-label="Close"
-              >✕</LinkTo>
+              ><Icon @icon={{X}} /></LinkTo>
             </div>
             {{#if this.pickingCafe}}
               <div class="glass-panel capture-cafe-panel">
@@ -785,6 +1432,18 @@ export default class CapturePage extends Component<Signature> {
                   {{#if item.clip}}<span
                       class="capture-badge"
                     >Clip</span>{{/if}}
+                  {{#if this.canRemove}}
+                    <button
+                      type="button"
+                      class="capture-remove"
+                      aria-label={{item.remove}}
+                      {{on "click" (fn this.removeShot item.id item.name)}}
+                    ><svg
+                        class="capture-remove-mark"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      ><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+                  {{/if}}
                 </li>
               {{/each}}
               {{#each this.uploads as |u|}}
@@ -794,20 +1453,30 @@ export default class CapturePage extends Component<Signature> {
                       type="button"
                       class="capture-retry"
                       {{on "click" u.retry}}
-                    >Retry</button>
+                    ><Icon @icon={{RefreshCw}} />Retry</button>
                   {{else}}
                     <span>…</span>
                   {{/if}}
                 </li>
               {{/each}}
             </ol>
+            {{#if this.removing}}
+              <p class="capture-undo" role="status">
+                <span>{{this.removing.name}} removed</span>
+                <button
+                  type="button"
+                  class="text-button"
+                  {{on "click" this.undo}}
+                ><Icon @icon={{Undo2}} />Undo</button>
+              </p>
+            {{/if}}
           </:strip>
           <:next>
             <button
               type="button"
               class="pill-button"
               {{on "click" this.next}}
-            >Next</button>
+            ><Icon @icon={{ArrowRight}} />Next</button>
           </:next>
         </CaptureCamera>
       {{else}}
@@ -818,7 +1487,7 @@ export default class CapturePage extends Component<Signature> {
               class="round-button"
               aria-label="Back"
               {{on "click" this.back}}
-            >‹</button>
+            ><Icon @icon={{ChevronLeft}} /></button>
             <span class="capture-eyebrow">{{this.stepLabel}}
               ·
               {{this.stepName}}</span>
@@ -826,143 +1495,488 @@ export default class CapturePage extends Component<Signature> {
               @route="studio.index"
               class="round-button"
               aria-label="Close"
-            >✕</LinkTo>
+            ><Icon @icon={{X}} /></LinkTo>
           </header>
 
           {{#if this.isTell}}
-            <h2 class="capture-title">How was it?</h2>
-            <ToggleGroup
-              @type="single"
-              @value={{this.rating}}
-              @onValueChange={{this.setRating}}
-              aria-label="Rating in cups"
-              class="capture-cups"
-              data-testid="capture-rating"
-              as |g|
-            >
-              {{#each this.cups as |c|}}
-                <g.Item
-                  @value={{c.value}}
-                  aria-label={{c.label}}
-                  class="capture-cup {{if c.full 'is-full'}}"
-                >
-                  {{#if c.plus}}5+{{else}}<svg
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    ><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" /><path
-                        d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"
-                      /><path d="M8 3v3M12 3v3" /></svg>{{/if}}
-                </g.Item>
+            <ol class="capture-phases" aria-label="Narration">
+              {{#each this.phases as |ph|}}
+                <li>
+                  {{#if ph.current}}
+                    <span
+                      class="capture-phase is-current"
+                      aria-current="step"
+                      data-testid="capture-phase"
+                    >{{ph.n}} {{ph.label}}</span>
+                  {{else if ph.open}}
+                    <button
+                      type="button"
+                      class="capture-phase {{if ph.done 'is-done'}}"
+                      {{on "click" (fn this.goPhase ph.id)}}
+                    >{{ph.n}} {{ph.label}}</button>
+                  {{else}}
+                    <span class="capture-phase">{{ph.n}} {{ph.label}}</span>
+                  {{/if}}
+                </li>
               {{/each}}
-            </ToggleGroup>
+            </ol>
 
-            <div class="capture-talk {{if this.talking 'is-on'}}">
-              <button
-                type="button"
-                class="capture-mic"
-                aria-label={{if this.talking "Stop" "Talk"}}
-                disabled={{this.busy}}
-                {{hold this.pressMic this.releaseMic}}
-                {{on "click" this.clickMic}}
-              ><svg
-                  class="capture-mic-icon"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                ><rect x="9" y="3" width="6" height="11" rx="3" /><path
-                    d="M5 11a7 7 0 0 0 14 0M12 18v3"
-                  /></svg></button>
-              <div class="capture-wave" aria-hidden="true"><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span><span
-                  class="wave-bar"
-                ></span><span class="wave-bar"></span></div>
-              {{#if this.talking}}
-                <p
-                  class="capture-talk-text"
-                  data-testid="capture-talking"
-                >Listening ·
-                  {{this.talkTime}}</p>
-              {{else}}
-                <p class="capture-talk-text">Hold to talk, or tap to start and
-                  stop.</p>
-              {{/if}}
-            </div>
-            {{#if this.micMessage}}
-              <p class="capture-note">{{this.micMessage}}</p>
+            {{#if this.isTalkPhase}}
+              <h2 class="capture-title">How was it?</h2>
+              <ToggleGroup
+                @type="single"
+                @value={{this.rating}}
+                @onValueChange={{this.setRating}}
+                aria-label="Rating in cups"
+                class="capture-cups"
+                data-testid="capture-rating"
+                as |g|
+              >
+                {{#each this.cups as |c|}}
+                  <g.Item
+                    @value={{c.value}}
+                    aria-label={{c.label}}
+                    class="capture-cup {{if c.full 'is-full'}}"
+                  >
+                    {{#if c.plus}}5+{{else}}<svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      ><path
+                          d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"
+                        /><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17" /><path
+                          d="M8 3v3M12 3v3"
+                        /></svg>{{/if}}
+                  </g.Item>
+                {{/each}}
+              </ToggleGroup>
+            {{/if}}
+            {{#if this.isSuggestPhase}}
+              <h2 class="capture-title">From your words</h2>
+            {{/if}}
+            {{#if this.isDirectPhase}}
+              <h2 class="capture-title">How should it change?</h2>
             {{/if}}
 
-            {{#if this.takes.length}}
-              <ul class="capture-takes" data-testid="capture-takes">
-                {{#each this.takes as |t|}}
-                  <li>
-                    <span>Take
-                      {{t.n}}{{#if t.length}} · {{t.length}}{{/if}}
-                      ·
-                      {{t.state}}</span>
-                    {{#if t.canTranscribe}}
-                      <button
-                        type="button"
-                        class="text-button"
-                        aria-label="Transcribe take {{t.n}}"
-                        {{on "click" (fn this.transcribe t.id)}}
-                      >Transcribe</button>
+            {{#if this.isQuestionView}}
+              {{#if this.session}}
+                <Livery
+                  @livery={{this.livery}}
+                  @agent={{this.interviewer}}
+                  class="capture-ask"
+                >
+                  <Chat
+                    @session={{this.session}}
+                    @catalog={{this.askCatalog}}
+                    @registry={{this.registry}}
+                    class="capture-ask"
+                    as |chat|
+                  >
+                    {{#if this.question}}
+                      <Render
+                        @spec={{this.question}}
+                        @catalog={{this.askCatalog}}
+                        @registry={{this.registry}}
+                        @actions={{this.askActions}}
+                      />
+                    {{else}}
+                      <h2 class="capture-title">Claude looks at your shots</h2>
+                      <p class="capture-note">The first question comes in a
+                        moment. Keep talking if you like.</p>
                     {{/if}}
+                    {{#if chat.commandError}}
+                      <p
+                        class="capture-note"
+                        role="alert"
+                      >{{chat.commandError}}</p>
+                    {{/if}}
+                  </Chat>
+                </Livery>
+              {{/if}}
+              {{#if this.said}}
+                <p
+                  class="capture-direction"
+                  data-testid="capture-said"
+                >“{{this.said}}”</p>
+              {{/if}}
+            {{else if this.isLikedView}}
+              <h2 class="capture-title">What you liked</h2>
+              <p class="capture-note">Only these and your takes go into the
+                copy.</p>
+              <ul
+                class="capture-edits capture-liked"
+                data-testid="capture-liked"
+              >
+                {{#each this.likedItems key="id" as |like|}}
+                  <li>
+                    <span class="capture-like">
+                      {{#if like.src}}<img src={{like.src}} alt="" />{{/if}}
+                      <span class="capture-like-text">
+                        <span>{{like.text}}</span>
+                        <span class="capture-version">{{like.mark}}</span>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      class="text-button"
+                      aria-label="Drop {{like.text}}"
+                      {{on "click" (fn this.dropLike like.id)}}
+                    ><Icon @icon={{X}} />Drop</button>
                   </li>
                 {{/each}}
               </ul>
             {{/if}}
 
-            {{#if this.polish}}
-              <div class="capture-card capture-script">
-                <p class="capture-script-text">{{this.caption}}</p>
-                <ul class="capture-edits" data-testid="capture-edits">
-                  {{#each this.edits as |e|}}
-                    <li class={{if e.rejected "is-rejected"}}>
-                      <span><s>{{e.before}}</s> → {{e.after}}</span>
-                      {{#if e.revertible}}
-                        {{#unless e.rejected}}
+            {{#if this.hasOpenMic}}
+              {{#if this.mic}}
+                <div class="capture-talk {{if this.listening 'is-on'}}">
+                  <VoiceButton
+                    @session={{this.mic}}
+                    @mode="toggle"
+                    @labels={{this.micLabels}}
+                    class="capture-voice"
+                  />
+                  <div class="capture-wave" aria-hidden="true">{{#each
+                      this.bars
+                    }}<span class="wave-bar"></span>{{/each}}</div>
+                  <p class="capture-talk-text">{{this.micText}}</p>
+                </div>
+              {{/if}}
+            {{else if this.hasMic}}
+              <div
+                class="capture-talk
+                  {{if this.talking 'is-on'}}
+                  {{if this.isDirectPhase 'is-small'}}"
+              >
+                <button
+                  type="button"
+                  class="capture-mic"
+                  aria-label={{if this.talking "Stop" "Talk"}}
+                  disabled={{this.busy}}
+                  {{hold this.pressMic this.releaseMic}}
+                  {{on "click" this.clickMic}}
+                >{{#if this.talking}}<span
+                      class="capture-stop"
+                      aria-hidden="true"
+                    ></span>{{else}}<svg
+                      class="capture-mic-icon"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    ><rect x="9" y="3" width="6" height="11" rx="3" /><path
+                        d="M5 11a7 7 0 0 0 14 0M12 18v3"
+                      /></svg>{{/if}}</button>
+                <div class="capture-wave" aria-hidden="true" {{this.wave}}><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span><span
+                    class="wave-bar"
+                  ></span><span class="wave-bar"></span></div>
+                {{#if this.talking}}
+                  <p
+                    class="capture-talk-text"
+                    data-testid="capture-talking"
+                  ><span class="capture-rec-dot" aria-hidden="true">●</span>
+                    Listening ·
+                    {{this.talkTime}}</p>
+                {{else}}
+                  <p class="capture-talk-text">{{if
+                      this.isDirectPhase
+                      "Hold and say what to change, or tap a direction."
+                      "Hold to talk, or tap to start and stop."
+                    }}</p>
+                {{/if}}
+              </div>
+              {{#if this.micMessage}}
+                <p class="capture-note">{{this.micMessage}}</p>
+              {{/if}}
+
+            {{/if}}
+
+            {{#if this.polishing}}
+              <div
+                class="capture-card capture-polishing"
+                aria-live="polite"
+                data-testid="capture-polishing"
+              >
+                <p class="capture-polishing-head">
+                  <strong>Polishing in your voice</strong>
+                  <span
+                    class="capture-polishing-clock"
+                  >{{this.polishClock}}</span>
+                </p>
+                <ol class="capture-polishing-steps">
+                  {{#each this.polishSteps as |step|}}
+                    <li
+                      class="{{if step.done 'is-done'}}
+                        {{if step.now 'is-now'}}"
+                    >
+                      {{#if step.done}}
+                        <Icon @icon={{CheckMark}} class="capture-step-mark" />
+                      {{else if step.now}}
+                        <svg
+                          class="capture-spinner capture-step-mark"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        ><circle cx="12" cy="12" r="9" /><path
+                            d="M21 12a9 9 0 0 0-9-9"
+                          /></svg>
+                      {{else}}
+                        <span
+                          class="capture-step-mark capture-step-wait"
+                          aria-hidden="true"
+                        ></span>
+                      {{/if}}
+                      {{step.label}}
+                    </li>
+                  {{/each}}
+                </ol>
+                <div class="capture-shimmer" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+            {{/if}}
+
+            {{#if this.isQuestionView}}
+              {{#if this.question}}
+                <p
+                  class="capture-eyebrow capture-ask-count"
+                  data-testid="capture-ask-count"
+                >{{this.askCount}}</p>
+              {{/if}}
+              <div class="capture-actions">
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  disabled={{this.polishing}}
+                  {{on "click" this.skip}}
+                ><Icon @icon={{ArrowRight}} />Skip</button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  disabled={{this.polishing}}
+                  {{on "click" this.nextQuestion}}
+                ><Icon @icon={{ArrowRight}} />{{this.nextLabel}}</button>
+              </div>
+            {{else if this.isLikedView}}
+              <div class="capture-actions">
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  disabled={{if this.canAskMore false true}}
+                  {{on "click" this.oneMore}}
+                ><Icon @icon={{MessageSquare}} />One more</button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  disabled={{this.polishing}}
+                  {{on "click" this.runPolish}}
+                ><Icon @icon={{Sparkles}} />Suggest a caption and story</button>
+              </div>
+            {{/if}}
+
+            {{#if this.isTalkPhase}}
+              {{#if this.takes.length}}
+                <ul class="capture-takes" data-testid="capture-takes">
+                  {{#each this.takes as |t|}}
+                    <li>
+                      <span>Take
+                        {{t.n}}{{#if t.length}} · {{t.length}}{{/if}}
+                        ·
+                        {{t.state}}</span>
+                      {{#if t.canTranscribe}}
+                        <button
+                          type="button"
+                          class="text-button"
+                          aria-label="Transcribe take {{t.n}}"
+                          {{on "click" (fn this.transcribe t.id)}}
+                        ><Icon @icon={{FileText}} />Transcribe</button>
+                      {{/if}}
+                      {{#if t.transcript}}
+                        <textarea
+                          class="capture-transcript"
+                          rows="4"
+                          aria-label="What you said in take {{t.n}}"
+                          value={{t.words}}
+                          {{on "change" (fn this.correct t.id)}}
+                        ></textarea>
+                        <span
+                          class="capture-fillers"
+                          data-testid="capture-fillers-{{t.n}}"
+                        >{{t.fillers}}</span>
+                        {{#if t.fillers}}
                           <button
                             type="button"
                             class="text-button"
-                            aria-label="Reject edit {{e.n}}"
-                            {{on "click" (fn this.reject e.i)}}
-                          >Keep</button>
-                        {{/unless}}
+                            aria-label="Put back the fillers of take {{t.n}}"
+                            {{on "click" (fn this.put t.id)}}
+                          ><Icon @icon={{Undo2}} />Put back</button>
+                        {{/if}}
                       {{/if}}
                     </li>
                   {{/each}}
                 </ul>
-              </div>
-              {{#if this.notes.length}}
-                <ul class="capture-notes" data-testid="capture-notes">
-                  {{#each this.notes as |note|}}<li>{{note}}</li>{{/each}}
-                </ul>
+              {{/if}}
+              {{#if this.session}}
+                <div class="capture-actions">
+                  <button
+                    type="button"
+                    class="pill-button is-quiet"
+                    disabled={{this.polishing}}
+                    {{on "click" this.runPolish}}
+                  ><Icon @icon={{ArrowRight}} />Next</button>
+                  <button
+                    type="button"
+                    class="pill-button"
+                    {{on "click" this.startAsk}}
+                  ><Icon @icon={{MessageSquare}} />Ask me</button>
+                </div>
               {{else}}
-                <p class="capture-ok">Tone check: sounds like you.</p>
+                <div class="capture-actions">
+                  <button
+                    type="button"
+                    class="pill-button is-quiet"
+                    {{on "click" this.next}}
+                  ><Icon @icon={{ArrowRight}} />Next</button>
+                  <button
+                    type="button"
+                    class="pill-button"
+                    data-testid="capture-polish"
+                    disabled={{if this.canPolish false true}}
+                    {{on "click" this.runPolish}}
+                  >{{#if this.polishing}}<svg
+                        class="capture-spinner"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      ><circle cx="12" cy="12" r="9" /><path
+                          d="M21 12a9 9 0 0 0-9-9"
+                        /></svg>Polishing…{{else}}<Icon
+                        @icon={{Sparkles}}
+                      />Suggest a caption and story{{/if}}</button>
+                </div>
               {{/if}}
             {{/if}}
-            <button
-              type="button"
-              class="text-button"
-              disabled={{if this.canPolish false true}}
-              {{on "click" this.runPolish}}
-            >Polish my narration</button>
+
+            {{#if this.isDirectPhase}}
+              <div class="capture-quick">
+                {{#each this.quick as |q|}}
+                  <button
+                    type="button"
+                    class="capture-quick-button"
+                    aria-pressed={{if q.on "true" "false"}}
+                    disabled={{this.polishing}}
+                    {{on "click" (fn this.direct q.label)}}
+                  ><Icon @icon={{Sparkles}} />{{q.label}}</button>
+                {{/each}}
+              </div>
+              {{#if this.lastDirection}}
+                <p
+                  class="capture-direction"
+                  data-testid="capture-direction"
+                >“{{this.lastDirection}}”</p>
+              {{/if}}
+            {{/if}}
+
+            {{#if this.hasScript}}
+              <div class="capture-card capture-script">
+                {{#if this.isDirectPhase}}
+                  <span class="capture-version">{{this.versionLabel}}</span>
+                {{/if}}
+                <label class="capture-field">Caption
+                  <textarea
+                    rows="4"
+                    value={{this.caption}}
+                    {{on "input" this.setCaption}}
+                  ></textarea>
+                </label>
+                <label class="capture-field">Story
+                  <textarea
+                    rows="6"
+                    value={{this.story}}
+                    {{on "input" this.setStory}}
+                  ></textarea>
+                </label>
+                {{#if this.canGoBack}}
+                  <button
+                    type="button"
+                    class="text-button"
+                    {{on "click" this.backVersion}}
+                  ><Icon @icon={{Undo2}} />{{this.backLabel}}</button>
+                {{/if}}
+              </div>
+            {{/if}}
+
+            {{#if this.isSuggestPhase}}
+              {{#if this.polish}}
+                <ul class="capture-edits" data-testid="capture-edits">
+                  {{#each this.edits as |e|}}
+                    <li class={{if e.rejected "is-rejected"}}>
+                      {{#if e.ask}}
+                        <span><span class="capture-version">{{e.mark}}</span>
+                          +
+                          {{e.after}}</span>
+                        {{#unless e.rejected}}
+                          <button
+                            type="button"
+                            class="text-button"
+                            aria-label="Drop edit {{e.n}}"
+                            {{on "click" (fn this.dropEdit e.i)}}
+                          ><Icon @icon={{X}} />Drop</button>
+                        {{/unless}}
+                      {{else}}
+                        <span><s>{{e.before}}</s> → {{e.after}}</span>
+                        {{#if e.revertible}}
+                          {{#unless e.rejected}}
+                            <button
+                              type="button"
+                              class="text-button"
+                              aria-label="Reject edit {{e.n}}"
+                              {{on "click" (fn this.reject e.i)}}
+                            ><Icon @icon={{Undo2}} />Keep</button>
+                          {{/unless}}
+                        {{/if}}
+                      {{/if}}
+                    </li>
+                  {{/each}}
+                </ul>
+                {{#if this.notes.length}}
+                  <ul class="capture-notes" data-testid="capture-notes">
+                    {{#each this.notes as |note|}}<li>{{note}}</li>{{/each}}
+                  </ul>
+                {{else}}
+                  <p class="capture-ok">Tone check: sounds like you.</p>
+                {{/if}}
+              {{/if}}
+              <div class="capture-actions">
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  {{on "click" this.giveDirection}}
+                ><Icon @icon={{MessageSquare}} />Give direction</button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  {{on "click" this.next}}
+                ><Icon @icon={{ArrowRight}} />Next</button>
+              </div>
+            {{/if}}
+
+            {{#if this.isDirectPhase}}
+              <button
+                type="button"
+                class="pill-button capture-bottom"
+                {{on "click" this.next}}
+              ><Icon @icon={{CheckMark}} />Use this</button>
+            {{/if}}
+
             {{#if this.message}}
               <p role="status" class="capture-note">{{this.message}}</p>
             {{/if}}
-            <button
-              type="button"
-              class="pill-button capture-bottom"
-              {{on "click" this.next}}
-            >Next</button>
           {{/if}}
 
           {{#if this.isPost}}
@@ -1065,20 +2079,20 @@ export default class CapturePage extends Component<Signature> {
                   type="button"
                   class="pill-button is-quiet"
                   {{on "click" this.holdOff}}
-                >Wait, let me edit</button>
+                ><Icon @icon={{Pencil}} />Wait, let me edit</button>
                 {{#if @onSchedule}}
                   <button
                     type="button"
                     class="text-button"
                     {{on "click" this.chooseTime}}
-                  >Post later</button>
+                  ><Icon @icon={{Clock}} />Post later</button>
                 {{/if}}
               {{else if this.post.publish_at}}
                 <button
                   type="button"
                   class="pill-button is-quiet"
                   {{on "click" this.unschedule}}
-                >Do not post later</button>
+                ><Icon @icon={{X}} />Do not post later</button>
               {{else if this.choosingTime}}
                 <label class="capture-when">Post after
                   <input
@@ -1092,29 +2106,58 @@ export default class CapturePage extends Component<Signature> {
                   class="pill-button"
                   disabled={{if this.canSchedule false true}}
                   {{on "click" this.schedule}}
-                >Post later</button>
+                ><Icon @icon={{Clock}} />Post later</button>
               {{else}}
-                <button
-                  type="button"
-                  class="pill-button"
-                  disabled={{if this.canPublish false true}}
-                  {{on "click" this.publish}}
-                >Publish to both</button>
-                <div class="capture-row">
-                  {{#if @onSchedule}}
+                {{#if this.confirmingDelete}}
+                  <ButtonGroup
+                    class="capture-group"
+                    aria-label="Delete the draft"
+                  >
                     <button
                       type="button"
-                      class="text-button"
-                      disabled={{if this.canSchedule false true}}
-                      {{on "click" this.chooseTime}}
-                    >Post later</button>
-                  {{/if}}
-                  <button
-                    type="button"
-                    class="text-button"
-                    {{on "click" this.saveText}}
-                  >Save the text</button>
-                </div>
+                      class="capture-group-button is-danger"
+                      {{on "click" this.deletePost}}
+                    ><Icon @icon={{Trash2}} />Delete for good</button>
+                    <button
+                      type="button"
+                      class="capture-group-button"
+                      {{on "click" this.keep}}
+                    ><Icon @icon={{X}} />Keep it</button>
+                  </ButtonGroup>
+                {{else}}
+                  <ButtonGroup
+                    class="capture-group"
+                    aria-label="Post"
+                    data-testid="capture-post-actions"
+                  >
+                    <button
+                      type="button"
+                      class="capture-group-button is-primary"
+                      disabled={{if this.canPublish false true}}
+                      {{on "click" this.publish}}
+                    ><Icon @icon={{Send}} />Publish to both</button>
+                    {{#if @onSchedule}}
+                      <button
+                        type="button"
+                        class="capture-group-button"
+                        disabled={{if this.canSchedule false true}}
+                        {{on "click" this.chooseTime}}
+                      ><Icon @icon={{Clock}} />Post later</button>
+                    {{/if}}
+                    <button
+                      type="button"
+                      class="capture-group-button"
+                      {{on "click" this.saveText}}
+                    ><Icon @icon={{Save}} />Save the text</button>
+                    {{#if @onDelete}}
+                      <button
+                        type="button"
+                        class="capture-group-button is-danger"
+                        {{on "click" this.askDelete}}
+                      ><Icon @icon={{Trash2}} />Delete</button>
+                    {{/if}}
+                  </ButtonGroup>
+                {{/if}}
               {{/if}}
             </div>
           {{/if}}

@@ -4,8 +4,11 @@ import type Owner from '@ember/owner';
 import { registerDestructor } from '@ember/destroyable';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
-import { Badge, Button, Page, ToggleGroup } from '@ember-joinery/ember';
+import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
+import PostActions from './post-actions';
+import StudioRailActions from './studio-rail-actions';
+import { Camera, Plus } from './icons';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
 
@@ -22,6 +25,14 @@ interface Signature {
     onNewCapture?: () => void;
     /** Makes a draft with no capture, and opens its editor: the header action. */
     onNewPost?: () => void;
+    /** Archives a post. Without it, no Archive. */
+    onArchive?: (
+      id: string,
+    ) => Promise<{ ok: true } | { ok: false; message: string }>;
+    /** Deletes a post. Without it, no Delete. The server refuses a published post. */
+    onDelete?: (
+      id: string,
+    ) => Promise<{ ok: true } | { ok: false; message: string }>;
     /** Cards (a phone) or the table. Default: cards on a screen 640 px wide or less. */
     layout?: 'cards' | 'table';
   };
@@ -52,6 +63,13 @@ const NARROW = '(max-width: 640px)';
 /** The studio home: the posts, with a filter by status and a search. */
 export default class PostsPage extends Component<Signature> {
   @tracked narrow = false;
+  @tracked deleteError = '';
+
+  showError = (message: string) => (this.deleteError = message);
+
+  get hasActions() {
+    return Boolean(this.args.onDelete || this.args.onArchive);
+  }
 
   constructor(owner: Owner, args: Signature['Args']) {
     super(owner, args);
@@ -111,15 +129,22 @@ export default class PostsPage extends Component<Signature> {
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
-          {{#if @onNewCapture}}
-            <Button {{on "click" @onNewCapture}}>New at a cafe</Button>
-          {{/if}}
-          {{#if @onNewPost}}
-            <Button @variant="outline" {{on "click" @onNewPost}}>New post</Button>
-          {{/if}}
-          {{#if @onCheckInstagram}}
-            <InstagramCheck @onCheck={{@onCheckInstagram}} />
-          {{/if}}
+          <StudioRailActions>
+            {{#if @onNewCapture}}
+              <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New
+                at a cafe</Button>
+            {{/if}}
+            <div class="studio-action-group" data-testid="studio-action-group">
+              {{#if @onNewPost}}
+                <Button @variant="outline" {{on "click" @onNewPost}}><Icon
+                    @icon={{Plus}}
+                  />New post</Button>
+              {{/if}}
+              {{#if @onCheckInstagram}}
+                <InstagramCheck @onCheck={{@onCheckInstagram}} />
+              {{/if}}
+            </div>
+          </StudioRailActions>
         </page.Actions>
       </page.Header>
       <page.Body class="studio-list-body">
@@ -133,6 +158,7 @@ export default class PostsPage extends Component<Signature> {
             {{on "input" this.search}}
           />
           <ToggleGroup
+            @spacing={{0}}
             class="studio-status"
             @type="single"
             @variant="outline"
@@ -148,6 +174,9 @@ export default class PostsPage extends Component<Signature> {
             {{/each}}
           </ToggleGroup>
         </div>
+        {{#if this.deleteError}}
+          <p class="studio-error" role="alert">{{this.deleteError}}</p>
+        {{/if}}
         {{#if this.asCards}}
           <ul
             class="studio-post-cards"
@@ -197,6 +226,12 @@ export default class PostsPage extends Component<Signature> {
                     </span>
                   </span>
                 </LinkTo>
+                <PostActions
+                  @post={{card.post}}
+                  @onArchive={{@onArchive}}
+                  @onDelete={{@onDelete}}
+                  @onError={{this.showError}}
+                />
               </li>
             {{/each}}
           </ul>
@@ -229,6 +264,7 @@ export default class PostsPage extends Component<Signature> {
               </g.Column>
               <g.Column
                 @id="title"
+                @resizable={{true}}
                 @label="Title"
                 @field="title"
                 @flex={{2}}
@@ -244,6 +280,7 @@ export default class PostsPage extends Component<Signature> {
               </g.Column>
               <g.Column
                 @id="place"
+                @resizable={{true}}
                 @label="Place"
                 @value={{placeOf}}
                 @flex={{1}}
@@ -251,18 +288,21 @@ export default class PostsPage extends Component<Signature> {
               />
               <g.Column
                 @id="visited"
+                @resizable={{true}}
                 @label="Visited"
                 @field="visited"
                 @size={{116}}
               />
               <g.Column
                 @id="rating"
+                @resizable={{true}}
                 @label="Rating"
                 @value={{ratingOf}}
                 @size={{84}}
               />
               <g.Column
                 @id="photos"
+                @resizable={{true}}
                 @label="Photos"
                 @field="photos"
                 @size={{84}}
@@ -270,6 +310,7 @@ export default class PostsPage extends Component<Signature> {
               />
               <g.Column
                 @id="needs"
+                @resizable={{true}}
                 @label="Needs"
                 @flex={{1}}
                 @minSize={{190}}
@@ -284,10 +325,29 @@ export default class PostsPage extends Component<Signature> {
               </g.Column>
               <g.Column
                 @id="status"
+                @resizable={{true}}
                 @label="Status"
                 @value={{statusOf}}
                 @size={{110}}
               />
+              {{#if this.hasActions}}
+                <g.Column
+                  @id="actions"
+                  @label="Actions"
+                  @size={{168}}
+                  @sortable={{false}}
+                  @pinned="end"
+                >
+                  <:cell as |c|>
+                    <PostActions
+                      @post={{c.data}}
+                      @onArchive={{@onArchive}}
+                      @onDelete={{@onDelete}}
+                      @onError={{this.showError}}
+                    />
+                  </:cell>
+                </g.Column>
+              {{/if}}
             </LatticeGrid>
           </div>
         {{/if}}

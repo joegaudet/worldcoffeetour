@@ -7,16 +7,23 @@ import { neonRepo } from './data';
 import { neonStore } from './community-store';
 import { neonPasskeys } from './passkey-store';
 import { neonPosts } from './posts-store';
-import { blobFiles } from './blob-files';
+import { blobFiles, readableUrl } from './blob-files';
 import { bucketFiles, hasBucket } from './bucket-files';
 import { composioSource, neonLedger, syncInstagram } from './ig-sync';
 import { composioCall } from './ig-publish';
 import { gatewayNarrator } from './narrate';
+import {
+  createInterviewer,
+  gatewayProvider,
+  shrinkPhotos,
+} from './interviewer';
 import { neonUsers } from './users-store';
 
 export function siteServer(
   env: NodeJS.ProcessEnv,
   observe: Pick<ServerOptions, 'otel' | 'afterResponse'> = {},
+  /** The Interviewer of the Ask phase needs a process that stays up: Node (Railway) only. */
+  host: { interviewer?: boolean } = {},
 ) {
   const db = env.DATABASE_URL ?? '';
   const files = hasBucket(env)
@@ -56,6 +63,23 @@ export function siteServer(
         }
       : undefined;
 
+  // The Ask phase: the model through the AI Gateway (no OIDC token on Railway), and the photos
+  // through signed reads (the bucket is private).
+  const { AI_GATEWAY_API_KEY, STUDIO_SESSION_SECRET } = env;
+  const http = globalThis.fetch;
+  const interviewer =
+    host.interviewer && AI_GATEWAY_API_KEY && STUDIO_SESSION_SECRET
+      ? createInterviewer({
+          posts,
+          provider: gatewayProvider(AI_GATEWAY_API_KEY),
+          secret: STUDIO_SESSION_SECRET,
+          narrator: gatewayNarrator,
+          readPhoto: shrinkPhotos({
+            http: async (url) => http(await readableUrl(files, url)),
+          }),
+        })
+      : undefined;
+
   return createServer({
     render,
     repo: neonRepo(db),
@@ -67,6 +91,7 @@ export function siteServer(
     files,
     ...(instagram ? { instagram } : {}),
     ...(publisher ? { publisher } : {}),
+    ...(interviewer ? { interviewer } : {}),
     // The AI Gateway signs in with the OIDC token of a Vercel deployment, else AI_GATEWAY_API_KEY.
     narrator: gatewayNarrator,
     env,

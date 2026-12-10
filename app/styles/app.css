@@ -550,9 +550,9 @@ kbd {
   position: fixed;
   z-index: 10;
 
-  /* About 1rem of room below the header and above the dock. */
+  /* About 1rem of room below the header and above the dock. The cards behind the front card show about 2rem below it, so the room above the dock counts them. */
   top: calc(5.6rem + env(safe-area-inset-top));
-  bottom: calc(6.2rem + env(safe-area-inset-bottom));
+  bottom: calc(8.2rem + env(safe-area-inset-bottom));
   left: max(16px, 1.5rem);
   width: min(30rem, calc(100vw - 2rem));
   display: flex;
@@ -1570,7 +1570,7 @@ body.has-sheet .dock {
     left: max(16px, 1.25rem);
     width: min(36rem, calc(100vw - 2 * max(16px, 1.25rem)));
     top: calc(5rem + env(safe-area-inset-top));
-    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+    bottom: calc(7.6rem + env(safe-area-inset-bottom));
   }
 
   .globe-intro h1 {
@@ -1848,7 +1848,7 @@ body.has-sheet .dock {
 @media (height <= 640px) and (orientation: landscape) {
   .globe-deck {
     top: calc(5rem + env(safe-area-inset-top));
-    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+    bottom: calc(7.6rem + env(safe-area-inset-bottom));
     left: max(16px, 1.5rem, env(safe-area-inset-left));
     width: min(26rem, 46vw);
   }

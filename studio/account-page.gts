@@ -1,8 +1,9 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
-import { Button, Input, Label, Page } from '@ember-joinery/ember';
+import { Button, Icon, Input, Label, Page } from '@ember-joinery/ember';
 import type { AccountResult } from './types';
+import { KeyRound, LogOut } from './icons';
 
 /**
  * The credentials of the signed-in user: a new password (with the current one), and sign out
@@ -77,10 +78,13 @@ export default class AccountPage extends Component<{
             required
             data-testid="account-new"
           />
-          <Button type="submit" disabled={{this.busy}}>Change the password</Button>
+          <Button type="submit" disabled={{this.busy}}><Icon
+              @icon={{KeyRound}}
+            />Change the password</Button>
         </form>
-        <Button @variant="outline" {{on "click" this.signOutEverywhere}}>Sign
-          out everywhere</Button>
+        <Button @variant="outline" {{on "click" this.signOutEverywhere}}><Icon
+            @icon={{LogOut}}
+          />Sign out everywhere</Button>
       </page.Body>
     </Page>
   </template>
