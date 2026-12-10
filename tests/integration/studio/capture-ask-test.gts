@@ -4,6 +4,7 @@ import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import { FakeChatConnection } from '@foreman-ts/test-support';
 import {
+  clipSpeechToText,
   silentAmplitude,
   type SpeechSession,
   type SpeechToText,
@@ -160,6 +161,16 @@ class PausingMic {
   }
 }
 
+/** A microphone for the real `clipSpeechToText` of Foreman 0.1.0: each record gives one clip. */
+const clipMic = {
+  record: () =>
+    Promise.resolve({
+      stop: () => Promise.resolve(new Blob(['clip'], { type: 'audio/webm' })),
+      cancel: () => {},
+      amplitude: silentAmplitude,
+    }),
+};
+
 const fail = () =>
   Promise.resolve<PostResult>({ ok: false, message: 'Not in this test.' });
 const none = () => Promise.resolve([]);
@@ -182,6 +193,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     options: {
       said?: string[];
       polish?: (input: PolishRequest) => Promise<PolishAnswer>;
+      speech?: (transcriber: Transcriber) => SpeechToText;
     } = {},
   ) {
     const connection = new FakeChatConnection({
@@ -204,6 +216,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
       return options.polish?.(input) ?? Promise.resolve(polished);
     };
     const p = post();
+    const speech = options.speech ?? mic.speech;
     await render(
       <template>
         <CapturePage
@@ -219,7 +232,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
           @onSave={{fail}}
           @onPublish={{noPublish}}
           @interview={{interview}}
-          @speech={{mic.speech}}
+          @speech={{speech}}
         />
       </template>,
     );
@@ -458,6 +471,27 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     await page.direct('Shorter');
     await settled();
     assert.deepEqual(polishes[1]?.interview?.likes, []);
+  });
+
+  test('with Foreman 0.1.0 a tap ends the clip: each clip goes once, and the mic closes', async function (assert) {
+    const { page, connection, takes } = await setup({
+      said: ['The milk was really silky.'],
+      speech: (transcriber) =>
+        clipSpeechToText({ microphone: clipMic, transcriber }),
+    });
+    await page.talk();
+    await page.stopListening();
+    await settled();
+    assert.strictEqual(takes.length, 1, 'the clip is a take');
+    await page.phase.should.equal('Ask');
+    await page.listening.should.equal(false);
+    await page.talk();
+    await page.stopListening();
+    await settled();
+    assert.deepEqual(messages(connection), [
+      'Ask me.',
+      'The milk was really silky.',
+    ]);
   });
 
   test('Next in Talk goes straight to Suggest', async function (assert) {

@@ -52,7 +52,8 @@ export async function connectInterview(
     queue: new WriteQueue(await openDovetailDB()),
   });
   connection.connect();
-  await client.start();
+  // The commands go over HTTP, so the page does not wait for the leader lock of another tab.
+  void client.start().catch(() => connection.close());
   return {
     // The Foreman app is mounted at /studio: the feed adds /foreman/... to the base.
     connection: feed.connection({
