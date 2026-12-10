@@ -19,11 +19,7 @@ import {
   type ForemanServer,
   type ServerTool,
 } from '@foreman-ts/server';
-import type {
-  ContentPart,
-  JsonObject,
-  JsonValue,
-} from '@foreman-ts/protocol';
+import type { ContentPart, JsonObject, JsonValue } from '@foreman-ts/protocol';
 import { AnthropicProvider } from '@foreman-ts/provider-anthropic';
 import polishRules from '../voice/polish-review.md?raw';
 import styleGuide from '../voice/style-guide.md?raw';
@@ -116,7 +112,10 @@ const TOOLS: {
       additionalProperties: false,
       required: ['photoId', 'question', 'why', 'options', 'kind'],
       properties: {
-        photoId: { type: 'string', description: 'The id of a photo of the post.' },
+        photoId: {
+          type: 'string',
+          description: 'The id of a photo of the post.',
+        },
         question: { type: 'string', minLength: 1, maxLength: 200 },
         why: { type: 'string', minLength: 1, maxLength: 300 },
         options: {
@@ -149,7 +148,11 @@ const TOOLS: {
     name: 'suggest_copy',
     description:
       'Writes the caption and the story from the narration and the recorded likes (the polish).',
-    inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+    },
   },
 ];
 
@@ -179,6 +182,8 @@ export interface InterviewerOptions {
 export interface Interviewer {
   /** The Foreman server: mount `foreman.app` at `/studio`. */
   foreman: ForemanServer;
+  /** The chips of the questions that the Interviewer asked about a draft, for the polish checks. */
+  offered(postId: string): Promise<string[]>;
   /**
    * The session of the draft (made the first time) and a Foreman token of the user for that
    * draft only. Throws when no post has the id.
@@ -214,9 +219,11 @@ export function createInterviewer({
     const want = Buffer.from(sign(payload));
     const got = Buffer.from(mac);
     if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
-    const claims = JSON.parse(
-      Buffer.from(payload, 'base64url').toString(),
-    ) as { u: string; p: string; e: number };
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as {
+      u: string;
+      p: string;
+      e: number;
+    };
     return claims.e > clock().getTime()
       ? { id: claims.u, data: { post: claims.p } }
       : null;
@@ -283,7 +290,9 @@ export function createInterviewer({
       photoOf(post, props.photoId);
       if (props.kind === 'dislike') {
         if (dislikeAsked.has(session))
-          throw new Error('You asked the one "Anything off?" question already.');
+          throw new Error(
+            'You asked the one "Anything off?" question already.',
+          );
         dislikeAsked.add(session);
       }
       const interview = await posts.addQuestion(post.id, MAX_QUESTIONS);
@@ -302,7 +311,9 @@ export function createInterviewer({
               type: 'ui',
               spec: {
                 root: 'question',
-                elements: { question: { type: 'PhotoQuestion', props: question } },
+                elements: {
+                  question: { type: 'PhotoQuestion', props: question },
+                },
                 state: {},
               },
             },
@@ -328,16 +339,35 @@ export function createInterviewer({
     },
 
     async suggest_copy(_args, { session }) {
-      if (!narrator) throw new Error('The polish is not set up on this server.');
-      const polished = await polishDraft(
-        { posts, narrator },
-        await postOf(session),
-      );
-      if (polished.status !== 200)
-        throw new Error(polished.body.error);
+      if (!narrator)
+        throw new Error('The polish is not set up on this server.');
+      const post = await postOf(session);
+      const polished = await polishDraft({ posts, narrator }, post, {
+        offered: await offered(post.id),
+      });
+      if (polished.status !== 200) throw new Error(polished.body.error);
       return json(polished.body);
     },
   };
+
+  /** The chips of the questions that were asked (each `ask` call that ran). */
+  async function offered(postId: string) {
+    const chips: string[] = [];
+    const session = interviewRoom(postId);
+    for (const turn of await foreman.resources.list('turn', { session }))
+      for (const call of await foreman.resources.list('tool-call', {
+        turn: turn.id,
+      })) {
+        const options = call.attributes.arguments['options'];
+        if (
+          call.attributes.name === 'ask' &&
+          call.attributes.result !== null &&
+          Array.isArray(options)
+        )
+          chips.push(...options.filter((o) => typeof o === 'string'));
+      }
+    return chips;
+  }
 
   /** The draft for the model: the photos first (they change least, for the cache), then the text. */
   async function draft(post: PostDetail): Promise<ContentPart[]> {
@@ -353,7 +383,11 @@ export function createInterviewer({
         return image
           ? [
               { type: 'text' as const, text: `Photo ${photo.id}:` },
-              { type: 'image' as const, mediaType: image.mediaType, data: image.data },
+              {
+                type: 'image' as const,
+                mediaType: image.mediaType,
+                data: image.data,
+              },
             ]
           : [];
       }),
@@ -392,9 +426,7 @@ export function createInterviewer({
     tools,
     agents: async (record, { tools: registryTools, session }) => {
       const limit = session.relationships?.budget?.data?.id;
-      const spent = limit
-        ? await foreman.resources.get('budget', limit)
-        : null;
+      const spent = limit ? await foreman.resources.get('budget', limit) : null;
       return agentFor(
         new LoopAgent({
           name: record.attributes.name,
@@ -465,6 +497,7 @@ export function createInterviewer({
 
   return {
     foreman,
+    offered,
     async open(postId, user) {
       if (!(await posts.get(postId))) throw new Error('No such post.');
       const session = interviewRoom(postId);

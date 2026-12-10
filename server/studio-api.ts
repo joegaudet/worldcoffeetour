@@ -23,7 +23,13 @@ import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import { IgError, igStep, type IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
 import type { Interviewer } from './interviewer';
-import { checkVoice, keepRevertible, type Check } from './voice-checks';
+import {
+  checkAsk,
+  checkVoice,
+  keepRevertible,
+  markSources,
+  type Check,
+} from './voice-checks';
 import {
   AUDIO_TYPES,
   baseType,
@@ -290,6 +296,10 @@ export interface PolishOptions {
   direction?: string;
   /** The version that the direction changes. */
   previous?: { caption: string; story: string };
+  /** The likes to use, by id: the studio can drop a like. Default: all the recorded likes. */
+  likeIds?: string[];
+  /** The chips of the questions of the Interviewer, for the check of the Ask phase. */
+  offered?: string[];
 }
 
 /**
@@ -300,7 +310,13 @@ export interface PolishOptions {
 export async function polishDraft(
   { posts, narrator }: { posts: PostsStore; narrator: Narrator },
   post: PostDetail,
-  { transcript: given, direction, previous }: PolishOptions = {},
+  {
+    transcript: given,
+    direction,
+    previous,
+    likeIds,
+    offered = [],
+  }: PolishOptions = {},
 ) {
   const transcript = given?.trim()
     ? given.trim()
@@ -314,6 +330,10 @@ export async function polishDraft(
       body: { error: 'Record and transcribe a voice take first.' },
     };
   const cafe = post.cafe ? await posts.cafe(post.cafe.id) : null;
+  // Only a recorded like is Joe's word; the studio can only take likes away.
+  const likes = (post.interview?.likes ?? []).filter(
+    (l) => !likeIds || likeIds.includes(l.id),
+  );
   try {
     const reviews = (await posts.reviews(REVIEWS + 1))
       .filter((r) => r.caption !== post.caption)
@@ -323,6 +343,7 @@ export async function polishDraft(
       reviews,
       ...(direction?.trim() ? { direction: direction.trim() } : {}),
       ...(previous ? { previous } : {}),
+      ...(likes.length ? { likes } : {}),
       cafe: {
         name: cafe?.name ?? post.title,
         ...(cafe?.instagram ? { instagram: cafe.instagram } : {}),
@@ -343,12 +364,23 @@ export async function polishDraft(
             'The model gave back no caption and no story. Try again, or say a little more.',
         },
       };
+    const edits = markSources(result.edits, likes);
+    const asked =
+      likes.length || offered.length || edits.some((e) => e.source === 'ask');
     return {
       status: 200 as const,
       body: {
         ...result,
-        edits: keepRevertible(result.edits, result.caption, result.story),
-        checks: checkVoice({ ...result, source: transcript }),
+        edits: keepRevertible(edits, result.caption, result.story),
+        checks: [
+          ...checkVoice({
+            ...result,
+            source: [transcript, ...likes.map((l) => l.text)].join('\n'),
+          }),
+          ...(asked
+            ? [checkAsk({ ...result, transcript, likes, offered, edits })]
+            : []),
+        ],
       },
     };
   } catch (error) {
@@ -379,7 +411,7 @@ export function createStudioApi({
   /** Speech to text and the polish (server/narrate.ts). Undefined: not set up. */
   narrator?: Narrator | undefined;
   /** The Interviewer of the Ask phase (server/interviewer.ts). Undefined: not set up. */
-  interviewer?: Pick<Interviewer, 'open'> | undefined;
+  interviewer?: Pick<Interviewer, 'open' | 'offered'> | undefined;
   /** The publish to Instagram (server/ig-publish.ts). Undefined: not set up. */
   publisher?: { call: IgCall; igUserId: string; ledger: IgLedger } | undefined;
   posts: PostsStore;
@@ -784,6 +816,19 @@ export function createStudioApi({
     const direction = input['direction'];
     const previous = input['previous'] as
       { caption?: unknown; story?: unknown } | undefined;
+    const interview = input['interview'] as { likes?: unknown } | undefined;
+    const likes = interview?.likes;
+    if (
+      interview !== undefined &&
+      (!Array.isArray(likes) ||
+        !likes.every(
+          (l) => typeof (l as { id?: unknown } | null)?.id === 'string',
+        ))
+    )
+      return c.json(
+        { error: 'Give the interview as a list of likes, each with its id.' },
+        400,
+      );
     if (
       (given !== undefined &&
         (typeof given !== 'string' || given.length > 20000)) ||
@@ -812,6 +857,10 @@ export function createStudioApi({
             },
           }
         : {}),
+      ...(Array.isArray(likes)
+        ? { likeIds: likes.map((l) => (l as { id: string }).id) }
+        : {}),
+      offered: interviewer ? await interviewer.offered(post.id) : [],
     });
     return c.json(polished.body, polished.status);
   });

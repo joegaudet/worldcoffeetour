@@ -282,6 +282,20 @@ describe('the Interviewer', () => {
     ]);
   });
 
+  it('gives the chips that it offered, for the checks of the polish', async () => {
+    const { say, interviewer } = await setup([
+      FakeProvider.toolCall('ask', question()),
+      FakeProvider.text('Tap what is true.'),
+    ]);
+    expect(await interviewer.offered('p')).toEqual([]);
+    await say('Ask me.');
+    expect(await interviewer.offered('p')).toEqual([
+      'chocolatey',
+      'bright',
+      'nutty',
+    ]);
+  });
+
   it('refuses a question about a photo that is not on the post', async () => {
     const { say, posts, toolCalls, surfaces } = await setup([
       FakeProvider.toolCall('ask', question({ photoId: 'someone-else' })),
