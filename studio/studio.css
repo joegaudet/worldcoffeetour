@@ -2030,16 +2030,26 @@ button.capture-phase {
 }
 
 /*
- * The rail of the iPhone Duo outer screen (studio-rail service): a column at the right, under
- * the system controls, with the menu and the actions of the page (studio-rail.ts says when).
- * Safari gives no safe area for the rail, so the studio keeps its own room for it.
+ * The rail of the iPhone Duo outer screen (studio-rail service): a column in the strip of the
+ * system rail, with the menu and the actions of the page (studio-rail.ts says when).
+ *
+ * In the strip, Safari paints only the part of the document past the page: a fixed element
+ * there never shows. So the rail is in the document, just past the right edge of the studio,
+ * and its inner part sticks to the top while the page scrolls. The page cannot pan sideways
+ * to it.
  */
+html:has(.studio.has-rail) {
+  overflow-x: hidden;
+}
 
-/* Closed, in Safari: the rail holds Safari's buttons over the last 84 px of the page. */
-.studio.fits-rail,
-.studio.has-rail {
-  /* studio-rail.ts sets it from the width of the page; elsewhere the rail takes 84 px. */
-  padding-right: var(--studio-pad, 5.25rem);
+/* app.css clips the body; with the rail, the body must let it show past the page. */
+html:has(.studio.has-rail) body {
+  overflow-x: visible;
+}
+
+html:has(.studio.has-rail),
+html:has(.studio.has-rail) body {
+  touch-action: pan-y pinch-zoom;
 }
 
 /* Outside the rail a group of actions is only a wrapper. */
@@ -2054,25 +2064,34 @@ button.capture-phase {
 .studio-rail {
   --studio-rail-button: 3rem;
 
-  position: fixed;
+  position: absolute;
   inset-block: 0;
-  left: var(--studio-rail-left, calc(100% - 5.25rem));
+
+  /* studio-rail.ts sets it to the page's visible width, where the strip starts. */
+  left: var(--studio-rail-left, 100%);
   z-index: 20;
+  inline-size: var(--studio-rail, 5.25rem);
+  background: var(--background);
+}
+
+.studio-rail-inner {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  inline-size: 5.25rem;
+  block-size: 100dvh;
   box-sizing: border-box;
 
-  /* The system controls take the top of the rail: about 200 px in portrait. */
+  /* Portrait: the clock and the signal take the top of the strip, about 200 px. */
   padding-block: 13.5rem calc(1.5rem + env(safe-area-inset-bottom));
-  background: var(--background);
 }
 
-@media (orientation: landscape) and (display-mode: standalone) {
-  .studio-rail {
-    padding-block-start: 10.5rem;
+/* Landscape: the system pill is at the bottom of the strip, so the buttons start at the top. */
+@media (orientation: landscape) {
+  .studio-rail-inner {
+    padding-block: 1rem 7.5rem;
   }
 }
 
