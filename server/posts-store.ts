@@ -2,6 +2,7 @@
 // of the workflow (which status change is allowed, the slug lock) are in studio-api.ts.
 import { neon } from '@neondatabase/serverless';
 import type { IgState } from './ig-publish';
+import type { Interview, Like } from '../studio/interview-types';
 
 export const POST_STATUSES = ['draft', 'published', 'archived'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
@@ -149,6 +150,8 @@ export interface PostDetail {
   publish_at: string | null;
   /** Why the last publish of the runner failed, or null. */
   publish_error: string | null;
+  /** The Ask phase: the likes that Joe confirmed and the count of the questions. None before it. */
+  interview?: Interview;
 }
 
 export const NARRATION_STATUSES = [
@@ -289,6 +292,13 @@ export interface PostsStore {
   schedule(id: string, at: string | null): Promise<PostDetail | null>;
   /** Keeps why the runner could not publish the post. */
   setPublishError(id: string, error: string): Promise<PostDetail | null>;
+  /** Adds a like of the Ask phase, in one write. Null when no post has this id. */
+  addLike(id: string, like: Like): Promise<Interview | null>;
+  /**
+   * Counts one more question of the Interviewer, in one write. Null when no post has this id,
+   * or when the post has `max` questions already.
+   */
+  addQuestion(id: string, max: number): Promise<Interview | null>;
   /** Deletes the post, its photos and its voice takes (rows only). Null when no such post. */
   remove(id: string): Promise<{ id: string } | null>;
   /**
@@ -343,6 +353,12 @@ const countsOf = (rows: { status: PostStatus }[]): PostList['counts'] => {
 };
 
 const NOW = () => new Date().toISOString();
+
+const EMPTY_INTERVIEW = JSON.stringify({ likes: [], asked: 0 });
+
+/** The interview of a post, or an empty one. */
+const interviewOf = (p: PostDetail): Interview =>
+  p.interview ?? { likes: [], asked: 0 };
 
 const fromRow = (r: PostRow): PostDetail => ({
   id: r.id,
@@ -632,6 +648,20 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       const post = find(id);
       if (post) post.publish_error = error;
       return copy(post);
+    },
+    addLike(id, like) {
+      const post = find(id);
+      if (!post) return Promise.resolve(null);
+      post.interview = interviewOf(post);
+      post.interview.likes.push(structuredClone(like));
+      return Promise.resolve(structuredClone(post.interview));
+    },
+    addQuestion(id, max) {
+      const post = find(id);
+      if (!post || interviewOf(post).asked >= max) return Promise.resolve(null);
+      post.interview = interviewOf(post);
+      post.interview.asked++;
+      return Promise.resolve(structuredClone(post.interview));
     },
     remove(id) {
       const i = posts.findIndex((p) => p.id === id);
@@ -984,6 +1014,27 @@ export function neonPosts(databaseUrl: string): PostsStore {
       );
       return rows.length ? get(id) : null;
     },
+    // One statement each, so two taps at the same time both stay.
+    async addLike(id, like) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(
+        `update posts set interview = jsonb_set(coalesce(interview, $3::jsonb), '{likes}',
+          coalesce(interview->'likes', '[]'::jsonb) || $2::jsonb)
+        where id = $1 returning interview`,
+        [id, JSON.stringify([like]), EMPTY_INTERVIEW],
+      );
+      return rows.length ? (rows[0]!['interview'] as Interview) : null;
+    },
+    async addQuestion(id, max) {
+      if (!UUID.test(id)) return null;
+      const rows = await sql.query(
+        `update posts set interview = jsonb_set(coalesce(interview, $3::jsonb), '{asked}',
+          to_jsonb(coalesce((interview->>'asked')::int, 0) + 1))
+        where id = $1 and coalesce((interview->>'asked')::int, 0) < $2 returning interview`,
+        [id, max, EMPTY_INTERVIEW],
+      );
+      return rows.length ? (rows[0]!['interview'] as Interview) : null;
+    },
     async remove(id) {
       if (!UUID.test(id)) return null;
       const rows = await sql.query(
@@ -1075,7 +1126,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
         p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink, p.created_by,
         p.source,
         to_char(p.publish_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as publish_at,
-        p.publish_error
+        p.publish_error, p.interview
       from posts p left join cafes c on c.id = p.cafe_id
       where p.id = $1`,
       [id],
@@ -1114,6 +1165,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
       source: r['source'] as PostSource,
       publish_at: text(r['publish_at']),
       publish_error: text(r['publish_error']),
+      ...(r['interview'] ? { interview: r['interview'] as Interview } : {}),
     };
   }
 }
