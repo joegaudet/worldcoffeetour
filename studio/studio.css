@@ -34,6 +34,13 @@ html:has(.capture) body {
    studio inside the safe area. The values are 0 in a browser tab. With the rail in the strip of
    the iPhone Duo, Joinery's shell sets the room at the sides. */
 .studio {
+  /* The strip beside the camera: a strong blur, so the edge of the page does not show. */
+  --jn-shell-rail-mirror-blur: 72px;
+  --jn-shell-rail-mirror-tint: #0a0a0a;
+
+  /* The menu of the shell is glass. */
+  --jn-shell-menu-fill: color-mix(in oklab, var(--background) 55%, transparent);
+
   box-sizing: border-box;
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
 }
@@ -567,6 +574,21 @@ html:has(.capture) body {
   background: var(--cap-bg);
   color: var(--cap-fg);
   font-family: var(--font-sans);
+}
+
+/*
+ * In the studio the capture is a take-over of Joinery's shell: it fills the surface, which is as
+ * wide as the page, and the surface paints under the system strip of the iPhone Duo.
+ */
+.capture-surface {
+  background-color: #0a0a0a;
+}
+
+[data-jn-shell-surface-inner] > .capture {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  block-size: 100%;
 }
 
 .capture :disabled {
@@ -1943,14 +1965,17 @@ button.capture-phase {
   color: var(--cap-muted);
 }
 
+/* A long name stays on one line: the buttons go to rows of their own when they do not fit. */
 .capture-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-block-start: auto;
 }
 
 .capture-actions .pill-button {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 
 .capture-quick {
