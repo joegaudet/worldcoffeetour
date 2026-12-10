@@ -86,6 +86,18 @@ function railAt(): string {
   return `x ${Math.round(r.left)}, y ${Math.round(r.top)}, ${Math.round(r.width)} × ${Math.round(r.height)}`;
 }
 
+/** Where the probe's tiles are, for the readout: number and left edge. */
+function probeAt(): string {
+  const tiles = [...document.querySelectorAll('.duo-probe-tile')];
+  if (!tiles.length) return 'on, no tiles';
+  return tiles
+    .map(
+      (t) =>
+        `${t.textContent?.trim()}@${Math.round(t.getBoundingClientRect().left)}`,
+    )
+    .join(' ');
+}
+
 /** Whether the studio shows the rail, and where a page puts its actions in it. */
 export default class StudioRailService extends Service {
   @tracked on = false;
@@ -160,6 +172,7 @@ export default class StudioRailService extends Service {
         strip: `${strip}`,
         rail: `${this.on}`,
         'rail at': railAt(),
+        probe: this.probe ? probeAt() : 'off',
         turned: `${screen.orientation?.angle ?? '?'}° ${screen.orientation?.type ?? ''}`,
         scroll: `${document.documentElement.scrollWidth} wide`,
         window: `${innerWidth} × ${innerHeight}`,
