@@ -286,9 +286,8 @@ export default class StudioShell extends Component<Signature> {
         <shell.Main>
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
-              {{#unless this.rail.on}}
-                <s.Trigger />
-              {{/unless}}
+              {{! The top bar keeps its menu while the Duo rail is not yet proven on the device. }}
+              <s.Trigger />
               <a
                 class="studio-wordmark"
                 href="/studio"
