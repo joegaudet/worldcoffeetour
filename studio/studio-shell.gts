@@ -68,6 +68,10 @@ const ROLE_LABEL: Record<string, string> = {
   moderator: 'Moderator',
 };
 
+/** Whether the menu shows: the sheet on a phone, the column on a wide screen. */
+const menuOpen = (mobile: boolean, sheet: boolean, column: boolean) =>
+  mobile ? sheet : column;
+
 /** The rail is in the system strip (the installed app on the iPhone Duo). */
 const inStrip = (chrome: string) => chrome === 'rail';
 /** The phone is closed: the menu is then the whole page, and its button has the dock icon. */
@@ -148,6 +152,11 @@ export default class StudioShell extends Component<Signature> {
   });
 
   isActive = (route: string) =>
+    // While a page loads, no section is active yet. The read of the route name also makes this
+    // run again when the page shows: `isActive` alone does not, after the placeholder page.
+    this.router.currentRouteName !== 'studio.loading' && this.isOn(route);
+
+  isOn = (route: string) =>
     route === 'studio.index'
       ? this.router.isActive('studio.index') ||
         this.router.isActive('studio.post')
@@ -163,12 +172,22 @@ export default class StudioShell extends Component<Signature> {
   team = TEAM.filter((item) => can('read', item.kind));
   canCapture = can('create', 'post');
 
+  /** The tab that the user pressed, until its page shows: the tab marks in the tap. */
+  @tracked pressed = '';
+
   /** The section of the page that shows: the chosen tab of the rail. None on the other pages. */
   get section(): string {
-    return this.content.find((item) => this.isActive(item.route))?.route ?? '';
+    return (
+      this.pressed ||
+      (this.content.find((item) => this.isActive(item.route))?.route ?? '')
+    );
   }
 
-  toSection = (route: string) => void this.router.transitionTo(route);
+  toSection = (route: string) => {
+    this.pressed = route;
+    const done = () => (this.pressed = '');
+    void Promise.resolve(this.router.transitionTo(route)).then(done, done);
+  };
 
   /** A tab of the rail while the menu is open: the menu closes, and the section shows. */
   toSectionFromMenu = (close: (open: boolean) => void, route: string) => {
@@ -206,7 +225,8 @@ export default class StudioShell extends Component<Signature> {
       <AppShell
         @name="Studio"
         @scrollFade={{true}}
-        class="studio"
+        class="studio
+          {{if (menuOpen s.isMobile s.openMobile s.open) 'is-menu-open'}}"
         data-testid="studio-shell"
         as |shell|
       >
@@ -237,17 +257,15 @@ export default class StudioShell extends Component<Signature> {
                 On the Duo it has no sections, because the tabs of the rail have them.
               }}
               <s.Header>
-                <div class="studio-menu-user">
-                  <Avatar class="studio-avatar" as |a|>
-                    {{#if (this.isJoe @user)}}
-                      <a.Image src="/joe.jpg" alt="" />
-                    {{/if}}
-                    <a.Fallback>{{this.initial @user}}</a.Fallback>
-                  </Avatar>
-                  <span class="studio-brand" data-testid="studio-user-name">
-                    <strong>{{if @user @user.username "studio"}}</strong>
-                    <span class="muted">{{this.roleLabel @user.role}}</span>
-                  </span>
+                <div class="studio-menu-top">
+                  <strong
+                    class="studio-menu-name"
+                    data-testid="studio-menu-name"
+                  >World Coffee Tour</strong>
+                  {{! With the phone closed, the rail has the button that closes the menu. }}
+                  {{#unless (isClosed shell.posture.posture)}}
+                    <s.Trigger @icon={{Dock}} @label="Close the menu" />
+                  {{/unless}}
                 </div>
               </s.Header>
               <s.Content data-testid="studio-nav">
@@ -328,45 +346,55 @@ export default class StudioShell extends Component<Signature> {
                     >{{this.menuMessage}}</p>
                   </s.GroupContent>
                 </s.Group>
-                <s.Group>
-                  <s.GroupContent>
-                    <s.Menu class="studio-menu-rows">
-                      {{#if @user}}
-                        <s.MenuItem class="studio-menu-row">
-                          <LinkTo
-                            @route="studio.account"
-                            data-testid="studio-menu-row"
-                            {{s.menuButton}}
-                          >
-                            <Icon @icon={{KeyRound}} />
-                            <span>Password</span>
-                          </LinkTo>
-                        </s.MenuItem>
-                      {{/if}}
-                      <s.MenuItem class="studio-menu-row">
-                        <s.MenuButton
-                          @as="a"
-                          href="/studio/passkeys"
-                          data-testid="studio-menu-row"
-                        >
-                          <Icon @icon={{KeyRound}} />
-                          <span>Passkeys</span>
-                        </s.MenuButton>
-                      </s.MenuItem>
-                      <s.MenuItem class="studio-menu-row">
-                        <s.MenuButton
-                          class="studio-menu-danger"
-                          data-testid="studio-menu-row"
-                          {{on "click" this.signOut}}
-                        >
-                          <Icon @icon={{LogOut}} />
-                          <span>Sign out</span>
-                        </s.MenuButton>
-                      </s.MenuItem>
-                    </s.Menu>
-                  </s.GroupContent>
-                </s.Group>
               </s.Content>
+              <s.Footer>
+                <div class="studio-menu-user">
+                  <Avatar class="studio-avatar" as |a|>
+                    {{#if (this.isJoe @user)}}
+                      <a.Image src="/joe.jpg" alt="" />
+                    {{/if}}
+                    <a.Fallback>{{this.initial @user}}</a.Fallback>
+                  </Avatar>
+                  <span class="studio-brand" data-testid="studio-user-name">
+                    <strong>{{if @user @user.username "studio"}}</strong>
+                    <span class="muted">{{this.roleLabel @user.role}}</span>
+                  </span>
+                </div>
+                <s.Menu class="studio-menu-rows">
+                  {{#if @user}}
+                    <s.MenuItem class="studio-menu-row">
+                      <LinkTo
+                        @route="studio.account"
+                        data-testid="studio-menu-row"
+                        {{s.menuButton}}
+                      >
+                        <Icon @icon={{KeyRound}} />
+                        <span>Password</span>
+                      </LinkTo>
+                    </s.MenuItem>
+                  {{/if}}
+                  <s.MenuItem class="studio-menu-row">
+                    <s.MenuButton
+                      @as="a"
+                      href="/studio/passkeys"
+                      data-testid="studio-menu-row"
+                    >
+                      <Icon @icon={{KeyRound}} />
+                      <span>Passkeys</span>
+                    </s.MenuButton>
+                  </s.MenuItem>
+                  <s.MenuItem class="studio-menu-row">
+                    <s.MenuButton
+                      class="studio-menu-danger"
+                      data-testid="studio-menu-row"
+                      {{on "click" this.signOut}}
+                    >
+                      <Icon @icon={{LogOut}} />
+                      <span>Sign out</span>
+                    </s.MenuButton>
+                  </s.MenuItem>
+                </s.Menu>
+              </s.Footer>
             {{else}}
               <s.Header>
                 <s.Menu>

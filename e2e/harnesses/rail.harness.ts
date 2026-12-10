@@ -38,6 +38,19 @@ export class RailHarness {
     return names[0] ?? null;
   }
 
+  /** The tabs that are locked (dim), by name. */
+  locked(): Promise<string[]> {
+    return this.page
+      .locator(`${ON} [data-jn-rail-tab][data-locked]`)
+      .evaluateAll((tabs) =>
+        tabs.map((c) =>
+          (c.getAttribute('aria-label') ?? c.textContent ?? '')
+            .replace(/\s+/g, ' ')
+            .trim(),
+        ),
+      );
+  }
+
   /** Whether each control that shows is in the strip, and is the top element at its place. */
   inStripAndOnTop(): Promise<boolean> {
     return this.page.locator(`${ON} button`).evaluateAll((controls) =>

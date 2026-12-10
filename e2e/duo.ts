@@ -5,6 +5,7 @@ import { PostsHarness } from './harnesses/posts.harness';
 import { PostHarness } from './harnesses/post.harness';
 import { MenuHarness } from './harnesses/menu.harness';
 import { CaptureHarness } from './harnesses/capture.harness';
+import { CafesHarness } from './harnesses/cafes.harness';
 
 /** What `devicePosture()` of Joinery reads in a test (`globalThis.JOINERY_DEVICE_POSTURE`). */
 export interface Posture {
@@ -78,6 +79,7 @@ interface Studio {
   post: PostHarness;
   menu: MenuHarness;
   capture: CaptureHarness;
+  cafes: CafesHarness;
 }
 
 /** The harnesses of the studio, on the page of the test. */
@@ -89,6 +91,7 @@ export const test = base.extend<{ studio: Studio }>({
       post: new PostHarness(pw(page)),
       menu: new MenuHarness(pw(page)),
       capture: new CaptureHarness(pw(page)),
+      cafes: new CafesHarness(pw(page)),
     });
   },
 });

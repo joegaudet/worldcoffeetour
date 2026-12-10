@@ -9,6 +9,7 @@ import './studio.css';
 export { can, currentUser } from './authz';
 export { default as AccountPage } from './account-page';
 export { default as CafePage } from './cafe-page';
+export { default as CafesPane } from './cafes-pane';
 export { default as CafesPage } from './cafes-page';
 export { default as CalendarPage } from './calendar-page';
 export { default as CommentsPage } from './comments-page';

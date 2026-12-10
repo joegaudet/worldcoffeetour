@@ -60,6 +60,56 @@ module('Integration | Studio | cafes page', function (hooks) {
     await page.grid().cell(0, 'Name').text.should.equal('Pilot');
   });
 
+  test('on a phone the cafes are in groups: first the cafes to fix, then one group for each place', async function (assert) {
+    await render(
+      <template><CafesPage @cafes={{CAFES}} @layout="groups" /></template>,
+    );
+    const page = new StudioCafesHarness(ember());
+    assert.deepEqual(await page.groupHeads(), [
+      'To fix 1',
+      'Toronto, Canada 1',
+      'Valparaíso, Chile 1',
+    ]);
+    assert.deepEqual(await page.rowsOf('To fix'), ['Cup of joe at analog']);
+    assert.deepEqual(await page.rowsOf('Toronto, Canada'), ['Pilot']);
+    const link = await page.linkOf('Pilot');
+    assert.true(link!.endsWith('/studio/cafes/b'), link ?? '');
+  });
+
+  test('"To fix" shows 5 cafes, and "Show all" shows the others', async function (assert) {
+    const many: CafeSummary[] = Array.from({ length: 8 }, (_, i) => ({
+      id: `n${i}`,
+      name: `No pin ${i}`,
+      city: null,
+      country: null,
+      pinned: false,
+    }));
+    await render(
+      <template><CafesPage @cafes={{many}} @layout="groups" /></template>,
+    );
+    const page = new StudioCafesHarness(ember());
+    assert.deepEqual(await page.groupHeads(), ['To fix 8']);
+    assert.deepEqual(await page.rowsOf('To fix'), [
+      'No pin 0',
+      'No pin 1',
+      'No pin 2',
+      'No pin 3',
+      'No pin 4',
+      'Show all 8',
+    ]);
+    await page.showAll();
+    assert.strictEqual((await page.rowsOf('To fix')).length, 8);
+  });
+
+  test('on a phone the search narrows the groups', async function (assert) {
+    await render(
+      <template><CafesPage @cafes={{CAFES}} @layout="groups" /></template>,
+    );
+    const page = new StudioCafesHarness(ember());
+    await page.search('toronto');
+    assert.deepEqual(await page.groupHeads(), ['Toronto, Canada 1']);
+  });
+
   test('the name of each cafe links to its page', async function (assert) {
     await render(<template><CafesPage @cafes={{CAFES}} /></template>);
     const page = new StudioCafesHarness(ember());

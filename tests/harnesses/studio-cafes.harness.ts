@@ -21,6 +21,27 @@ export const StudioCafesHarness = host(
       return GridHarness.named(this._env, 'Cafes', this._scope);
     }
 
+    /** The headers of the groups (a phone), as "Title count". */
+    async groupHeads(): Promise<string[]> {
+      return (await this.#q(testId('studio-group-head')).texts()).map((t) =>
+        t.replace(/\s+/g, ' ').trim(),
+      );
+    }
+
+    /** The rows of one group: the names of its cafes, then "Show all N" when some do not show. */
+    async rowsOf(group: string): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [
+          role('region', { name: group }),
+        ]).texts()
+      ).map((t) => t.replace(/\s+/g, ' ').trim());
+    }
+
+    /** Presses "Show all" of the group "To fix". */
+    async showAll(): Promise<void> {
+      await this.#q(role('button', { name: /^Show all/ })).click();
+    }
+
     /** The filter choices, as "Label count". */
     async filters(): Promise<string[]> {
       return this.#q(role('radio'), [testId('studio-cafe-filter')]).map(

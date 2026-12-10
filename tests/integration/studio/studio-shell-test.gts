@@ -176,7 +176,9 @@ module('Integration | Studio | shell', function (hooks) {
     const shell = new StudioShellHarness(ember());
     await settled();
     await shell.openMenu();
-    assert.strictEqual(await shell.user(), 'joe Owner', 'who you are, first');
+    assert.strictEqual(await shell.menuName(), 'World Coffee Tour');
+    assert.false(await shell.menuHasClose(), 'the rail has that button');
+    assert.strictEqual(await shell.user(), 'joe Owner', 'the account');
     assert.deepEqual(await shell.menuRows(), [
       'Users',
       'Check Instagram',
@@ -276,6 +278,8 @@ module('Integration | Studio | shell', function (hooks) {
     const shell = new StudioShellHarness(ember());
     await settled();
     await shell.openMenu();
+    assert.strictEqual(await shell.menuName(), 'World Coffee Tour');
+    assert.true(await shell.menuHasClose(), 'a phone has no rail');
     assert.deepEqual(await shell.menuRows(), [
       'Posts',
       'Calendar',

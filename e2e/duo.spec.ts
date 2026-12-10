@@ -15,7 +15,7 @@ test.describe('the studio on the closed iPhone Duo', () => {
     await expect
       .poll(() => studio.rail.names())
       .toEqual(['Menu', 'New at a cafe', ...SECTIONS]);
-    expect(await studio.rail.chosen()).toBe('Posts');
+    await expect.poll(() => studio.rail.chosen()).toBe('Posts');
     expect(await studio.rail.inStripAndOnTop()).toBe(true);
     await expect.poll(() => studio.rail.readout()).toContain('main*:5');
   });
@@ -54,11 +54,18 @@ test.describe('the studio on the closed iPhone Duo', () => {
   }) => {
     const box = page.locator('main');
     await box.evaluate((main) => (main.scrollTop = 600));
-    await studio.posts.open('Cafe 20');
+    // A card that is in view, so the tap does not scroll the list.
+    const title = await page.locator('.studio-post-card-title').evaluateAll(
+      (titles) =>
+        titles.find((t) => {
+          const { top, bottom } = t.getBoundingClientRect();
+          return top > 80 && bottom < 560;
+        })?.textContent ?? '',
+    );
+    await studio.posts.open(title);
 
     await expect.poll(() => studio.post.isReview()).toBe(true);
-    expect(await studio.post.heading()).toBe('Cafe 20');
-    expect(await studio.post.review()).toContain('The caption of cafe 20.');
+    expect(await studio.post.heading()).toBe(title);
     expect(await studio.rail.names()).toEqual([
       'Back to Posts',
       'New at a cafe',
@@ -93,6 +100,7 @@ test.describe('the studio on the closed iPhone Duo', () => {
   }) => {
     await studio.rail.tap('Menu');
     await expect.poll(() => studio.menu.isOpen()).toBe(true);
+    expect(await studio.menu.name()).toBe('World Coffee Tour');
     expect(await studio.menu.user()).toBe('studio Studio');
     expect(await studio.menu.rows()).toEqual([
       'Check Instagram',
@@ -116,6 +124,64 @@ test.describe('the studio on the closed iPhone Duo', () => {
     await expect(page).toHaveURL(/\/studio\/cafes/);
     await expect.poll(() => studio.menu.isOpen()).toBe(false);
     await expect.poll(() => studio.rail.chosen()).toBe('Cafes');
+  });
+
+  test('Given the Cafes page, Then the cafes are in groups by place, and the header of a group stays at the top', async ({
+    page,
+    studio,
+  }) => {
+    await studio.rail.tap('Cafes');
+    await expect
+      .poll(() => studio.cafes.heads())
+      .toEqual([
+        'Lisbon, Canada 10',
+        'Mexico City, Canada 10',
+        'Tokyo, Canada 10',
+        'Toronto, Canada 10',
+      ]);
+    const box = page.locator('main');
+    await box.evaluate((main) => (main.scrollTop = 420));
+    // The header of the group at the top of the screen is at the top edge of the page.
+    await expect
+      .poll(() =>
+        page
+          .getByTestId('studio-group-head')
+          .first()
+          .evaluate((head) => Math.round(head.getBoundingClientRect().top)),
+      )
+      .toBe(0);
+  });
+
+  test('Given the Cafes page, When I open a cafe, Then Back in the rail goes to the cafes', async ({
+    page,
+    studio,
+  }) => {
+    await studio.rail.tap('Cafes');
+    await expect.poll(() => studio.cafes.heads()).not.toEqual([]);
+    await studio.cafes.open('Cafe 3');
+    await expect(page).toHaveURL(/\/studio\/cafes\/.+/);
+    await expect
+      .poll(async () => (await studio.rail.names())[0])
+      .toBe('Back to Cafes');
+    await studio.rail.tap('Back to Cafes');
+    await expect(page).toHaveURL(/\/studio\/cafes$/);
+  });
+
+  test('Given a tab that I did not see, When the server is slow and I tap it, Then the tab marks at once and a placeholder page shows', async ({
+    page,
+    studio,
+  }) => {
+    await page.route('**/studio/api/calendar**', async (route) => {
+      await new Promise((done) => setTimeout(done, 3000));
+      await route.continue();
+    });
+    await studio.rail.tap('Calendar');
+    await expect
+      .poll(() => studio.rail.chosen(), { timeout: 800 })
+      .toBe('Calendar');
+    await expect(page.getByTestId('studio-loading')).toBeVisible({
+      timeout: 800,
+    });
   });
 
   test('Given I saw the Posts page, When the server is slow and I go to it again, Then it shows at once', async ({

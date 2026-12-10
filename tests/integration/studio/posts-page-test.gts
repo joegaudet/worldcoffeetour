@@ -1,7 +1,7 @@
 import { module, test } from 'qunit';
 import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render, settled } from '@ember/test-helpers';
+import { render, settled, waitUntil } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import PostsPage from '../../../studio/posts-page';
 import StudioShell from '../../../studio/studio-shell';
@@ -173,6 +173,69 @@ module('Integration | Studio | posts page', function (hooks) {
     );
     await settled();
     assert.strictEqual(await page.alert(), 'Not your post.');
+  });
+
+  test('Delete on a card takes the card away in the tap, and a refused delete puts it back', async function (assert) {
+    (this.owner as ApplicationInstance).setupRouter();
+    let answer: (value: { ok: false; message: string }) => void = () => {};
+    const remove = () =>
+      new Promise<{ ok: false; message: string }>((done) => (answer = done));
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onDelete={{remove}}
+          @layout="cards"
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    assert.strictEqual((await page.cards()).length, 2);
+    // The server does not answer yet.
+    void page.deletePost(
+      'Fitting that the first stop on the  in Valpo happened to be',
+    );
+    await waitUntil(
+      () =>
+        document.querySelectorAll('[data-testid="studio-post-cards"] > li')
+          .length === 1,
+    );
+    assert.true((await page.cards())[0]!.startsWith('WIP Coffee'));
+    answer({ ok: false, message: 'Not your post.' });
+    await settled();
+    assert.strictEqual((await page.cards()).length, 2, 'the card is back');
+    assert.strictEqual(await page.alert(), 'Not your post.');
+  });
+
+  test('a long list makes 30 cards first', async function (assert) {
+    (this.owner as ApplicationInstance).setupRouter();
+    const many: StudioPostList = {
+      counts: { all: 80, draft: 0, published: 80, archived: 0 },
+      posts: Array.from({ length: 80 }, (_, i) => ({
+        ...LIST.posts[1]!,
+        id: `p${i}`,
+        title: `Post ${i}`,
+      })),
+    };
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{many}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @layout="cards"
+        />
+      </template>,
+    );
+    assert.dom('[data-testid="studio-post-cards"] > li').exists({ count: 30 });
   });
 
   test('the status buttons show the counts, and a click asks for that status', async function (assert) {

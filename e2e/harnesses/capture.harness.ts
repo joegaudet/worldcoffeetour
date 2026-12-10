@@ -24,6 +24,11 @@ export const CaptureHarness = host(
         .trim();
     }
 
+    /** What the page says after a tap on a locked step. */
+    async lockNote(): Promise<string> {
+      return (await this.#q(testId('capture-lock')).nth(0).text()).trim();
+    }
+
     /** Whether the ball of the microphone shows in the page. */
     async ballShows(): Promise<boolean> {
       return this.#q(role('button', { name: /^(Talk|Stop)$/ })).isVisible();

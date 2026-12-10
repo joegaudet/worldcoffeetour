@@ -19,6 +19,8 @@ export default class StudioListsService extends Service {
   #last = new Map<string, unknown>();
   /** How far the posts list is scrolled: Back from a post shows the list at the same place. */
   postsScroll = 0;
+  /** How many cards of the posts list are made: Back from a post makes the same count. */
+  postsShown = 30;
 
   /**
    * The data of `key`. The first time, it waits for `load`. After that, it gives the last data
@@ -41,6 +43,11 @@ export default class StudioListsService extends Service {
     if (first === undefined) return undefined;
     this.#last.set(key, first);
     return new Live(first);
+  }
+
+  /** Loads `key` now if it was never read, so the first press on its tab does not wait. */
+  warm<T>(key: string, load: () => Promise<T | undefined>): void {
+    if (!this.#last.has(key)) void this.read(key, load);
   }
 
   /** Forgets the data: after a write, the next read waits for the server. */

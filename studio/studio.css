@@ -38,8 +38,8 @@ html:has(.capture) body {
   --jn-shell-rail-mirror-blur: 72px;
   --jn-shell-rail-mirror-tint: #0a0a0a;
 
-  /* The menu of the shell is glass. */
-  --jn-shell-menu-fill: color-mix(in oklab, var(--background) 55%, transparent);
+  /* The menu of the shell is dark glass: its plain rows must read over the page. */
+  --jn-shell-menu-fill: color-mix(in oklab, var(--background) 86%, transparent);
 
   box-sizing: border-box;
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
@@ -159,6 +159,11 @@ html:has(.capture) body {
   padding-inline-start: calc(20px + 48px + 0.5rem);
 }
 
+/* The top bar is over the floating menu button: a touch goes through it to the button. */
+.studio[data-chrome="floating"] .studio-topbar {
+  pointer-events: none;
+}
+
 .studio[data-chrome="floating"] .studio-body {
   padding-block-end: calc(56px + 2.5rem);
 }
@@ -187,6 +192,10 @@ html:has(.capture) body {
   min-width: 0;
   color: var(--foreground);
   text-decoration: none;
+}
+
+.studio[data-chrome="floating"] .studio-wordmark {
+  pointer-events: auto;
 }
 
 .studio-wordmark-stamp {
@@ -2389,6 +2398,30 @@ button.capture-phase {
   background-color: var(--cap-accent);
 }
 
+/* A step that is locked: its tab is dim, and a tap shows what the step still needs. */
+[data-jn-rail-tab][data-locked] {
+  opacity: 0.32;
+}
+
+.capture-lock {
+  position: absolute;
+  inset-inline: 1rem;
+  inset-block-end: 5.5rem;
+  z-index: 5;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--cap-accent);
+  border-radius: 1.1rem;
+  background: #2a221a;
+  color: var(--cap-accent);
+  font-weight: 600;
+  text-align: center;
+}
+
+.capture-lock:empty {
+  display: none;
+}
+
 /* The Posts page with the rail: the title and its count, the search and the filter. */
 .studio[data-chrome="rail"]
   .studio-posts-page
@@ -2582,6 +2615,146 @@ button.capture-phase {
   background: color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 
+/*
+ * The cafes in groups (studio/cafes-page.gts). The header of a group stays at the top of the
+ * screen while its group is there, and the next header pushes it out: `position: sticky` in the
+ * section of the group, so no scroll code runs. It is as wide as the page, so it does not go
+ * under the rail. On a phone it starts under the island: its top room is the safe area.
+ */
+.studio-groups {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.studio-group-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 -1rem;
+  padding: 0.6rem 1.4rem;
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(18px);
+  font: 700 0.78rem/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.studio[data-chrome="floating"] .studio-group-head {
+  padding-block-start: calc(0.6rem + env(safe-area-inset-top));
+  padding-inline-start: calc(20px + 48px + 0.9rem);
+}
+
+.studio-group.is-fix .studio-group-head {
+  color: var(--primary);
+}
+
+.studio-group-count {
+  font-weight: 600;
+}
+
+.studio-group-rows {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
+  list-style: none;
+}
+
+.studio-group.is-fix .studio-group-rows {
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.studio-group-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 3.25rem;
+  padding: 0 1rem;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1.0625rem;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.studio-group-rows > li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.studio-group-row[aria-current="true"] {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.studio-group-row.is-more {
+  justify-content: center;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.studio-group-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-group-go {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+/* With groups, the list has no chips: the groups do that work. The help text goes too. */
+.studio:not([data-chrome="bar"])
+  .studio-cafes-page
+  :is([data-jn-page-description], [data-testid="studio-cafe-filter"]) {
+  display: none;
+}
+
+/* The end of the cards that are made: when it comes near the screen, the page makes more. */
+.studio-more {
+  display: block;
+  block-size: 1px;
+}
+
+/* The page while its data loads (app/templates/studio/loading.gts): grey rows. */
+.studio-skeleton {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.5rem 1rem;
+}
+
+.studio-skeleton > * {
+  display: block;
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+.studio-skeleton-title {
+  inline-size: 8rem;
+  block-size: 2.2rem;
+}
+
+.studio-skeleton-bar {
+  block-size: 2.6rem;
+  border-radius: 999px;
+}
+
+.studio-skeleton-row {
+  block-size: 5.25rem;
+}
+
 /* The readout of the rail (studio-shell.gts): one small line at the end of the page. */
 .studio-readout {
   margin: 0;
@@ -2591,35 +2764,52 @@ button.capture-phase {
   overflow-wrap: anywhere;
 }
 
-/* The menu of the iPhone Duo (studio-shell.gts): who the user is, then two groups of rows. */
+/*
+ * The menu of a phone and of the iPhone Duo (studio-shell.gts): the name of the site at the top,
+ * plain rows, and the account at the bottom.
+ */
+.studio-menu-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 3rem;
+  padding-inline: 0.5rem 0;
+}
+
+.studio-menu-name {
+  font: 700 1.35rem/1.2 var(--font-display);
+}
+
 .studio-menu-user {
   display: flex;
   gap: 0.75rem;
   align-items: center;
-  padding: 0.5rem 0.25rem;
-  font-size: 1.15rem;
+  padding: 0.85rem 0.5rem 0.5rem;
+  border-block-start: 1px solid rgb(255 255 255 / 10%);
+  font-size: 1.1rem;
 }
 
 .studio-menu-rows {
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 10%);
-  border-radius: 1.25rem;
-  background: rgb(255 255 255 / 9%);
+  gap: 0.125rem;
 }
 
-.studio-menu-row + .studio-menu-row {
-  border-block-start: 1px solid rgb(255 255 255 / 8%);
-}
-
-.studio-menu-rows :is(a, button) {
-  min-block-size: 3.1rem;
-  padding-inline: 1rem;
-  border-radius: 0;
+.studio-menu-row :is(a, button) {
+  min-block-size: 2.9rem;
+  font-size: 1.0625rem;
 }
 
 .studio-menu-danger {
   color: color-mix(in srgb, var(--destructive), var(--foreground) 35%);
+}
+
+/*
+ * While the menu is open and the phone is not closed, the menu has its own button to close it:
+ * the menu button of the toolbar does not show, so it does not cover the menu.
+ */
+.studio.is-menu-open:not([data-posture^="closed"])
+  [data-jn-shell-toolbar]
+  [data-slot="sidebar-trigger"] {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

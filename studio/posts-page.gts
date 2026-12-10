@@ -97,6 +97,7 @@ export default class PostsPage extends Component<Signature> {
 
   constructor(owner: Owner, args: Signature['Args']) {
     super(owner, args);
+    this.shown = this.lists.postsShown;
     if (typeof matchMedia === 'undefined') return;
     const query = matchMedia(NARROW);
     this.narrow = query.matches;
@@ -110,28 +111,75 @@ export default class PostsPage extends Component<Signature> {
     return (this.args.layout ?? (this.narrow ? 'cards' : 'table')) === 'cards';
   }
 
+  /** How many cards are made now. The others come when the user scrolls near the end. */
+  @tracked shown = 30;
+  /** The posts that an Archive or a Delete took away, before the server answered. */
+  @tracked gone: readonly string[] = [];
+
+  get more(): boolean {
+    return this.shown < this.args.list.posts.length;
+  }
+
+  /** Makes more cards when the end of the list comes near the screen. */
+  grow = modifier((element: HTMLElement) => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting))
+          this.shown = this.lists.postsShown = this.shown + 30;
+      },
+      { rootMargin: '600px' },
+    );
+    watch.observe(element);
+    return () => watch.disconnect();
+  });
+
+  /**
+   * Archive and Delete take the card away in the tap. If the server refuses, the card comes
+   * back, and the page says why.
+   */
+  #atOnce = (action: Signature['Args']['onArchive']) => async (id: string) => {
+    this.gone = [...this.gone, id];
+    const answer = await action!(id);
+    if (!answer.ok) this.gone = this.gone.filter((g) => g !== id);
+    return answer;
+  };
+
+  get archive() {
+    return this.args.onArchive && this.#atOnce(this.args.onArchive);
+  }
+
+  get remove() {
+    return this.args.onDelete && this.#atOnce(this.args.onDelete);
+  }
+
   /** The posts as the cards show them. */
   get cards() {
-    return this.args.list.posts.map((post) => ({
-      post,
-      meta: [
-        placeOf(post),
-        post.visited,
-        post.rating
-          ? `${post.rating} ${post.rating === '1' ? 'cup' : 'cups'}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      // One line for a post that is not published: its status, and what it still needs.
-      line:
-        post.status === 'published'
-          ? ''
-          : [
-              statusOf(post),
-              ...(post.needs.length ? [`needs ${post.needs.join(', ')}`] : []),
-            ].join(' · '),
-    }));
+    return this.args.list.posts
+      .filter((post) => !this.gone.includes(post.id))
+      .slice(0, this.shown)
+      .map((post) => ({
+        post,
+        meta: [
+          placeOf(post),
+          post.visited,
+          post.rating
+            ? `${post.rating} ${post.rating === '1' ? 'cup' : 'cups'}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        // One line for a post that is not published: its status, and what it still needs.
+        line:
+          post.status === 'published'
+            ? ''
+            : [
+                statusOf(post),
+                ...(post.needs.length
+                  ? [`needs ${post.needs.join(', ')}`]
+                  : []),
+              ].join(' · '),
+      }));
   }
 
   get statuses() {
@@ -267,14 +315,17 @@ export default class PostsPage extends Component<Signature> {
                   </LinkTo>
                   <PostActions
                     @post={{card.post}}
-                    @onArchive={{@onArchive}}
-                    @onDelete={{@onDelete}}
+                    @onArchive={{this.archive}}
+                    @onDelete={{this.remove}}
                     @onError={{this.showError}}
                   />
                 </div>
               </li>
             {{/each}}
           </ul>
+          {{#if this.more}}
+            <span class="studio-more" aria-hidden="true" {{this.grow}}></span>
+          {{/if}}
         {{else}}
           <div class="studio-grid">
             <LatticeGrid
