@@ -154,6 +154,22 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: 'Next' })).click();
     }
 
+    /** Whether the ball of the microphone shows in the page. */
+    async micShows(): Promise<boolean> {
+      const ball = document.querySelector<HTMLElement>('.capture-mic');
+      return Promise.resolve(Boolean(ball && ball.offsetWidth > 0));
+    }
+
+    /** Whether the ball of the microphone throbs (it records). */
+    async micThrobs(): Promise<boolean> {
+      const ball = document.querySelector('.capture-mic');
+      return Promise.resolve(
+        Boolean(
+          ball && getComputedStyle(ball).animationName === 'capture-throb',
+        ),
+      );
+    }
+
     /** Starts a voice take ("Talk"), or stops it ("Stop"). */
     async talk(): Promise<void> {
       await this.#q(role('button', { name: 'Talk' })).click();

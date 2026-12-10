@@ -17,6 +17,7 @@ export { durationOf, extensionOf, jpegOf, posterOf } from './capture-media';
 export { locateCafe } from './locate-cafe';
 export { default as InstagramCheck } from './instagram-check';
 export { default as PostPage } from './post-page';
+export { default as PostsPane } from './posts-pane';
 export { default as PostsPage } from './posts-page';
 export { default as StoryEditor } from './story-editor';
 export { default as StudioShell } from './studio-shell';

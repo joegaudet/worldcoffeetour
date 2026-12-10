@@ -3,7 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
-import { registerDestructor } from '@ember/destroyable';
+import { isDestroying, registerDestructor } from '@ember/destroyable';
 import type RouterService from '@ember/routing/router-service';
 import type Transition from '@ember/routing/transition';
 import { modifier } from 'ember-modifier';
@@ -22,7 +22,17 @@ import PhotosPanel, { photoProblem } from './photos-panel';
 import StoryEditor from './story-editor';
 import { STATUS_LABEL } from './posts-page';
 import type { PostResult, StudioPostDetail } from './types';
-import { Archive, ExternalLink, Send, Trash2, Undo2 } from './icons';
+import type StudioCrumbsService from '../app/services/studio-crumbs';
+import {
+  Archive,
+  ChevronLeft,
+  ExternalLink,
+  ImagePlus,
+  Pencil,
+  Send,
+  Trash2,
+  Undo2,
+} from './icons';
 
 interface Signature {
   Args: {
@@ -40,6 +50,20 @@ interface Signature {
     onRemovePhoto: (id: string) => Promise<PostResult>;
     /** Deletes the post (a draft or an archived post). Without it, no Delete. */
     onDelete?: () => Promise<{ ok: true } | { ok: false; message: string }>;
+    /**
+     * The review of the post (a phone) or its form. Default: the review on a screen 640 px
+     * wide or less. The form is then the next page, after Edit.
+     */
+    layout?: 'review' | 'form';
+    /**
+     * The post is beside the posts list (the open iPhone Duo): the rail has no Back, and the
+     * form has a button that goes to the review.
+     */
+    pane?: boolean;
+    /** The page after the review that shows: the form, or the form at its photos. */
+    editing?: string;
+    /** Called with `form` or `photos` to show the form, and with nothing to show the review. */
+    onEdit?: (what: string) => void;
   };
 }
 
@@ -71,6 +95,7 @@ const BLOCKERS = ['title', 'cafe', 'rating'];
 type Model = Record<string, unknown>;
 
 const isPublish = (to: PostStatus) => to === 'published';
+const NARROW = '(max-width: 640px)';
 const LEAVE = 'This post has changes that are not saved. Leave the page?';
 
 /** The form model of a post: the fields of app/schema/post.json. */
@@ -113,6 +138,9 @@ export function fieldsOf(model: Model): PostFields {
 /** One post in the studio: the form, the story in the Dovetail editor, and the status. */
 export default class PostPage extends Component<Signature> {
   @service declare router: RouterService;
+  @service('studio-crumbs') declare crumbs: StudioCrumbsService;
+  @tracked narrow =
+    typeof matchMedia !== 'undefined' && matchMedia(NARROW).matches;
   @tracked post: StudioPostDetail;
   /** The state of the Formwright form: it knows if a field changed since the last save. */
   form: { state: { isDirty: boolean } } | undefined;
@@ -140,6 +168,83 @@ export default class PostPage extends Component<Signature> {
       this.router.off('routeWillChange', routeChange);
     });
   }
+
+  /** A phone shows the review first. */
+  get staged(): boolean {
+    return (this.args.layout ?? (this.narrow ? 'review' : 'form')) === 'review';
+  }
+
+  /** The form beside the list: it has its own way back to the review. */
+  get paneForm(): boolean {
+    return Boolean(this.args.pane) && this.staged && !this.reviewing;
+  }
+
+  get reviewing(): boolean {
+    return this.staged && !this.args.editing;
+  }
+
+  /** The first photo, or the still of the first clip. */
+  get cover(): string | null {
+    const first = this.post.photos[0];
+    return first ? (first.poster_url ?? first.url) : null;
+  }
+
+  /** The place, the rating and the day of the visit, in one line. */
+  get place(): string {
+    const { cafe, rating, visited_on } = this.post;
+    return [
+      cafe?.city
+        ? [cafe.city, cafe.country].filter(Boolean).join(', ')
+        : 'No cafe',
+      rating ? `${rating} ${rating === '1' ? 'cup' : 'cups'}` : null,
+      visited_on,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  get needsLine(): string {
+    return this.post.needs.join(', ');
+  }
+
+  edit = () => this.args.onEdit?.('form');
+  editPhotos = () => this.args.onEdit?.('photos');
+  toReview = () => {
+    if (this.dirty && !window.confirm(LEAVE)) return;
+    this.args.onEdit?.('');
+  };
+  toPosts = () => void this.router.transitionTo('studio.index');
+
+  /**
+   * The way back, for the Back button of the rail: from the review to the posts, and from the
+   * form to the review. A desktop has the crumbs, and no Back.
+   */
+  way = modifier((_element: Element, [reviewing]: [boolean]) => {
+    const back = reviewing
+      ? { label: 'Back to Posts', go: this.toPosts }
+      : { label: `Back to ${this.post.title}`, go: this.toReview };
+    // Each page of the post starts at its top.
+    const box =
+      _element.closest('.studio-split-detail, main') ??
+      document.scrollingElement;
+    if (box && this.args.editing !== 'photos') box.scrollTop = 0;
+    // After the render: the shell read the way back in this render.
+    const later = (change: () => void) =>
+      void Promise.resolve().then(() => {
+        if (!isDestroying(this.crumbs)) change();
+      });
+    if (this.args.pane) return;
+    later(() => (this.crumbs.back = back));
+    return () =>
+      later(() => {
+        if (this.crumbs.back === back) this.crumbs.back = null;
+      });
+  });
+
+  /** After Photos of the review, the form shows at its photos. */
+  atPhotos = modifier((element: Element, [editing]: [string | undefined]) => {
+    if (editing === 'photos') element.scrollIntoView({ block: 'start' });
+  });
 
   get dirty(): boolean {
     return !this.busy && (this.form?.state.isDirty ?? false);
@@ -288,13 +393,19 @@ export default class PostPage extends Component<Signature> {
   };
 
   <template>
-    <article class="studio-post" data-testid="studio-post">
-      <header class="studio-post-head">
-        <StudioCrumbs @trail={{POSTS}} @page={{this.post.title}} />
-        <h1 class="display">{{this.post.title}}</h1>
+    {{#if this.staged}}
+      <span hidden {{this.way this.reviewing}}></span>
+    {{/if}}
+    {{#if this.reviewing}}
+      <article class="studio-post studio-review" data-testid="studio-post">
+        {{#if this.cover}}
+          <img class="studio-review-cover" src={{this.cover}} alt="" />
+        {{else}}
+          <span class="studio-review-cover is-empty" aria-hidden="true"></span>
+        {{/if}}
         <p class="studio-post-meta">
           <Badge
-            @variant="outline"
+            @variant={{if this.siteUrl "default" "outline"}}
             data-testid="post-status"
           >{{this.statusLabel}}</Badge>
           {{#if this.siteUrl}}
@@ -305,76 +416,133 @@ export default class PostPage extends Component<Signature> {
             >View on the site <Icon @icon={{ExternalLink}} /></a>
           {{/if}}
         </p>
-        <ul class="studio-needs" data-testid="post-needs" aria-label="Needs">
-          {{#each this.post.needs as |need|}}
-            <li><Badge @variant="secondary">{{need}}</Badge></li>
-          {{/each}}
-        </ul>
-        <div class="studio-post-actions" data-testid="post-actions">
-          {{#each this.actions as |a|}}
-            <Button
-              @variant={{if (isPublish a.to) "default" "outline"}}
-              disabled={{if this.busy true (this.isBlocked a.to)}}
-              {{on "click" (fn this.change a.to)}}
-            ><Icon @icon={{a.icon}} />{{a.label}}</Button>
-          {{/each}}
-          {{#if this.canDelete}}
-            <Button
-              @variant={{if this.confirming "destructive" "ghost"}}
-              disabled={{this.busy}}
-              {{on "click" this.remove}}
-            ><Icon @icon={{Trash2}} />{{if
-                this.confirming
-                "Delete for good"
-                "Delete"
-              }}</Button>
+        <h1 class="display">{{this.post.title}}</h1>
+        <div class="studio-review-body" data-testid="post-review">
+          <p class="studio-review-place">{{this.place}}</p>
+          {{#if this.post.needs.length}}
+            <p class="studio-review-needs">Needs {{this.needsLine}}</p>
+          {{/if}}
+          <h2>Caption</h2>
+          <p>{{this.post.caption}}</p>
+          {{#if this.post.story}}
+            <h2>Story</h2>
+            <p class="studio-review-story">{{this.post.story}}</p>
           {{/if}}
         </div>
-        {{#unless this.post.can.update}}
-          <p class="muted studio-hint" data-testid="post-read-only">You can read
-            this post. Only its author or an owner can change it.</p>
-        {{/unless}}
-        {{#if this.blocked}}
-          <p class="muted studio-hint">To publish, give the post a title, a
-            rating, and a cafe with a pin, a city, a country and a continent.</p>
-        {{/if}}
         <p role="status" class="studio-message">{{this.message}}</p>
-      </header>
-
-      <div class="studio-post-body">
-        <SchemaForm
-          @schema={{postSchema}}
-          @model={{this.model}}
-          @submitText="Save"
-          @onSubmit={{this.submit}}
-          @disabled={{this.busy}}
-          @readonly={{if this.post.can.update false true}}
-          @noSubmit={{if this.post.can.update false true}}
-          class="studio-form"
-          as |s form|
-        >
-          <s.Field @for="story" @label="Story" @control={{StoryEditor}} />
-          <span hidden {{this.keepForm form}}></span>
-        </SchemaForm>
-
         {{#if this.post.can.update}}
-          <aside class="studio-post-side">
-            <CafePicker
-              @cafe={{this.post.cafe}}
-              @onSearch={{@onSearchCafes}}
-              @onPick={{this.pickCafe}}
-              @onNew={{this.newCafe}}
-            />
-            <PhotosPanel
-              @photos={{this.post.photos}}
-              @onOrder={{this.orderPhotos}}
-              @onCaption={{this.captionPhoto}}
-              @onRemove={{this.removePhoto}}
-              @onUpload={{this.uploadPhotos}}
-            />
-          </aside>
+          <div class="studio-review-actions">
+            <Button
+              type="button"
+              class="studio-review-action"
+              {{on "click" this.edit}}
+            ><Icon @icon={{Pencil}} />Edit</Button>
+            <Button
+              @variant="outline"
+              type="button"
+              class="studio-review-action"
+              {{on "click" this.editPhotos}}
+            ><Icon @icon={{ImagePlus}} />Photos</Button>
+          </div>
         {{/if}}
-      </div>
-    </article>
+      </article>
+    {{else}}
+      <article class="studio-post" data-testid="studio-post">
+        {{#if this.paneForm}}
+          <Button
+            @variant="ghost"
+            type="button"
+            class="studio-pane-back"
+            {{on "click" this.toReview}}
+          ><Icon @icon={{ChevronLeft}} />Review</Button>
+        {{/if}}
+        <header class="studio-post-head">
+          <StudioCrumbs @trail={{POSTS}} @page={{this.post.title}} />
+          <h1 class="display">{{this.post.title}}</h1>
+          <p class="studio-post-meta">
+            <Badge
+              @variant="outline"
+              data-testid="post-status"
+            >{{this.statusLabel}}</Badge>
+            {{#if this.siteUrl}}
+              <a
+                href={{this.siteUrl}}
+                target="_blank"
+                rel="noopener noreferrer"
+              >View on the site <Icon @icon={{ExternalLink}} /></a>
+            {{/if}}
+          </p>
+          <ul class="studio-needs" data-testid="post-needs" aria-label="Needs">
+            {{#each this.post.needs as |need|}}
+              <li><Badge @variant="secondary">{{need}}</Badge></li>
+            {{/each}}
+          </ul>
+          <div class="studio-post-actions" data-testid="post-actions">
+            {{#each this.actions as |a|}}
+              <Button
+                @variant={{if (isPublish a.to) "default" "outline"}}
+                disabled={{if this.busy true (this.isBlocked a.to)}}
+                {{on "click" (fn this.change a.to)}}
+              ><Icon @icon={{a.icon}} />{{a.label}}</Button>
+            {{/each}}
+            {{#if this.canDelete}}
+              <Button
+                @variant={{if this.confirming "destructive" "ghost"}}
+                disabled={{this.busy}}
+                {{on "click" this.remove}}
+              ><Icon @icon={{Trash2}} />{{if
+                  this.confirming
+                  "Delete for good"
+                  "Delete"
+                }}</Button>
+            {{/if}}
+          </div>
+          {{#unless this.post.can.update}}
+            <p class="muted studio-hint" data-testid="post-read-only">You can
+              read this post. Only its author or an owner can change it.</p>
+          {{/unless}}
+          {{#if this.blocked}}
+            <p class="muted studio-hint">To publish, give the post a title, a
+              rating, and a cafe with a pin, a city, a country and a continent.</p>
+          {{/if}}
+          <p role="status" class="studio-message">{{this.message}}</p>
+        </header>
+
+        <div class="studio-post-body">
+          <SchemaForm
+            @schema={{postSchema}}
+            @model={{this.model}}
+            @submitText="Save"
+            @onSubmit={{this.submit}}
+            @disabled={{this.busy}}
+            @readonly={{if this.post.can.update false true}}
+            @noSubmit={{if this.post.can.update false true}}
+            class="studio-form"
+            as |s form|
+          >
+            <s.Field @for="story" @label="Story" @control={{StoryEditor}} />
+            <span hidden {{this.keepForm form}}></span>
+          </SchemaForm>
+
+          {{#if this.post.can.update}}
+            <aside class="studio-post-side" {{this.atPhotos @editing}}>
+              <CafePicker
+                @cafe={{this.post.cafe}}
+                @onSearch={{@onSearchCafes}}
+                @onPick={{this.pickCafe}}
+                @onNew={{this.newCafe}}
+              />
+              <PhotosPanel
+                @photos={{this.post.photos}}
+                @onOrder={{this.orderPhotos}}
+                @onCaption={{this.captionPhoto}}
+                @onRemove={{this.removePhoto}}
+                @onUpload={{this.uploadPhotos}}
+              />
+            </aside>
+          {{/if}}
+        </div>
+      </article>
+    {{/if}}
   </template>
 }

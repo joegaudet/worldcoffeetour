@@ -1,4 +1,4 @@
-import { click } from '@ember/test-helpers';
+import { click, settled } from '@ember/test-helpers';
 
 /**
  * The rail of Joinery's shell on the iPhone Duo. It has one set of controls for the page, one
@@ -39,3 +39,22 @@ export const pressRail = (name: string) =>
 
 /** Presses a tab of the set that shows. */
 export const pressRailTab = (name: string) => click(find('[role="tab"]', name));
+
+/**
+ * A tap in the system strip, as the phone sends it: the target of the touch is the document,
+ * not the control, and the shell finds the control by its place.
+ */
+export async function tapInStrip(name: string): Promise<void> {
+  const control = find('button', name);
+  const { left, top, width, height } = control.getBoundingClientRect();
+  const at = {
+    bubbles: true,
+    cancelable: true,
+    pointerType: 'touch',
+    clientX: left + width / 2,
+    clientY: top + height / 2,
+  };
+  document.documentElement.dispatchEvent(new PointerEvent('pointerdown', at));
+  document.documentElement.dispatchEvent(new PointerEvent('pointerup', at));
+  await settled();
+}
