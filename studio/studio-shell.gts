@@ -17,8 +17,8 @@ import {
   FileText,
   Globe,
   KeyRound,
-  Menu,
   LogOut,
+  Menu,
   MessageSquare,
   Store,
   Users,
@@ -26,7 +26,6 @@ import {
 import { can } from './authz';
 import PassportStamp from '../app/components/passport-stamp';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
-import type StudioRailService from '../app/services/studio-rail';
 import type { StudioUser } from '../server/users-store';
 
 /** The pages of each group, and the kind that the user must read to see a page. */
@@ -69,21 +68,14 @@ interface Signature {
  * The frame of each studio page: a Joinery sidebar (the navigation that the role of the user
  * allows, and the user menu with sign out in its footer) beside the page. The sidebar collapses
  * to its icons (⌘B), and on a phone it opens as a sheet.
+ *
+ * The app shell is also the shell of the device. On the iPhone Duo outer screen, the installed
+ * app has its menu button and the actions of the page (`<ShellToolbarItems>`) in a rail in the
+ * system strip. On a phone with no strip they float on the page. On a desktop they are in place.
  */
 export default class StudioShell extends Component<Signature> {
   @service declare router: RouterService;
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
-  @service('studio-rail') declare rail: StudioRailService;
-
-  /** The rail's slot for the actions of the page (studio-rail-actions.gts). */
-  railSlot = modifier((element: HTMLElement) => {
-    void Promise.resolve().then(() => {
-      if (element.isConnected) this.rail.slot = element;
-    });
-    return () => {
-      if (this.rail.slot === element) this.rail.slot = null;
-    };
-  });
 
   /** The crumb row: a page puts its breadcrumbs here (studio-crumbs.gts). */
   crumbSlot = modifier((element: HTMLElement) => {
@@ -136,12 +128,14 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
-        @fullscreen={{this.rail.on}}
-        class="studio {{if this.rail.on 'has-rail'}}"
-        data-rail-side={{if this.rail.on this.rail.side}}
+        class="studio"
         data-testid="studio-shell"
         as |shell|
       >
+        {{! The menu button, at the top of the rail or of the floating controls. }}
+        <shell.Toolbar>
+          <s.Trigger @icon={{Menu}} @label="Menu" />
+        </shell.Toolbar>
         <shell.Sidebar>
           <s.Sidebar @collapsible="icon">
             <s.Header>
@@ -263,9 +257,6 @@ export default class StudioShell extends Component<Signature> {
                       <m.Item @onSelect={{fn this.go "/"}}>
                         <Icon @icon={{Globe}} />The tour
                       </m.Item>
-                      <m.Item @onSelect={{fn this.go "/studio?rail=debug"}}>
-                        <Icon @icon={{Menu}} />Screen numbers
-                      </m.Item>
                       <m.Separator />
                       <m.Item @onSelect={{this.signOut}}>
                         <Icon @icon={{LogOut}} />Sign out
@@ -288,8 +279,8 @@ export default class StudioShell extends Component<Signature> {
         <shell.Main>
           <header class="studio-topbar" data-testid="studio-topbar">
             <div class="studio-topbar-row">
-              {{! With the Duo rail, its menu button opens the sidebar. }}
-              {{#unless this.rail.on}}
+              {{! With a rail or floating controls, the menu button is there. }}
+              {{#unless shell.hasToolbar}}
                 <s.Trigger />
               {{/unless}}
               <a
@@ -304,35 +295,8 @@ export default class StudioShell extends Component<Signature> {
             </div>
             <div class="studio-topbar-crumbs" {{this.crumbSlot}}></div>
           </header>
-          <div data-testid="studio-page">{{yield}}</div>
-          {{#if this.rail.debug}}
-            <dl class="studio-rail-debug" data-testid="studio-rail-debug">
-              {{#each-in this.rail.numbers as |name value|}}
-                <dt>{{name}}</dt>
-                <dd>{{value}}</dd>
-              {{/each-in}}
-            </dl>
-          {{/if}}
+          <div class="studio-body" data-testid="studio-page">{{yield}}</div>
         </shell.Main>
-        {{#if this.rail.on}}
-          {{! A column at the edge of the page, beside the strip of the Duo's system rail. }}
-          <aside
-            class="studio-rail"
-            aria-label="Menu and actions"
-            data-testid="studio-rail"
-          >
-            <div class="studio-rail-inner">
-              <s.Trigger
-                @icon={{Menu}}
-                @label="Menu"
-                class="studio-rail-menu"
-              />
-              {{! shortcut: the turn the device gives, while the sides are measured. }}
-              <small class="studio-rail-turn">{{this.rail.turn}}</small>
-              <div class="studio-rail-actions" {{this.railSlot}}></div>
-            </div>
-          </aside>
-        {{/if}}
       </AppShell>
     </SidebarProvider>
   </template>

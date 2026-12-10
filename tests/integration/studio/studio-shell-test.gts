@@ -5,8 +5,7 @@ import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import StudioShell from '../../../studio/studio-shell';
 import StudioCrumbs from '../../../studio/studio-crumbs';
-import StudioRailActions from '../../../studio/studio-rail-actions';
-import 'worldcoffeetour/services/studio-rail';
+import { RailAction, ShellToolbarItems } from '@ember-joinery/ember';
 import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
 import {
   allowStudio,
@@ -15,6 +14,19 @@ import {
 } from 'worldcoffeetour/tests/helpers/studio-authz';
 
 const JOE = { username: 'joe', name: 'Joe Gaudet', role: 'owner' } as const;
+/** The installed app on the closed iPhone Duo, in portrait: the page is 84 px narrower. */
+const DUO = {
+  installed: true,
+  outerWidth: 466,
+  outerHeight: 678,
+  innerWidth: 382,
+  innerHeight: 678,
+  screenWidth: 466,
+  screenHeight: 678,
+  angle: 0,
+  finePointer: false,
+};
+
 const BO = { username: 'bo', name: null, role: 'moderator' } as const;
 
 module('Integration | Studio | shell', function (hooks) {
@@ -24,7 +36,10 @@ module('Integration | Studio | shell', function (hooks) {
     (this.owner as ApplicationInstance).setupRouter();
     allowStudio(...OWNER_PAGES);
   });
-  hooks.afterEach(resetStudioAuthz);
+  hooks.afterEach(function () {
+    resetStudioAuthz();
+    globalThis.JOINERY_DEVICE_POSTURE = undefined;
+  });
 
   test('the sidebar has the content and site groups, and the page beside it', async function (assert) {
     await render(
@@ -62,13 +77,13 @@ module('Integration | Studio | shell', function (hooks) {
   });
 
   test('on the Duo outer screen the rail holds the menu and the actions of the page', async function (assert) {
-    this.owner.lookup('service:studio-rail').on = true;
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
     await render(
       <template>
         <StudioShell @pending={{0}} @user={{JOE}}>
-          <StudioRailActions>
-            <button type="button">New post</button>
-          </StudioRailActions>
+          <ShellToolbarItems>
+            <RailAction @label="New post" />
+          </ShellToolbarItems>
           <p>The page</p>
         </StudioShell>
       </template>,
@@ -79,41 +94,19 @@ module('Integration | Studio | shell', function (hooks) {
     assert.strictEqual(await shell.page(), 'The page');
   });
 
-  test('without the rail, the actions stay in the page', async function (assert) {
+  test('on a desktop there is no rail: the actions stay in the page', async function (assert) {
     await render(
       <template>
         <StudioShell @pending={{0}} @user={{JOE}}>
-          <StudioRailActions>
-            <button type="button">New post</button>
-          </StudioRailActions>
+          <ShellToolbarItems>
+            <RailAction @label="New post" />
+          </ShellToolbarItems>
         </StudioShell>
       </template>,
     );
     const shell = new StudioShellHarness(ember());
     assert.deepEqual(await shell.rail(), []);
     assert.strictEqual(await shell.page(), 'New post');
-  });
-
-  test('?rail=debug shows what the device tells the page', async function (assert) {
-    const rail = this.owner.lookup('service:studio-rail');
-    rail.debug = true;
-    rail.numbers = { window: '466 × 678', safe: 'right 84 left 0' };
-    await render(
-      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
-    );
-    const shell = new StudioShellHarness(ember());
-    assert.strictEqual(
-      await shell.railDebug(),
-      'window 466 × 678 safe right 84 left 0',
-    );
-  });
-
-  test('no readout without ?rail=debug', async function (assert) {
-    await render(
-      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
-    );
-    const shell = new StudioShellHarness(ember());
-    assert.strictEqual(await shell.railDebug(), null);
   });
 
   test('no crumbs when the page gives none', async function (assert) {
@@ -142,7 +135,6 @@ module('Integration | Studio | shell', function (hooks) {
       'Password',
       'Passkeys',
       'The tour',
-      'Screen numbers',
       'Sign out',
     ]);
     assert.strictEqual(await shell.signOutAction(), '/studio/logout');

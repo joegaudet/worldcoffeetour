@@ -4,10 +4,16 @@ import type Owner from '@ember/owner';
 import { registerDestructor } from '@ember/destroyable';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
-import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
+import {
+  Badge,
+  Page,
+  RailAction,
+  RailGroup,
+  ShellToolbarItems,
+  ToggleGroup,
+} from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
 import PostActions from './post-actions';
-import StudioRailActions from './studio-rail-actions';
 import { Camera, Plus } from './icons';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
@@ -64,6 +70,14 @@ const NARROW = '(max-width: 640px)';
 export default class PostsPage extends Component<Signature> {
   @tracked narrow = false;
   @tracked deleteError = '';
+  /** What the Instagram sync says. */
+  @tracked syncMessage = '';
+
+  showSync = (message: string) => (this.syncMessage = message);
+
+  get hasGroup() {
+    return Boolean(this.args.onNewPost || this.args.onCheckInstagram);
+  }
 
   showError = (message: string) => (this.deleteError = message);
 
@@ -129,25 +143,42 @@ export default class PostsPage extends Component<Signature> {
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
-          <StudioRailActions>
-            {{#if @onNewCapture}}
-              <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New
-                at a cafe</Button>
-            {{/if}}
-            <div class="studio-action-group" data-testid="studio-action-group">
-              {{#if @onNewPost}}
-                <Button @variant="outline" {{on "click" @onNewPost}}><Icon
+          {{! In the rail of the shell where the device has one, else here. }}
+          <ShellToolbarItems>
+            {{#if this.hasGroup}}
+              <RailGroup @label="Posts" @push={{true}} as |group|>
+                {{#if @onNewPost}}
+                  <group.Button
                     @icon={{Plus}}
-                  />New post</Button>
-              {{/if}}
-              {{#if @onCheckInstagram}}
-                <InstagramCheck @onCheck={{@onCheckInstagram}} />
-              {{/if}}
-            </div>
-          </StudioRailActions>
+                    @label="New post"
+                    {{on "click" @onNewPost}}
+                  />
+                {{/if}}
+                {{#if @onCheckInstagram}}
+                  <InstagramCheck
+                    @button={{group.Button}}
+                    @onCheck={{@onCheckInstagram}}
+                    @onMessage={{this.showSync}}
+                  />
+                {{/if}}
+              </RailGroup>
+            {{/if}}
+            {{#if @onNewCapture}}
+              <RailAction
+                @icon={{Camera}}
+                @label="New at a cafe"
+                {{on "click" @onNewCapture}}
+              />
+            {{/if}}
+          </ShellToolbarItems>
         </page.Actions>
       </page.Header>
       <page.Body class="studio-list-body">
+        <p
+          role="status"
+          class="studio-message"
+          data-testid="instagram-message"
+        >{{this.syncMessage}}</p>
         <div class="studio-toolbar">
           <input
             class="studio-search"

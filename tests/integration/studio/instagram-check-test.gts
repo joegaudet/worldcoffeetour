@@ -5,10 +5,10 @@ import InstagramCheck, {
   type SyncAnswer,
 } from '../../../studio/instagram-check';
 
-const status = () =>
-  document
-    .querySelector('[data-testid="instagram-check"] [role="status"]')
-    ?.textContent?.trim();
+// The page shows the message: the button can be in the rail of the shell, which has no room.
+let message = '';
+const say = (text: string) => (message = text);
+const status = () => message;
 
 module('Integration | Studio | instagram check', function (hooks) {
   setupRenderingTest(hooks);
@@ -30,8 +30,12 @@ module('Integration | Studio | instagram check', function (hooks) {
         },
       });
     };
-    await render(<template><InstagramCheck @onCheck={{check}} /></template>);
-    await click('[data-testid="instagram-check"] button');
+    await render(
+      <template>
+        <InstagramCheck @onCheck={{check}} @onMessage={{say}} />
+      </template>,
+    );
+    await click('[data-testid="instagram-check"]');
     assert.strictEqual(runs, 1);
     assert.strictEqual(
       status(),
@@ -45,14 +49,18 @@ module('Integration | Studio | instagram check', function (hooks) {
       result: { checked: 22, added: [], failed: [], more: false },
     };
     const check = () => Promise.resolve(answer);
-    await render(<template><InstagramCheck @onCheck={{check}} /></template>);
-    await click('[data-testid="instagram-check"] button');
+    await render(
+      <template>
+        <InstagramCheck @onCheck={{check}} @onMessage={{say}} />
+      </template>,
+    );
+    await click('[data-testid="instagram-check"]');
     assert.strictEqual(
       status(),
       'No new #worldcoffeetour posts on Instagram (22 checked).',
     );
     answer = { ok: false, message: 'Instagram is not set up.' };
-    await click('[data-testid="instagram-check"] button');
+    await click('[data-testid="instagram-check"]');
     assert.strictEqual(status(), 'Instagram is not set up.');
   });
 });

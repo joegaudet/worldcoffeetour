@@ -73,24 +73,14 @@ export const StudioShellHarness = host(
 
     /** The buttons in the rail of the iPhone Duo outer screen, by name. Empty without a rail. */
     async rail(): Promise<string[]> {
-      const names: string[] = [];
-      if (await this.#q(testId('studio-rail')).isAbsent()) return names;
-      for (const b of await this.#q(role('button'), [
-        testId('studio-rail'),
-      ]).all())
-        names.push(
-          ((await b.attribute('aria-label')) ?? (await b.text()))
-            .replace(/\s+/g, ' ')
-            .trim(),
-        );
-      return names;
-    }
-
-    /** The text of the readout of `?rail=debug`, or null when it is not shown. */
-    async railDebug(): Promise<string | null> {
-      const readout = this.#q(testId('studio-rail-debug'));
-      if (await readout.isAbsent()) return null;
-      return (await readout.text()).replace(/\s+/g, ' ').trim();
+      // Joinery renders the rail: a landmark named "Toolbar".
+      const rail = role('complementary', { name: 'Toolbar' });
+      if (await this.#q(rail).isAbsent()) return [];
+      return this.#q(role('button'), [rail]).map(async (b) =>
+        ((await b.attribute('aria-label')) ?? (await b.text()))
+          .replace(/\s+/g, ' ')
+          .trim(),
+      );
     }
 
     /** The text of the page in the shell. */

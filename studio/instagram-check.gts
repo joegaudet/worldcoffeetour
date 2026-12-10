@@ -1,7 +1,8 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
-import { Button, Icon } from '@ember-joinery/ember';
+import type { ComponentLike } from '@glint/template';
+import { RailButton, type RailButtonSignature } from '@ember-joinery/ember';
 import { RefreshCw } from './icons';
 import type { SyncResult } from '../server/ig-sync';
 
@@ -28,32 +29,41 @@ export function syncMessage(answer: SyncAnswer): string {
   ].join(' ');
 }
 
-/** The "Check Instagram" button of the posts list: the same sync as the daily cron. */
+/**
+ * The "Check Instagram" button of the posts list: the same sync as the daily cron. It gives
+ * its message to the page (`@onMessage`): the button can be in the rail of the shell, which has
+ * no room for words.
+ */
 export default class InstagramCheck extends Component<{
-  Args: { onCheck: () => Promise<SyncAnswer> };
+  Args: {
+    onCheck: () => Promise<SyncAnswer>;
+    /** Called with each message: the progress, then the result. */
+    onMessage: (message: string) => void;
+    /** The button to render: a button of a rail group. Default: a rail button of its own. */
+    button?: ComponentLike<RailButtonSignature>;
+  };
 }> {
   @tracked busy = false;
-  @tracked message = '';
 
   check = async () => {
     this.busy = true;
-    this.message = 'Checking Instagram…';
+    this.args.onMessage('Checking Instagram…');
     try {
-      this.message = syncMessage(await this.args.onCheck());
+      this.args.onMessage(syncMessage(await this.args.onCheck()));
     } finally {
       this.busy = false;
     }
   };
 
   <template>
-    <div class="instagram-check" data-testid="instagram-check">
-      <Button
-        @variant="outline"
-        type="button"
+    {{#let (if @button @button RailButton) as |CheckButton|}}
+      <CheckButton
+        @icon={{RefreshCw}}
+        @label="Check Instagram"
         disabled={{this.busy}}
+        data-testid="instagram-check"
         {{on "click" this.check}}
-      ><Icon @icon={{RefreshCw}} />Check Instagram</Button>
-      <p role="status" class="studio-message">{{this.message}}</p>
-    </div>
+      />
+    {{/let}}
   </template>
 }

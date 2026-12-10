@@ -328,7 +328,7 @@ module('Integration | Studio | posts page', function (hooks) {
       </template>,
     );
     const page = new StudioPostsHarness(ember());
-    assert.deepEqual(await page.actions(), ['New at a cafe', 'New post']);
+    assert.deepEqual(await page.actions(), ['New post', 'New at a cafe']);
     await page.newPost();
     assert.strictEqual(made, 1);
   });
