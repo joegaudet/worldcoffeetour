@@ -61,9 +61,13 @@ export interface InterviewLimits {
   /** The time of one turn. */
   timeoutMs: number;
 }
+// Steps are for the whole draft: each message of Joe takes two or more (a tool call, then the
+// text), so 3 questions, the taps, more talk and suggest_copy take 20 to 30. A step with 8 photos
+// is about 12k input tokens (less from the cache), about $0.0015 at the price of Haiku 5.5, so
+// the cost limit is the guard of the bill.
 const LIMITS: InterviewLimits = {
-  maxSteps: 16,
-  maxCostUsd: 0.05,
+  maxSteps: 40,
+  maxCostUsd: 0.1,
   timeoutMs: 90_000,
 };
 
@@ -303,8 +307,13 @@ export function createInterviewer({
         );
       }
       const question = json(props) as JsonObject;
+      // The surface goes first in its turn. Between a tool call and its result, it would make the
+      // model history drop the call (modelHistory of @foreman-ts/core).
+      const { createdAt } = (await foreman.resources.find('turn', turn))
+        .attributes;
       const message = await foreman.resources.insert('message', {
         attributes: {
+          createdAt,
           role: 'system',
           parts: [
             {

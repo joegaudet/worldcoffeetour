@@ -395,6 +395,51 @@ describe('the Interviewer', () => {
     ]);
   });
 
+  it('records a tap in the next turn, with a history that the model takes', async () => {
+    const { say, posts, provider } = await setup([
+      FakeProvider.toolCall('ask', question()),
+      FakeProvider.text('Tap what is true.'),
+      FakeProvider.toolCall('record_like', {
+        text: 'chocolatey',
+        kind: 'like',
+        photoId: 'p-photo-1',
+        via: 'tap',
+      }),
+      FakeProvider.text('Noted.'),
+    ]);
+    await say('Ask me.');
+    await say('Like: chocolatey');
+    expect((await posts.get('p'))?.interview).toMatchObject({
+      asked: 1,
+      likes: [{ text: 'chocolatey', photoId: 'p-photo-1', via: 'tap' }],
+    });
+    const history = provider.requests[2]!.messages;
+    expect(history.every((m) => m.content.length > 0)).toBe(true);
+    expect(history.map((m) => m.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+      'user',
+    ]);
+    const call = history[1]!.content.find((p) => p.type === 'tool-call');
+    expect(history[2]!.content[0]).toMatchObject({
+      type: 'tool-result',
+      id: call?.type === 'tool-call' ? call.id : 'none',
+    });
+    const drafts = history.flatMap((m) =>
+      m.content.filter(
+        (p) =>
+          p.type === 'text' && p.text.startsWith("The draft of Joe's post"),
+      ),
+    );
+    expect(drafts).toHaveLength(1);
+    expect(history.at(-1)!.content.at(-1)).toEqual({
+      type: 'text',
+      text: 'Like: chocolatey',
+    });
+  });
+
   it('refuses a like that Joe did not give', async () => {
     const { say, posts, toolCalls } = await setup([
       FakeProvider.toolCall('record_like', {
