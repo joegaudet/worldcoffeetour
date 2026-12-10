@@ -136,7 +136,9 @@ export default class StudioShell extends Component<Signature> {
     <SidebarProvider @cookieName="studio_sidebar" as |s|>
       <AppShell
         @name="Studio"
-        class="studio {{if this.rail.on 'has-rail'}}"
+        class="studio
+          {{if this.rail.on 'has-rail'}}
+          {{if this.rail.fit 'fits-rail'}}"
         data-testid="studio-shell"
         as |shell|
       >
