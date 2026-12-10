@@ -143,6 +143,7 @@ module('Integration | Studio | shell', function (hooks) {
       'Passkeys',
       'The tour',
       'Screen numbers',
+      'Strip test',
       'Sign out',
     ]);
     assert.strictEqual(await shell.signOutAction(), '/studio/logout');

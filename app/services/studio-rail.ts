@@ -61,12 +61,15 @@ export const RAIL_KEY = 'wct-studio-rail';
 export function railSwitch(
   search: string,
   kept: string | null,
-): { mode: RailMode; keep: RailMode | null; debug?: true } {
+): { mode: RailMode; keep: RailMode | null; debug?: true; probe?: true } {
   const asked = new URLSearchParams(search).get('rail');
   const stored: RailMode = kept === 'on' || kept === 'off' ? kept : 'auto';
   if (asked === 'on' || asked === 'off') return { mode: asked, keep: asked };
   if (asked === 'auto') return { mode: 'auto', keep: null };
   const held = { mode: stored, keep: stored === 'auto' ? null : stored };
+  // The probe draws test tiles into the Duo's strip; the rail stays off so it does not interfere.
+  if (asked === 'probe')
+    return { mode: 'off', keep: held.keep, debug: true, probe: true };
   return asked === 'debug' ? { ...held, debug: true } : held;
 }
 
@@ -88,6 +91,8 @@ export default class StudioRailService extends Service {
   @tracked on = false;
   @tracked slot: HTMLElement | null = null;
   @tracked debug = false;
+  /** ?rail=probe: test tiles in the strip, one for each way to place them. */
+  @tracked probe = false;
   @tracked numbers: RailNumbers = {};
   mode: RailMode = 'auto';
   /** Fills the readout of ?rail=debug. */
@@ -106,6 +111,7 @@ export default class StudioRailService extends Service {
     const sw = railSwitch(location.search, kept);
     this.mode = sw.mode;
     const askedDebug = sw.debug ?? false;
+    this.probe = sw.probe ?? false;
     try {
       if (sw.keep) localStorage.setItem(RAIL_KEY, sw.keep);
       else localStorage.removeItem(RAIL_KEY);
