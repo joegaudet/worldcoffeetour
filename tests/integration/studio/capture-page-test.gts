@@ -20,40 +20,12 @@ import '../../../studio/studio.css';
 import { StudioCaptureHarness } from 'worldcoffeetour/tests/harnesses/studio-capture.harness';
 import { tapInStrip } from 'worldcoffeetour/tests/harnesses/rail';
 
+type CaptureController =
+  import('worldcoffeetour/controllers/studio/capture').default;
 type CaptureModel = Awaited<ReturnType<StudioCaptureRoute['model']>>;
 
 const blob = (name: string) =>
   `https://store.public.blob.vercel-storage.com/posts/p/${name}`;
-
-const post = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
-  id: 'p',
-  slug: 'capture-202612081000',
-  status: 'draft',
-  title: 'New capture',
-  caption: '',
-  story: null,
-  rating: null,
-  visited_on: '2026-12-08',
-  tasting: null,
-  published_at: null,
-  publish_at: null,
-  publish_error: null,
-  cafe: {
-    id: 'c1',
-    name: 'Pace Coffee',
-    city: 'Santiago',
-    country: 'Chile',
-    pinned: true,
-  },
-  photos: [],
-  narrations: [],
-  instagram: { children: [], container: null, media: null, permalink: null },
-  created_by: null,
-  source: 'studio',
-  can: { update: true, publish: true, delete: true },
-  needs: ['title', 'rating'],
-  ...over,
-});
 
 const media = (
   id: string,
@@ -67,6 +39,46 @@ const media = (
   height: 10,
   media_type,
   poster_url,
+});
+
+/** A draft with one photo: the Talk step is open. `bare()` has no photo. */
+const post = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
+  id: 'p',
+  slug: 'capture-202612081000',
+  status: 'draft',
+  title: 'New capture',
+  caption: '',
+  story: null,
+  rating: '4',
+  visited_on: '2026-12-08',
+  tasting: null,
+  published_at: null,
+  publish_at: null,
+  publish_error: null,
+  cafe: {
+    id: 'c1',
+    name: 'Pace Coffee',
+    city: 'Santiago',
+    country: 'Chile',
+    pinned: true,
+  },
+  photos: [media('first', 'image/jpeg')],
+  narrations: [
+    {
+      id: 't0',
+      url: blob('voice-0.m4a'),
+      media_type: 'audio/mp4',
+      duration_seconds: 5,
+      transcript: 'A good cup.',
+      status: 'transcribed',
+    },
+  ],
+  instagram: { children: [], container: null, media: null, permalink: null },
+  created_by: null,
+  source: 'studio',
+  can: { update: true, publish: true, delete: true },
+  needs: ['title', 'rating'],
+  ...over,
 });
 
 /** A post with one transcribed take: the polish needs a transcript. */
@@ -583,7 +595,12 @@ module('Integration | Studio | capture page', function (hooks) {
 
   test('"Save the text" saves the caption, the story, the rating and a title from the cafe', async function (assert) {
     const saved: Partial<PostFields>[] = [];
-    const p = spoken();
+    // With no right to publish, the Post step starts no countdown.
+    const p = {
+      ...spoken(),
+      rating: null,
+      can: { update: true, publish: false, delete: true },
+    };
     const save = (fields: Partial<PostFields>) => {
       saved.push(fields);
       return Promise.resolve<PostResult>({
@@ -763,6 +780,7 @@ module('Integration | Studio | capture page', function (hooks) {
     const steps: string[] = [];
     let current = post({
       title: 'Pace Coffee',
+      rating: null,
       needs: ['rating'],
       photos: [media('a', 'image/jpeg')],
     });
@@ -806,10 +824,12 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.step('Rate and tell');
     await page.rate('4 cups');
     await settled();
-    await page.step('Post');
-    await page.canPublish.should.equal(false);
+    await page.writeIt();
     await page.typeCaption('Good spro #worldcoffeetour');
     await settled();
+    await page.step('Post');
+    // The post is ready, so the countdown starts: stop it, and publish by hand.
+    await page.wait();
     await page.canPublish.should.equal(true);
     await page.publish();
     await settled();
@@ -825,7 +845,7 @@ module('Integration | Studio | capture page', function (hooks) {
       deleted += 1;
       return Promise.resolve({ ok: true as const });
     };
-    const p = spoken();
+    const p = { ...spoken(), caption: 'On point' };
     const noPolish = () =>
       Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
     const noPublish = () =>
@@ -863,7 +883,7 @@ module('Integration | Studio | capture page', function (hooks) {
   });
 
   test('the steps: Shoot, then Rate and tell, then Post', async function () {
-    const p = post();
+    const p = post({ caption: 'On point' });
     const noPolish = () =>
       Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
     const noPublish = () =>
@@ -888,7 +908,7 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.currentStep.should.equal('Shoot');
     await page.next();
     await page.currentStep.should.equal('Rate and tell');
-    await page.next();
+    await page.step('Post');
     await page.currentStep.should.equal('Post');
   });
 
@@ -1243,11 +1263,14 @@ module('Integration | Studio | capture page', function (hooks) {
         return Promise.resolve<PublishAnswer>({ ok: true, post: p });
       },
     } as unknown as CaptureModel;
+    const controller = {
+      capture: owner.lookup('service:studio-capture'),
+    } as CaptureController;
     await render(
       <template>
         <AppShell class="studio" as |shell|>
           <shell.Main />
-          <CaptureRoute @model={{model}} />
+          <CaptureRoute @model={{model}} @controller={{controller}} />
         </AppShell>
       </template>,
     );
@@ -1316,7 +1339,7 @@ module('Integration | Studio | capture page', function (hooks) {
     });
 
     test('a tap in the strip, as the phone sends it, goes through the steps and keeps the rail', async function (assert) {
-      await renderInShell(this.owner, post());
+      await renderInShell(this.owner, post({ caption: 'On point' }));
       const page = capture();
       await tapInStrip('Talk');
       await page.currentStep.should.equal('Rate and tell');
@@ -1329,8 +1352,39 @@ module('Integration | Studio | capture page', function (hooks) {
       assert.strictEqual((await page.rail())[1], 'Take photo');
     });
 
-    test('a step with no camera and no microphone leaves no room for the island', async function (assert) {
+    test('a locked step does not open: its tab is dim, and the page says what the step needs', async function (assert) {
+      await renderInShell(
+        this.owner,
+        post({ photos: [], rating: null, narrations: [] }),
+      );
+      const page = capture();
+      assert.deepEqual(await page.lockedTabs(), ['Talk', 'Post']);
+      await page.railTab('Talk');
+      await page.currentStep.should.equal('Shoot');
+      assert.strictEqual(
+        await page.lockNote(),
+        'Take a photo or a clip first.',
+      );
+      await page.railTab('Post');
+      await page.currentStep.should.equal('Shoot');
+      assert.strictEqual(
+        await page.lockNote(),
+        'To post, add a photo or a clip, a rating, a voice take, a caption.',
+      );
+    });
+
+    test('with a photo, a rating and a take, only the caption locks Post', async function (assert) {
       await renderInShell(this.owner, post());
+      const page = capture();
+      assert.deepEqual(await page.lockedTabs(), ['Post']);
+      await page.railTab('Talk');
+      await page.railTab('Post');
+      await page.currentStep.should.equal('Rate and tell');
+      assert.strictEqual(await page.lockNote(), 'To post, add a caption.');
+    });
+
+    test('a step with no camera and no microphone leaves no room for the island', async function (assert) {
+      await renderInShell(this.owner, post({ caption: 'On point' }));
       const page = capture();
       await page.railTab('Post');
       await settled();
@@ -1355,14 +1409,14 @@ module('Integration | Studio | capture page', function (hooks) {
     });
 
     test('Publish is disabled while the post cannot be published', async function (assert) {
-      await renderInShell(this.owner, post());
+      await renderInShell(this.owner, post({ caption: 'On point' }));
       const page = capture();
       await page.railTab('Post');
       assert.false(await page.railCan('Publish to both'));
     });
 
     test('a tab of the rail goes back to a step before', async function () {
-      await renderInShell(this.owner, post());
+      await renderInShell(this.owner, post({ caption: 'On point' }));
       const page = capture();
       await page.railTab('Post');
       await page.railTab('Shoot');

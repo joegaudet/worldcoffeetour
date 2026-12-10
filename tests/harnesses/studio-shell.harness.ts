@@ -109,6 +109,18 @@ export const StudioShellHarness = host(
       );
     }
 
+    /** The name at the top of the menu. */
+    async menuName(): Promise<string> {
+      return (await this.#q(testId('studio-menu-name')).text()).trim();
+    }
+
+    /** Whether the menu has its own button to close it (not on the closed Duo: the rail has it). */
+    async menuHasClose(): Promise<boolean> {
+      return (
+        (await this.#q(role('button', { name: 'Close the menu' })).count()) > 0
+      );
+    }
+
     /** Presses "Check Instagram" in the menu. */
     async checkInstagram(): Promise<void> {
       await this.#q(role('button', { name: 'Check Instagram' })).click();

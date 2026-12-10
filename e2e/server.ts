@@ -11,7 +11,7 @@ export const TOKEN = 'e2e-token';
 const PORT = Number(process.env['E2E_PORT'] ?? 8798);
 
 const CITIES = ['Toronto', 'Mexico City', 'Lisbon', 'Tokyo'];
-/** Forty posts: each third one is a draft that still needs something. */
+/** Forty posts: each third one is a draft that still needs something. The cafes come from them. */
 const rows: PostRow[] = Array.from({ length: 40 }, (_, i) => {
   const draft = i % 3 === 0;
   return {
@@ -25,7 +25,8 @@ const rows: PostRow[] = Array.from({ length: 40 }, (_, i) => {
     cafe: `Cafe ${i + 1}`,
     city: CITIES[i % CITIES.length]!,
     country: 'Canada',
-    photos: 0,
+    // The first post has one photo: a capture of it can open the Talk step.
+    photos: i === 0 ? 1 : 0,
     cover: null,
     hasStory: false,
     pinned: true,

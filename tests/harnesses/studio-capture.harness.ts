@@ -300,6 +300,31 @@ export const StudioCaptureHarness = host(
       ]).click();
     }
 
+    /** The step tabs of the rail that are locked (dim), by name. */
+    lockedTabs(): Promise<string[]> {
+      return Promise.resolve(
+        Array.from(
+          document.querySelectorAll(
+            '[data-jn-rail-set][data-on] [data-jn-rail-tab][data-locked]',
+          ),
+        ).map((tab) =>
+          (tab.getAttribute('aria-label') ?? tab.textContent ?? '')
+            .replace(/\s+/g, ' ')
+            .trim(),
+        ),
+      );
+    }
+
+    /** What the page says after a tap on a locked step. */
+    async lockNote(): Promise<string> {
+      return (await this.#q(testId('capture-lock')).text()).trim();
+    }
+
+    /** Presses "Write it yourself": the caption and the story with no polish. */
+    async writeIt(): Promise<void> {
+      await this.#q(role('button', { name: 'Write it yourself' })).click();
+    }
+
     async typeCaption(text: string): Promise<void> {
       await this.#q(role('textbox', { name: 'Caption' })).fill(text);
     }

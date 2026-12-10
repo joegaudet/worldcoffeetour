@@ -18,6 +18,11 @@ export const MenuHarness = host(
       return (await rows.count()) > 0 && (await rows.first().isVisible());
     }
 
+    /** The name at the top of the menu. */
+    async name(): Promise<string> {
+      return clean(await this.#q(testId('studio-menu-name')).text());
+    }
+
     /** The name and the role of the user, at the top of the menu. */
     async user(): Promise<string> {
       return clean(await this.#q(testId('studio-user-name')).text());

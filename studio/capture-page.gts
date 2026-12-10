@@ -5,11 +5,14 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { service } from '@ember/service';
 import type RouterService from '@ember/routing/router-service';
+import type StudioCaptureService from '../app/services/studio-capture';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
 import { shellCapture } from '@ember-joinery/primitives/shell';
+import { machine } from '@switchyard-ts/ember';
+import { CaptureSteps, type CaptureFacts } from './capture-steps';
 import {
   ButtonGroup,
   Icon,
@@ -178,6 +181,7 @@ const STATUS = {
  * caption and a story in Joe's voice; one button posts it to Instagram and to the site.
  */
 export default class CapturePage extends Component<Signature> {
+  @service('studio-capture') declare capture: StudioCaptureService;
   @service declare router: RouterService;
   @tracked post: StudioPostDetail;
   /** The uploads that are not done yet: one at a time, in order. */
@@ -212,7 +216,26 @@ export default class CapturePage extends Component<Signature> {
   @tracked confirmingDelete = false;
   #undoTimer: ReturnType<typeof setTimeout> | undefined;
   @tracked published: boolean;
-  @tracked step: Step = 'shoot';
+  /** The steps as a chart: a step opens only when the capture has what the step needs. */
+  flow = machine(this, new CaptureSteps(() => this.facts));
+  /** What a locked step still needs, after a tap on it. Empty when no tap was refused. */
+  @tracked lockNote = '';
+
+  get step(): Step {
+    return this.flow.state.value as Step;
+  }
+
+  get facts(): CaptureFacts {
+    return {
+      shots: this.shotCount,
+      rated: Boolean(this.rating),
+      takes: this.post.narrations.length,
+      captioned: Boolean(this.caption.trim()),
+    };
+  }
+
+  /** Whether a step is locked: its tab is dim. */
+  isLocked = (id: string) => this.flow.missingFor(id).length > 0;
   /** The seconds left before the post goes out on its own; null when no countdown runs. */
   @tracked countdown: number | null = null;
   @tracked talking = false;
@@ -351,10 +374,19 @@ export default class CapturePage extends Component<Signature> {
   }
 
   goTo = (step: Step) => {
+    // A step that is locked does not open: the page says what it still needs.
+    if (step !== this.step && !this.flow.go(step)) {
+      const needs = this.flow.missingFor(step);
+      this.lockNote =
+        step === 'tell'
+          ? 'Take a photo or a clip first.'
+          : `To post, add ${needs.join(', ')}.`;
+      return;
+    }
+    this.lockNote = '';
     this.stopCountdown();
     this.pickingCafe = false;
     if (step !== 'tell' && !this.talking) this.#closeMic();
-    this.step = step;
     if (step === 'tell') this.#openMic();
     if (
       step === 'post' &&
@@ -365,7 +397,7 @@ export default class CapturePage extends Component<Signature> {
       this.#startCountdown();
   };
 
-  /** A tab of the rail: each step can be reached at each time, as with Next and Back. */
+  /** A tab of the rail. A locked step does not open, as with Next. */
   goToTab = (id: string) => {
     const step = STEPS.find((s) => s.id === id);
     if (step) this.goTo(step.id);
@@ -385,7 +417,7 @@ export default class CapturePage extends Component<Signature> {
   }
 
   /** Back in the rail: the same as the Close link of the page. */
-  close = () => void this.router.transitionTo('studio.index');
+  close = () => this.capture.leave();
 
   #section: HTMLElement | null = null;
   section = modifier((element: HTMLElement) => {
@@ -737,8 +769,9 @@ export default class CapturePage extends Component<Signature> {
       n: i + 1,
       current: p.id === this.phase,
       done: i < at,
-      // A phase after Talk opens when there is a version to show.
-      open: i === 0 || this.versions.length > 0,
+      // Suggest is always open: the user can write the caption there with no polish. Direct
+      // opens when there is a version to change.
+      open: i <= 1 || this.versions.length > 0,
     }));
   }
 
@@ -797,6 +830,9 @@ export default class CapturePage extends Component<Signature> {
   };
 
   goPhase = (phase: Phase) => (this.phase = phase);
+
+  /** The caption and the story with no polish: the user writes them. */
+  writeIt = () => this.goPhase('suggest');
 
   backVersion = () => {
     if (this.versions.length < 2) return;
@@ -1159,10 +1195,21 @@ export default class CapturePage extends Component<Signature> {
           as |tabs|
         >
           {{#each RAIL_STEPS as |s|}}
-            <tabs.Tab @value={{s.id}} @icon={{s.icon}} @label={{s.label}} />
+            <tabs.Tab
+              @value={{s.id}}
+              @icon={{s.icon}}
+              @label={{s.label}}
+              aria-disabled={{if (this.isLocked s.id) "true"}}
+              data-locked={{if (this.isLocked s.id) ""}}
+            />
           {{/each}}
         </RailTabs>
       </ShellModalItems>
+      <p
+        class="capture-lock"
+        role="status"
+        data-testid="capture-lock"
+      >{{this.lockNote}}</p>
       <p class="sr-only" data-testid="capture-step">{{this.stepLabel}}
         ·
         {{this.stepName}}</p>
@@ -1501,6 +1548,11 @@ export default class CapturePage extends Component<Signature> {
                   class="pill-button is-quiet"
                   {{on "click" this.next}}
                 ><Icon @icon={{ArrowRight}} />Next</button>
+                <button
+                  type="button"
+                  class="pill-button is-quiet"
+                  {{on "click" this.writeIt}}
+                ><Icon @icon={{Pencil}} />Write it yourself</button>
                 <button
                   type="button"
                   class="pill-button"
