@@ -9,6 +9,7 @@ import {
   Page,
   RailAction,
   RailGroup,
+  ShellMenuItems,
   ShellToolbarItems,
   ToggleGroup,
 } from '@ember-joinery/ember';
@@ -146,7 +147,7 @@ export default class PostsPage extends Component<Signature> {
           {{! In the rail of the shell where the device has one, else here. }}
           <ShellToolbarItems>
             {{#if this.hasGroup}}
-              <RailGroup @label="Posts" @push={{true}} as |group|>
+              <RailGroup @label="Posts" as |group|>
                 {{#if @onNewPost}}
                   <group.Button
                     @icon={{Plus}}
@@ -171,6 +172,16 @@ export default class PostsPage extends Component<Signature> {
               />
             {{/if}}
           </ShellToolbarItems>
+          {{! The main action stays in the rail while the menu of the shell is open. }}
+          {{#if @onNewCapture}}
+            <ShellMenuItems>
+              <RailAction
+                @icon={{Camera}}
+                @label="New at a cafe"
+                {{on "click" @onNewCapture}}
+              />
+            </ShellMenuItems>
+          {{/if}}
         </page.Actions>
       </page.Header>
       <page.Body class="studio-list-body">

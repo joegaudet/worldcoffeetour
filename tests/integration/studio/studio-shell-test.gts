@@ -1,11 +1,15 @@
 import { module, test } from 'qunit';
 import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render, settled } from '@ember/test-helpers';
+import { click, render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import StudioShell from '../../../studio/studio-shell';
 import StudioCrumbs from '../../../studio/studio-crumbs';
-import { RailAction, ShellToolbarItems } from '@ember-joinery/ember';
+import {
+  RailAction,
+  ShellMenuItems,
+  ShellToolbarItems,
+} from '@ember-joinery/ember';
 import { StudioShellHarness } from 'worldcoffeetour/tests/harnesses/studio-shell.harness';
 import {
   allowStudio,
@@ -92,6 +96,33 @@ module('Integration | Studio | shell', function (hooks) {
     await settled();
     assert.deepEqual(await shell.rail(), ['Menu', 'New post']);
     assert.strictEqual(await shell.page(), 'The page');
+  });
+
+  test('on the Duo outer screen the main action stays in the rail while the menu is open', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    await render(
+      <template>
+        <StudioShell @pending={{0}} @user={{JOE}}>
+          <ShellMenuItems>
+            <RailAction @label="New at a cafe" />
+          </ShellMenuItems>
+          <p>The page</p>
+        </StudioShell>
+      </template>,
+    );
+    // The rail has one set for the page and one for the menu: only one is on.
+    const shown = () =>
+      Array.from(
+        document.querySelectorAll('[data-jn-rail-set][data-on] button'),
+        (button) => (button.textContent ?? '').trim(),
+      );
+    await settled();
+    assert.false(
+      shown().includes('New at a cafe'),
+      'not in the set of the page',
+    );
+    await click('[data-jn-shell-toolbar] [data-slot="sidebar-trigger"]');
+    assert.true(shown().includes('New at a cafe'), 'in the set of the menu');
   });
 
   test('on a desktop there is no rail: the actions stay in the page', async function (assert) {
