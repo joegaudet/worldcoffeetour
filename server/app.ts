@@ -59,7 +59,7 @@ function studioShell(assets: ServerOptions['assets']): string {
   const scripts = (assets?.scripts ?? [])
     .map((src) => `<script type="module" src="${src}"></script>`)
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${STUDIO_APP_TAGS}${styles}</head><body>${STUDIO_BOOT}<!--decisions-->${scripts}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${STUDIO_APP_TAGS}${styles}</head><body>${STUDIO_BOOT}<!--decisions-->${scripts}</body></html>`;
 }
 
 /** JSON in a script tag: a `<` in a user name cannot end the script. */

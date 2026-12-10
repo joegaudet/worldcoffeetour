@@ -104,18 +104,24 @@ function railAt(): string {
 }
 
 /**
- * One test tile in the strip, outside the app and with no clip on the page: the first strip test
- * had both (app.css clips the body, and the tiles were in AppShell), so it proved nothing.
+ * One test tile past the page edge, where the Duo has its strip. A fixed tile there did not
+ * show (measured), so this one is in the document, and the studio's viewport tag stops iOS
+ * from the zoom that fits it in the page. It shows the turn, and goes green on a tap.
  * shortcut: remove once the device shows whether the strip paints.
  */
 function stripTile(side: 'left' | 'right'): HTMLElement {
-  const tile = document.createElement('div');
-  tile.textContent = 'strip';
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.textContent = `${screen.orientation?.angle ?? '?'}°`;
   tile.dataset['testid'] = 'duo-strip-tile';
   tile.style.cssText =
-    `position:fixed;top:220px;${side === 'left' ? 'right' : 'left'}:100%;` +
-    'width:84px;height:60px;z-index:99;background:#e879f9;color:#000;' +
-    'font:700 16px/60px sans-serif;text-align:center;pointer-events:none';
+    `position:absolute;top:220px;${side === 'left' ? 'right' : 'left'}:100%;` +
+    'width:84px;height:60px;z-index:99;border:0;background:#e879f9;color:#000;' +
+    'font:700 16px/60px sans-serif;text-align:center';
+  tile.addEventListener('click', () => {
+    tile.style.background = '#4ade80';
+  });
+  document.documentElement.style.position = 'relative';
   document.documentElement.append(tile);
   for (const el of [document.documentElement, document.body])
     el.style.overflow = 'visible';
@@ -129,6 +135,8 @@ export default class StudioRailService extends Service {
   @tracked slot: HTMLElement | null = null;
   @tracked debug = false;
   @tracked side: 'left' | 'right' = 'right';
+  /** The turn the device gives, shown in the rail while the sides are measured. */
+  @tracked turn = '';
   @tracked numbers: RailNumbers = {};
   mode: RailMode = 'auto';
   /** Fills the readout of ?rail=debug. */
@@ -176,6 +184,7 @@ export default class StudioRailService extends Service {
       // The installed app's page stops at the strip, and nothing paints past it (the strip test,
       // ?rail=probe, on the device). So the rail is a column inside the page, beside the strip.
       this.on = railOn(strip, installed, this.mode);
+      this.turn = `${screen.orientation?.angle ?? '?'}°`;
       this.side = railSide(screen.orientation?.angle, innerWidth > innerHeight);
       // The rail renders after `on` changes, so the readout looks again a moment later.
       if (this.debug)

@@ -2389,3 +2389,8 @@ button.capture-phase {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.studio-rail-turn {
+  color: var(--muted-foreground);
+  font: 0.6875rem/1 var(--font-mono, monospace);
+}

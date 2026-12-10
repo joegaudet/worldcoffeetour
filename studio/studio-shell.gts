@@ -327,6 +327,8 @@ export default class StudioShell extends Component<Signature> {
                 @label="Menu"
                 class="studio-rail-menu"
               />
+              {{! shortcut: the turn the device gives, while the sides are measured. }}
+              <small class="studio-rail-turn">{{this.rail.turn}}</small>
               <div class="studio-rail-actions" {{this.railSlot}}></div>
             </div>
           </aside>
