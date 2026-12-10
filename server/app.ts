@@ -8,7 +8,12 @@ import { decisionsFor, type Authz } from '@benchdog-ts/authz';
 import { honoServerTiming, type BenchdogOtel } from '@benchdog-ts/otel';
 import { requestSpans, rumTag, type ObserveEnv } from './otel';
 import { createStudioAuth, same } from './studio-auth';
-import { ICON_LINKS, STUDIO_APP_TAGS, STUDIO_BOOT } from './head-tags';
+import {
+  ICON_LINKS,
+  STUDIO_APP_TAGS,
+  STUDIO_BOOT,
+  STUDIO_SHELL_SCRIPT,
+} from './head-tags';
 import { STUDIO_CHECKS, studioAuthz } from './studio-policy';
 import { memoryUsers, type UsersStore } from './users-store';
 import * as simpleWebAuthn from '@simplewebauthn/server';
@@ -59,7 +64,7 @@ function studioShell(assets: ServerOptions['assets']): string {
   const scripts = (assets?.scripts ?? [])
     .map((src) => `<script type="module" src="${src}"></script>`)
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${ICON_LINKS}${STUDIO_APP_TAGS}${styles}</head><body>${STUDIO_BOOT}<!--decisions-->${scripts}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover"><title>Studio · World Coffee Tour</title>${THEME_SCRIPT}${STUDIO_SHELL_SCRIPT}${ICON_LINKS}${STUDIO_APP_TAGS}${styles}</head><body>${STUDIO_BOOT}<!--decisions-->${scripts}</body></html>`;
 }
 
 /** JSON in a script tag: a `<` in a user name cannot end the script. */

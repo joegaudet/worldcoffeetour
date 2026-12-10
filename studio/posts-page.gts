@@ -7,7 +7,6 @@ import { LinkTo } from '@ember/routing';
 import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
 import PostActions from './post-actions';
-import StudioRailActions from './studio-rail-actions';
 import { Camera, Plus } from './icons';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
@@ -64,6 +63,10 @@ const NARROW = '(max-width: 640px)';
 export default class PostsPage extends Component<Signature> {
   @tracked narrow = false;
   @tracked deleteError = '';
+  /** What the Instagram sync says. */
+  @tracked syncMessage = '';
+
+  showSync = (message: string) => (this.syncMessage = message);
 
   showError = (message: string) => (this.deleteError = message);
 
@@ -129,25 +132,39 @@ export default class PostsPage extends Component<Signature> {
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
-          <StudioRailActions>
-            {{#if @onNewCapture}}
-              <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New
-                at a cafe</Button>
-            {{/if}}
-            <div class="studio-action-group" data-testid="studio-action-group">
-              {{#if @onNewPost}}
-                <Button @variant="outline" {{on "click" @onNewPost}}><Icon
-                    @icon={{Plus}}
-                  />New post</Button>
-              {{/if}}
-              {{#if @onCheckInstagram}}
-                <InstagramCheck @onCheck={{@onCheckInstagram}} />
-              {{/if}}
-            </div>
-          </StudioRailActions>
+          {{!
+            "New post" and "New at a cafe" show only on a desktop (studio.css). On the other
+            devices the camera of the studio shell starts a capture.
+          }}
+          {{#if @onNewPost}}
+            <Button
+              @variant="outline"
+              type="button"
+              class="studio-desktop-action"
+              {{on "click" @onNewPost}}
+            ><Icon @icon={{Plus}} />New post</Button>
+          {{/if}}
+          {{#if @onCheckInstagram}}
+            <InstagramCheck
+              @onCheck={{@onCheckInstagram}}
+              @onMessage={{this.showSync}}
+            />
+          {{/if}}
+          {{#if @onNewCapture}}
+            <Button
+              type="button"
+              class="studio-desktop-action"
+              {{on "click" @onNewCapture}}
+            ><Icon @icon={{Camera}} />New at a cafe</Button>
+          {{/if}}
         </page.Actions>
       </page.Header>
       <page.Body class="studio-list-body">
+        <p
+          role="status"
+          class="studio-message"
+          data-testid="instagram-message"
+        >{{this.syncMessage}}</p>
         <div class="studio-toolbar">
           <input
             class="studio-search"

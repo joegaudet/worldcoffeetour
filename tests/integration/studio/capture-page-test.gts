@@ -2,6 +2,12 @@ import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render, settled, waitFor, waitUntil } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
+import type ApplicationInstance from '@ember/application/instance';
+import type Owner from '@ember/owner';
+import type RouterService from '@ember/routing/router-service';
+import { AppShell } from '@ember-joinery/ember';
+import CaptureRoute from 'worldcoffeetour/templates/studio/capture';
+import type StudioCaptureRoute from 'worldcoffeetour/routes/studio/capture';
 import CapturePage, {
   type PolishAnswer,
   type PolishRequest,
@@ -9,7 +15,11 @@ import CapturePage, {
 } from '../../../studio/capture-page';
 import type { PostResult, StudioPostDetail } from '../../../studio/types';
 import type { PostFields } from '../../../server/posts-store';
+// The rules that hide the controls of the page when the rail has them.
+import '../../../studio/studio.css';
 import { StudioCaptureHarness } from 'worldcoffeetour/tests/harnesses/studio-capture.harness';
+
+type CaptureModel = Awaited<ReturnType<StudioCaptureRoute['model']>>;
 
 const blob = (name: string) =>
   `https://store.public.blob.vercel-storage.com/posts/p/${name}`;
@@ -148,6 +158,12 @@ function fakeDevices() {
     await audio.close();
   };
 }
+
+/** The room that the shell leaves for the larger island of the phone, as the shell has it. */
+const islandRoom = () =>
+  document
+    .querySelector<HTMLElement>('[data-jn-app-shell]')
+    ?.style.getPropertyValue('--jn-shell-island');
 
 module('Integration | Studio | capture page', function (hooks) {
   setupRenderingTest(hooks);
@@ -1169,5 +1185,191 @@ module('Integration | Studio | capture page', function (hooks) {
       (await page.igPreview()).caption,
       'joegaudet Good spro #worldcoffeetour',
     );
+  });
+
+  // The capture in the shell of the studio, as the route renders it (a modal of the shell).
+  const DUO = {
+    installed: true,
+    outerWidth: 466,
+    outerHeight: 678,
+    innerWidth: 382,
+    innerHeight: 678,
+    screenWidth: 466,
+    screenHeight: 678,
+    angle: 0,
+    finePointer: false,
+  };
+  /** A post that has all that a publish needs. */
+  const ready = () =>
+    post({
+      caption: 'A good cup',
+      rating: '4',
+      needs: [],
+      photos: [media('m1', 'image/jpeg')],
+    });
+
+  /** Renders the capture route template in an app shell, and gives what the page did. */
+  async function renderInShell(owner: Owner, p: StudioPostDetail) {
+    const did = {
+      media: [] as string[],
+      voice: 0,
+      publish: 0,
+      went: [] as string[],
+    };
+    const router = owner.lookup('service:router');
+    router.transitionTo = ((route: string) =>
+      did.went.push(route)) as unknown as RouterService['transitionTo'];
+    const model = {
+      post: p,
+      ui: { CapturePage },
+      searchCafes: none,
+      setCafe: fail,
+      newCafe: fail,
+      media: (_b: Blob, kind: string) => {
+        did.media.push(kind);
+        return Promise.resolve<PostResult>({ ok: true, post: p });
+      },
+      voice: () => {
+        did.voice++;
+        return Promise.resolve<PostResult>({ ok: true, post: p });
+      },
+      transcribe: fail,
+      correct: fail,
+      polish: () => Promise.resolve<PolishAnswer>({ ok: false, message: 'no' }),
+      save: () => Promise.resolve<PostResult>({ ok: true, post: p }),
+      publish: () => {
+        did.publish++;
+        return Promise.resolve<PublishAnswer>({ ok: true, post: p });
+      },
+    } as unknown as CaptureModel;
+    await render(
+      <template>
+        <AppShell class="studio" as |shell|>
+          <shell.Main />
+          <CaptureRoute @model={{model}} />
+        </AppShell>
+      </template>,
+    );
+    return did;
+  }
+
+  module('in the rail of the closed Duo', function (hooks) {
+    hooks.beforeEach(function () {
+      (this.owner as ApplicationInstance).setupRouter();
+      globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    });
+    hooks.afterEach(function () {
+      globalThis.JOINERY_DEVICE_POSTURE = undefined;
+    });
+    // The first one: the strip has a mirror, which is a copy of the capture that is inert.
+    const capture = () => new StudioCaptureHarness(ember()).first();
+
+    test('the Shoot step has Back, the shutter, "Choose files" and the tabs of the steps', async function (assert) {
+      const did = await renderInShell(this.owner, post());
+      const page = capture();
+      assert.deepEqual(await page.rail(), [
+        'Back',
+        'Take photo',
+        'Choose files',
+        'Shoot',
+        'Talk',
+        'Post',
+      ]);
+      assert.strictEqual(await page.railStep(), 'Shoot');
+      assert.false(await page.shutterShows(), 'one shutter: that of the rail');
+      // The camera makes the island of the phone larger: the rail leaves room for it.
+      assert.strictEqual(islandRoom(), '52px', 'room for the island');
+      // The camera is live.
+      await waitFor('[data-testid="shutter"]:not([disabled])', {
+        timeout: 3000,
+      });
+      await page.pressRail('Take photo');
+      await waitUntil(() => did.media.length > 0, { timeout: 3000 });
+      assert.deepEqual(did.media, ['photo'], 'the shutter takes a photo');
+      assert.true(await page.railChoosesFiles(), 'the file input opens');
+    });
+
+    test('Back closes the capture: it goes to the posts', async function (assert) {
+      const did = await renderInShell(this.owner, post());
+      const page = capture();
+      await page.pressRail('Back');
+      assert.deepEqual(did.went, ['studio.index']);
+    });
+
+    test('the Talk step has the microphone: a press starts a take, and the next press stops it', async function (assert) {
+      const did = await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Talk');
+      await page.currentStep.should.equal('Rate and tell');
+      assert.deepEqual(await page.rail(), [
+        'Back',
+        'Talk',
+        'Shoot',
+        'Talk',
+        'Post',
+      ]);
+      assert.strictEqual(await page.railStep(), 'Talk');
+      assert.strictEqual(islandRoom(), '52px', 'the microphone is open too');
+      await page.pressRail('Talk');
+      await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
+      await page.pressRail('Stop');
+      await waitUntil(() => did.voice > 0, { timeout: 5000 });
+      await settled();
+      assert.strictEqual(did.voice, 1, 'the take is uploaded');
+    });
+
+    test('a step with no camera and no microphone leaves no room for the island', async function (assert) {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Post');
+      await settled();
+      assert.strictEqual(islandRoom(), '0px');
+    });
+
+    test('the Post step has Publish, which publishes', async function (assert) {
+      const did = await renderInShell(this.owner, ready());
+      const page = capture();
+      await page.railTab('Post');
+      await page.currentStep.should.equal('Post');
+      assert.deepEqual(await page.rail(), [
+        'Back',
+        'Publish to both',
+        'Shoot',
+        'Talk',
+        'Post',
+      ]);
+      assert.strictEqual(await page.railStep(), 'Post');
+      await page.pressRail('Publish to both');
+      assert.strictEqual(did.publish, 1);
+    });
+
+    test('Publish is disabled while the post cannot be published', async function (assert) {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Post');
+      assert.false(await page.railCan('Publish to both'));
+    });
+
+    test('a tab of the rail goes back to a step before', async function () {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Post');
+      await page.railTab('Shoot');
+      await page.currentStep.should.equal('Shoot');
+    });
+  });
+
+  test('on a desktop the capture has no rail: its own controls do the work', async function (assert) {
+    (this.owner as ApplicationInstance).setupRouter();
+    const did = await renderInShell(this.owner, post());
+    const page = new StudioCaptureHarness(ember());
+    assert.deepEqual(await page.rail(), []);
+    assert.true(await page.shutterShows());
+    await waitFor('[data-testid="shutter"]:not([disabled])', { timeout: 3000 });
+    await page.shoot();
+    await waitUntil(() => did.media.length > 0, { timeout: 3000 });
+    assert.deepEqual(did.media, ['photo']);
+    await page.next();
+    await page.currentStep.should.equal('Rate and tell');
   });
 });

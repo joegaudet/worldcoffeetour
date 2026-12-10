@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover">
+<title>Duo Lab</title>
+<link rel="manifest" href="/duo-lab/lab.webmanifest">
+<link rel="apple-touch-icon" href="/duo-lab/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Duo Lab">
+<meta name="theme-color" content="#0a0a0a">
+<script>
+  // Before the first paint: the strip and the true height, so the splash is in the middle of
+  // the whole screen from its first frame. The page's own script sets the same two later.
+  // First of all: tell the server that the page started, and tell it each error, with its line.
+  const early = (why, event) => fetch('/duo-lab/report', { method: 'POST', keepalive: true, body: JSON.stringify({ page: 'rail', why, event, build: 'rail-35', window: `${innerWidth}×${innerHeight}`, outer: `${outerWidth}×${outerHeight}`, client: document.documentElement.clientWidth, visual: Math.round(visualViewport?.width ?? 0), screen: `${screen.width}×${screen.height}` }) }).catch(() => {});
+  addEventListener('error', (e) => early('early error', { message: e.message, line: e.lineno, col: e.colno, file: e.filename }));
+  addEventListener('unhandledrejection', (e) => early('early rejection', { message: String(e.reason) }));
+  early('head');
+  // The strip: the true width of the screen for this posture (outerWidth), less the page.
+  // But when the installed app starts, the page's own size is not true yet: for a moment
+  // (0.4 s to 10 s, measured) it is the size of `screen`, 466 × 678, in each posture. So,
+  // installed, while the page's size is still that, or there is no gap, the posture comes from
+  // the outer size alone, and the strip is the 84 px that will come.
+  // shortcut: the sizes of the Duo are in the code; upgrade when WebKit says what the strip is.
+  const duoStrip = (installed) => {
+    const gap = outerWidth - innerWidth;
+    if (gap >= 40 && gap <= 200) return installed ? gap : 0;
+    const short = Math.min(outerWidth, outerHeight), long = Math.max(outerWidth, outerHeight);
+    const closed = short === 466 && long === 678, openWide = outerWidth === 951 && outerHeight === 669;
+    const early = gap === 0 || (innerWidth === screen.width && innerHeight === screen.height);
+    return installed && early && (closed || openWide) ? 84 : 0;
+  };
+  (() => {
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const strip = duoStrip(installed);
+    const root = document.documentElement.style;
+    root.setProperty('--strip', `${strip}px`);
+    // The page's width comes from the screen, not from 100vw: 100vw is wrong while iOS still
+    // gives the page the whole width.
+    if (strip) root.setProperty('--page-w', `${outerWidth - strip}px`);
+    if (installed && outerHeight) root.setProperty('--h', `${outerHeight}px`);
+  })();
+</script>
+<style>
+  /* The splash: in the document, as wide as the page and the strip, so its mark is in the
+     middle of the screen and not of the page. Over all else until the app is ready. */
+  #splash { position: absolute; z-index: 50; top: 0; left: 0; width: calc(var(--page-w) + var(--strip)); height: var(--h); display: grid; place-items: center; background: #0a0a0a; transition: opacity 0.35s ease-out, visibility 0s 0.35s; }
+  #splash { animation: splash-out 0.35s ease-out 2.6s forwards; }
+  @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+  #splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+  #splash.again { animation: none; }
+  #splash img { width: 112px; height: 112px; border-radius: 26px; }
+  #splash::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px dashed rgb(255 255 255 / 18%); }
+  :root {
+    --page-w: 100vw;
+    /* Springs, as iOS moves things: the step of a damped spring, sampled into a linear() curve.
+       smooth has a little bounce (ratio 0.74), for what fills the screen; bouncy (0.56) is for small things. */
+    --spring-smooth: linear(0, 0.0104, 0.0387, 0.0808, 0.1329, 0.1922, 0.2559, 0.3219, 0.3884, 0.454, 0.5176, 0.5782, 0.6352, 0.6882, 0.737, 0.7813, 0.8213, 0.8568, 0.8882, 0.9156, 0.9392, 0.9593, 0.9763, 0.9904, 1.0018, 1.011, 1.018, 1.0234, 1.0272, 1.0296, 1.031, 1.0315, 1.0313, 1.0305, 1.0292, 1.0276, 1.0258, 1.0238, 1.0217, 1.0196, 1.0175, 1.0155, 1.0136, 1.0117, 1.0101, 1.0085, 1.0071, 1.0058, 1.0047, 1.0037, 1.0028, 1.002, 1.0014, 1.0008, 1.0004, 1, 1);
+    --spring-bouncy: linear(0, 0.0182, 0.0673, 0.1393, 0.2273, 0.3248, 0.4267, 0.5284, 0.6264, 0.718, 0.8013, 0.875, 0.9384, 0.9914, 1.0341, 1.0671, 1.0912, 1.1072, 1.1164, 1.1196, 1.118, 1.1125, 1.1042, 1.0939, 1.0823, 1.0702, 1.058, 1.0462, 1.0351, 1.025, 1.016, 1.0083, 1.0018, 0.9965, 0.9924, 0.9894, 0.9874, 0.9862, 0.9857, 0.9858, 0.9864, 0.9874, 0.9886, 0.99, 0.9914, 0.9929, 0.9943, 0.9956, 0.9969, 0.998, 0.9989, 0.9997, 1.0003, 1.0008, 1.0012, 1.0015, 1);
+    /* calm: a spring with no bounce that starts with speed, for a thing that closes: fast at
+       first, slow at the end, never past its place. */
+    --spring-calm: linear(0, 0.1311, 0.2451, 0.3442, 0.4304, 0.5053, 0.5704, 0.627, 0.6762, 0.719, 0.7562, 0.7885, 0.8166, 0.8411, 0.8623, 0.8808, 0.8969, 0.9108, 0.923, 0.9335, 0.9427, 0.9506, 0.9576, 0.9636, 0.9688, 0.9734, 0.9774, 0.9808, 0.9838, 0.9864, 0.9887, 0.9906, 0.9923, 0.9938, 0.9951, 0.9962, 0.9972, 0.9981, 0.9988, 0.9994, 1);
+    /* full: a spring with no bounce, for what fills the screen: it must not go past the edges. */
+    --spring-full: linear(0, 0.0994, 0.1923, 0.2783, 0.3572, 0.4291, 0.4944, 0.5532, 0.6061, 0.6535, 0.6957, 0.7333, 0.7666, 0.796, 0.8221, 0.845, 0.8652, 0.8829, 0.8984, 0.912, 0.9239, 0.9342, 0.9433, 0.9512, 0.958, 0.964, 0.9692, 0.9737, 0.9776, 0.9809, 0.9839, 0.9864, 0.9886, 0.9905, 0.9921, 0.9935, 0.9947, 0.9958, 0.9967, 0.9975, 0.9981, 0.9987, 0.9992, 0.9996, 1);
+    --h: 100dvh; --strip: 0px; --rail-top: 16px; --rail-bottom: 25px; --gold: #d4a574; --edge: 20px; --float-top: calc(env(safe-area-inset-top) + 8px); --float-right: 20px; }
+  html { position: relative; background: #1a1a1a; color: #eee; font: 15px/1.4 -apple-system, sans-serif; touch-action: pan-y pinch-zoom; overscroll-behavior: none; }
+  /* The document is one screen tall and never scrolls: what is past its edge stays put.
+     No overflow on html or body: that would clip the strip. */
+  body { margin: 0; height: var(--h); }
+
+  /* The main scroll body. There is no bar: the buttons float on the content, as in Claude. */
+  #main { box-sizing: border-box; height: var(--h); overflow-y: auto; overscroll-behavior: none; touch-action: pan-y; padding: 84px 16px 100px; }
+  .has-rail:not(.open) #main { padding-top: 16px; }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  .card { margin: 12px 0; padding: 14px; border: 1px solid #333; border-radius: 16px; background: #242424; }
+  .card small { color: #888; }
+  pre { margin: 12px 0; color: #8a8; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+  a { color: #7dd3fc; }
+
+  /* The buttons: round glass, a group as one pill, the main action in the accent. */
+  button { font: inherit; color: #eee; display: grid; place-items: center; line-height: 1; }
+  /* Glass, as iOS draws it: almost clear, so the page shows through, blurred and richer;
+     a thin bright rim that is strongest at the top left and the bottom right, as light on a
+     lens; a faint glow inside; and a soft shadow that lifts it off the page. */
+  .round, .pill, .glass {
+    position: relative;
+    border: 0;
+    /* Measured on Claude's pill: on the dark strip it is a soft grey, about 11% white, a
+       little lighter down the middle than at the sides. */
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 0%), rgb(255 255 255 / 3%) 50%, rgb(255 255 255 / 0%)),
+      rgb(255 255 255 / 11%);
+    backdrop-filter: blur(16px) saturate(1.8);
+    -webkit-backdrop-filter: blur(16px) saturate(1.8);
+    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 22%);
+  }
+  /* The rim: a 1 px ring, a soft light at the top left that goes down to almost nothing. */
+  .round::before, .pill::before, .glass::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(160deg, rgb(255 255 255 / 26%), rgb(255 255 255 / 9%) 35%, rgb(255 255 255 / 3%) 70%, rgb(255 255 255 / 10%));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .round { border-radius: 999px; }
+  .pill { border-radius: 999px; }
+  .round { width: 48px; height: 48px; font-size: 20px; padding: 0; }
+  [data-act] svg { display: block; width: 24px; height: 24px; pointer-events: none; }
+  .cta svg { width: 28px; height: 28px; }
+  .pill { display: flex; }
+  .pill button { width: 48px; height: 50px; border: 0; background: none; padding: 0; }
+  /* The main action: the accent, and a little larger than a command. */
+  .cta { width: 56px; height: 56px; color: #1a1206;
+    background: radial-gradient(120% 80% at 30% 0%, rgb(255 255 255 / 45%), rgb(255 255 255 / 0%) 60%), color-mix(in srgb, var(--gold) 82%, transparent); }
+  /* Tabs: a group where one is chosen. It is not a command: the chosen one stays marked. */
+  .tabs { padding: 4px; gap: 2px; }
+  .tabs button { width: 44px; height: 44px; border-radius: 999px; color: #bbb; }
+  .tabs button[aria-selected="true"] { background: rgb(0 0 0 / 45%); box-shadow: inset 0 1px 2px rgb(0 0 0 / 50%), inset 0 -1px 0 rgb(255 255 255 / 10%); color: var(--gold); }
+  /* A press: the control goes down a little under the finger and springs back. */
+  [data-act] { transition: transform 0.45s var(--spring-bouncy), background-color 0.2s; }
+  [data-act].down { transform: scale(0.9); transition-duration: 0.12s; }
+  .tabs button { transition: transform 0.45s var(--spring-bouncy), background-color 0.3s, color 0.3s; }
+
+  /* No strip: the menu floats at the top left, the actions at the top right, the main action
+     at the bottom right. Open in portrait the clock is in the top right corner, so the
+     actions stop before it (--float-right, from the script). */
+  /* The glass fade: the content itself fades and blurs where it goes under the toolbar.
+     The fade is on the scroll body; the blur is a layer in the same band, under the buttons. */
+  #main { --fade: 0px; mask-image: linear-gradient(rgb(0 0 0 / 15%), #000 var(--fade)); -webkit-mask-image: linear-gradient(rgb(0 0 0 / 15%), #000 var(--fade)); }
+  .toolbar #main { --fade: 96px; }
+  #fade { position: fixed; z-index: 2; top: 0; left: 0; right: 0; height: 96px; display: none; pointer-events: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); mask-image: linear-gradient(#000 30%, transparent); -webkit-mask-image: linear-gradient(#000 30%, transparent); }
+  .toolbar #fade { display: block; }
+  .float { position: fixed; }
+  .float { z-index: 3; }
+  #float-menu { top: var(--float-top); left: var(--edge); }
+  #float-acts { top: var(--float-top); right: var(--float-right); }
+  #float-cta { right: var(--edge); bottom: calc(env(safe-area-inset-bottom) + var(--edge)); }
+  /* No strip: the tabs are a bar at the bottom, beside the main action. */
+  #float-tabs { right: calc(var(--edge) + 56px + 12px); bottom: calc(env(safe-area-inset-bottom) + var(--edge) + 2px); }
+  .has-rail #float-acts, .has-rail #float-cta, .has-rail #float-tabs { display: none; }
+  /* Closed, the menu is in the rail. Open in landscape it stays at the top left of the page. */
+  .has-rail:not(.open) #float-menu { display: none; }
+  .has-rail.open #rail [data-act="Menu"] { display: none; }
+
+  /* The rail: in the document, past the page edge, in the Duo's strip. Its buttons start under
+     what the system draws at the top, on the clock's centre line. The clock is not in the middle
+     of the strip: its centre is 36 px from the page (measured: x 418 of 382 to 466), so the
+     rail's own middle is moved there with 12 px of space on the outer side. */
+  #rail { position: absolute; z-index: 20; top: 0; left: var(--page-w); width: var(--strip); height: var(--h); display: none; }
+  .has-rail #rail { display: block; }
+  /* There is one rail for the whole app. It has a set of buttons for the page and one for each
+     thing that has commands of its own. The sets are on top of each other and only the set of
+     what is on top shows: the change is quick and in place, and the rail never moves with a
+     pane. A button that two sets have in the same place seems to stay where it is. */
+  #rail .set { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: var(--rail-top) 12px var(--rail-bottom) 0; visibility: hidden; transition: visibility 0s 0.16s; }
+  #rail .set.on { visibility: visible; transition: none; }
+  /* Each button and each group of a set moves by itself. One that goes gets small and fades,
+     at once; one that comes grows from small on the spring, each a little after the one
+     above it. */
+  #rail .set > * { transform: scale(0.4); opacity: 0; transition: transform 0.16s ease-in, opacity 0.14s ease-in; }
+  #rail .set.on > * { transform: scale(1); opacity: 1; transition: transform 0.5s var(--spring-bouncy) var(--wait, 0.06s), opacity 0.16s ease-out var(--wait, 0.06s); }
+  #rail .set > :nth-child(2) { --wait: 0.1s; }
+  #rail .set > :nth-child(3) { --wait: 0.14s; }
+  #rail .set > :nth-child(4) { --wait: 0.18s; }
+  #rail .set > :nth-child(5) { --wait: 0.22s; }
+  /* A button that the next set has in the same place does not move: it only changes at once. */
+  #rail .set > .keep { transform: none; transition: opacity 0s 0.08s; }
+  #rail .set.on > .keep { transform: none; transition: opacity 0s 0.08s; }
+  #rail .set.on > [data-act].down, #rail .set.on .pill [data-act].down { transform: scale(0.9); transition: transform 0.12s; }
+  #rail .pill { flex-direction: column; }
+  /* Top: the first buttons. Bottom: from the one marked push on. */
+  #rail .push { margin-top: auto; }
+  /* Strip on the left: the document is wider by the strip, the rail is its first 84 px, and
+     the page shows from 84 px on. */
+  .has-rail #main { width: var(--page-w); }
+  .rail-left body { width: calc(var(--page-w) + var(--strip)); }
+  .rail-left #main { margin-left: var(--strip); }
+  .rail-left #rail { left: 0; }
+  .rail-left #rail .set { padding-inline: 12px 0; }
+
+  /* Surfaces: what a command opens. Each one starts as its button (or as its button's group)
+     and grows into its own shape; the script sets the place, the size and the timing.
+     They are in the document, as the rail is, so that they can paint in the strip. */
+  /* Two stacks. The content stack is the whole screen, under the rail: a menu or a modal can
+     be full bleed, so its colour and its pictures go on under the rail's buttons, while its
+     text stays in the page's width. The rail stack is the strip, over it: only its sets of
+     buttons, with no background of its own, and they change in place. */
+  #content { position: absolute; z-index: 10; top: 0; left: 0; width: calc(var(--page-w) + var(--strip)); height: var(--h); overflow: hidden; pointer-events: none; }
+  #content > .surface { pointer-events: auto; }
+  #takeover { z-index: 25; }
+  /* The rail is over them, but a menu is over the rail: it takes the place of its group. */
+  #menu { z-index: 30; }
+  .surface { position: absolute; z-index: 10; display: none; box-sizing: border-box; overflow: hidden;
+    backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 55%), 0 10px 30px rgb(0 0 0 / 35%); }
+  .surface .inner { box-sizing: border-box; opacity: 0; transition: opacity 0.12s; }
+  .surface.show .inner { opacity: 1; transition: opacity 0.22s 0.1s; }
+  .surface [data-act="Close"] { position: absolute; top: 16px; right: 16px; }
+  /* The pane fills the whole screen, the strip too. */
+  .fullscreen .inner { position: relative; height: var(--h); padding: 84px 20px 20px; }
+  /* The take-over: the whole screen and no rail. Its text stays in the page's width, so no
+     line runs under the clock, but the strip is its own to draw in: the band shows that. */
+  #takeover [data-act="Close"] { top: 24px; left: 20px; right: auto; }
+  .has-rail.rail-left #takeover [data-act="Close"] { left: calc(var(--strip) + 20px); }
+  .band { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(160deg, #5b3a1e, #d4a574 60%, #f1d9b5); opacity: 0; transition: opacity 0.2s; }
+  .surface.show .band { opacity: 1; transition: opacity 0.3s 0.1s; }
+  .has-rail.rail-left .fullscreen .inner { margin-left: var(--strip); }
+  /* With no strip there is no rail, so a full-screen thing has a button of its own to close it. */
+  .nr-close { display: none; }
+  html:not(.has-rail) .nr-close, .has-rail.open #panel .nr-close { display: grid; }
+  #pane .nr-close { top: var(--float-top); left: var(--edge); right: auto; }
+  /* The sheet: a detail that covers the page from below a gap at the top. */
+  #sheet .inner { padding: 28px 20px 20px; }
+  #sheet .grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(255 255 255 / 30%); }
+  /* The menu of the app, as in Claude. Closed, it is the whole page, and the strip has the
+     menu's own rail with the menu button in the same place. Open, or with no strip, it is a
+     column at the left of the page with a button to close it. */
+  #panel .inner { padding: 28px 12px; }
+  /* It slides in whole, so what is in it shows from the start. */
+  #panel .inner { opacity: 1; transition: none; }
+  /* Rows of a menu or of the menu card. */
+  .surface [data-item] { display: block; line-height: 1.3; width: 100%; padding: 13px 22px; border: 0; background: none; text-align: left; font-size: 17px; }
+  #panel [data-item] { padding: 13px 14px; border-radius: 14px; font-size: 19px; }
+  .surface hr { margin: 6px 20px; border: 0; border-top: 1px solid rgb(255 255 255 / 12%); }
+  .surface .danger { color: #f87171; }
+  #menu .inner { padding: 8px 0; }
+
+  /* A desktop: no glass and nothing that floats. A plain bar at the top of the page, with
+     buttons that have their names, the tabs as tabs, and the main action as the one full button. */
+  #bar { display: none; }
+  .desktop #bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; margin: 0 -16px 16px; padding: 10px 16px; border-bottom: 1px solid #333; background: #1a1a1a; }
+  .desktop .float, .desktop #fade { display: none; }
+  .desktop #main { padding-top: 0; --fade: 0px; }
+  #bar button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid #3a3a3a; border-radius: 8px; background: #262626; font-size: 14px; cursor: pointer; }
+  #bar button:hover { background: #303030; }
+  #bar button svg { width: 16px; height: 16px; }
+  #bar .primary { border-color: transparent; background: var(--gold); color: #1a1206; font-weight: 600; }
+  #bar .primary:hover { background: #dfb488; }
+  #bar .bar-tabs { display: flex; gap: 2px; margin-left: 12px; }
+  #bar .bar-tabs button { border-color: transparent; background: none; color: #aaa; }
+  #bar .bar-tabs button[aria-selected="true"] { background: #2e2e2e; color: #fff; }
+  #bar .bar-acts { display: flex; gap: 8px; margin-left: auto; }
+
+  /* The island ruler: a scale down the strip (or down the right of the page when there is no
+     strip), a line each 10 px and a number each 50 px, to read how far down the system draws. */
+  #ruler { position: absolute; z-index: 45; top: 0; left: var(--page-w); width: var(--strip); height: var(--h); display: none; pointer-events: none; overflow: hidden; background: repeating-linear-gradient(rgb(255 255 255 / 55%) 0 1px, transparent 1px 10px); }
+  html:not(.has-rail) #ruler { left: calc(var(--page-w) - 84px); width: 84px; }
+  .rail-left #ruler { left: 0; }
+  #ruler.on { display: block; }
+  #ruler div { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #4ade80; }
+  #ruler div span { position: absolute; right: 2px; top: 1px; padding: 0 3px; border-radius: 3px; background: #4ade80; color: #000; font: 700 11px ui-monospace, monospace; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .tools button { display: inline-block; padding: 9px 12px; border: 0; border-radius: 10px; background: #2f2f2f; color: #eee; font: 600 13px -apple-system, sans-serif; }
+  .tools button.on { background: #4ade80; color: #000; }
+
+  /* The mirror rail (as Instagram has it): the strip shows the content beside it, turned over
+     at the page's edge, blurred and darker, so the rail looks like it is part of the page.
+     -webkit-box-reflect does not paint in the strip (tried on the device). Only real content
+     of the document does. So the mirror is a real copy of the content, in a box in the strip,
+     turned over with a transform; the script keeps its scroll the same. The rail blurs it. */
+  #mirror { position: absolute; z-index: 5; top: 0; left: var(--page-w); width: var(--strip); height: var(--h); overflow: hidden; display: none; pointer-events: none; }
+  .rail-left #mirror { left: 0; }
+  .mirror.has-rail #mirror { display: block; }
+  /* As wide as the page and turned over: the page's edge is at the strip's inner edge. */
+  #mirror-flip { position: absolute; top: 0; left: 0; width: var(--page-w); height: 100%; transform: scaleX(-1); }
+  .rail-left #mirror-flip { left: auto; right: 0; }
+  #mirror-copy { position: absolute; top: 0; left: 0; width: 100%; box-sizing: border-box; padding: 84px 16px 100px; will-change: transform; }
+  .has-rail:not(.open) #mirror-copy { padding-top: 16px; }
+  /* A soft, dark glow of the page: a strong blur, and darker to the outer edge. */
+  .mirror.has-rail #rail { background: linear-gradient(to right, rgb(0 0 0 / 28%), rgb(0 0 0 / 58%)); backdrop-filter: blur(40px) saturate(1.35); -webkit-backdrop-filter: blur(40px) saturate(1.35); }
+  .mirror.has-rail.rail-left #rail { background: linear-gradient(to left, rgb(0 0 0 / 28%), rgb(0 0 0 / 58%)); }
+  /* The copy moves with the content's scroll on the compositor (a scroll timeline), so it has
+     no lag behind the finger. The script sets --mirror-travel, how far the content can scroll.
+     Where the browser has no scroll timeline, the script moves the copy on each scroll event. */
+  @supports (animation-timeline: scroll()) {
+    html { timeline-scope: --main-scroll; }
+    #main { scroll-timeline: --main-scroll block; }
+    .mirror #mirror-copy { animation: mirror-move linear both; animation-timeline: --main-scroll; }
+    @keyframes mirror-move { from { transform: translateY(0); } to { transform: translateY(calc(-1px * var(--mirror-travel, 0))); } }
+  }
+
+  /* The camera with a mirror rail. A copy of a <video> does not play, and on iOS a second
+     <video> with the same stream stays black (tried on the device). So the strip has a canvas,
+     and the script draws the edge of the camera's picture into it, turned over, on each frame.
+     The rail blurs it. */
+  #camera, #camera-mirror { position: absolute; top: 0; height: var(--h); display: none; }
+  #camera { left: 0; width: var(--page-w); object-fit: cover; background: #000; }
+  #camera-mirror { left: var(--page-w); width: var(--strip); }
+  .rail-left #camera { left: var(--strip); }
+  .rail-left #camera-mirror { left: 0; }
+  .camera-on #camera, .camera-on #camera-mirror { display: block; }
+  /* The camera is the whole picture: the pane's own band is not over it. */
+  .camera-on #pane .band { display: none; }
+  .camera-on.has-rail #rail { background: linear-gradient(to right, rgb(0 0 0 / 28%), rgb(0 0 0 / 58%)); backdrop-filter: blur(40px) saturate(1.35); -webkit-backdrop-filter: blur(40px) saturate(1.35); }
+  .camera-on.has-rail.rail-left #rail { background: linear-gradient(to left, rgb(0 0 0 / 28%), rgb(0 0 0 / 58%)); }
+
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 40; padding: 10px 14px; border-radius: 12px; background: #4ade80; color: #000; font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="splash"><img src="/duo-lab/icon.png" alt=""></div>
+<main id="main">
+  <!-- A desktop (a mouse, no touch): the standard controls, a bar with named buttons. -->
+  <header id="bar">
+    <button data-act="Menu" data-kind="panel"></button>
+    <strong>Duo Lab</strong>
+    <span class="bar-tabs" role="tablist">
+      <button data-act="Posts" data-tab data-label="Posts" aria-selected="true"></button>
+      <button data-act="Calendar" data-tab data-label="Calendar" aria-selected="false"></button>
+      <button data-act="Cafes" data-tab data-label="Cafes" aria-selected="false"></button>
+    </span>
+    <span class="bar-acts">
+      <button data-act="New post" data-kind="sheet" data-label="New post"></button>
+      <button data-act="Preview" data-kind="takeover" data-label="Preview"></button>
+      <button data-act="More" data-kind="menu"></button>
+      <button class="primary" data-act="Camera" data-kind="pane" data-label="New at a cafe"></button>
+    </span>
+  </header>
+  <h1 id="title">Posts</h1>
+  <pre id="events" style="color:#4ade80">Changes show here: start a screen recording and watch.</pre>
+  <div class="tools">
+    <button id="island-report" style="background:#d4a574;color:#000">Report island size</button>
+    <button id="mirror-toggle">Mirror rail</button>
+    <button id="ruler-toggle">Island ruler</button>
+    <button id="island-less">Island −10</button>
+    <button id="island-more">Island +10</button>
+    <button id="island-zero">Island 0</button>
+  </div>
+  <pre id="out"></pre>
+  <pre>Adjust: <a href="?top=-10">top −10</a> · <a href="?top=10">top +10</a> · <a href="?bottom=-10">bottom −10</a> · <a href="?bottom=10">bottom +10</a> · <a href="?">reset</a> · <a href="/duo-lab/boxes.html">boxes test</a> · <a href="/duo-lab/probe.html">probe (all values)</a> · <a href="/duo-lab/walkthrough.html">walkthrough</a> · <a href="#" id="again">show splash</a></pre>
+  <div id="cards"></div>
+</main>
+<button class="round float" id="float-menu" data-act="Menu" data-kind="panel">☰</button>
+<div class="pill float" id="float-acts">
+  <button data-act="New post" data-kind="sheet">＋</button>
+  <button data-act="Preview" data-kind="takeover"></button>
+  <button data-act="More" data-kind="menu">⋯</button>
+</div>
+<div class="pill tabs float" id="float-tabs" role="tablist">
+  <button data-act="Posts" data-tab aria-selected="true">▤</button>
+  <button data-act="Calendar" data-tab aria-selected="false">◷</button>
+  <button data-act="Cafes" data-tab aria-selected="false">⌂</button>
+</div>
+<button class="round cta float" id="float-cta" data-act="Camera" data-kind="pane">◉</button>
+<div id="fade"></div>
+<nav id="rail" aria-label="Menu and actions">
+  <div class="set" data-set="main">
+    <button class="round" data-act="Menu" data-kind="panel"></button>
+    <div class="pill">
+      <button data-act="New post" data-kind="sheet"></button>
+      <button data-act="Preview" data-kind="takeover"></button>
+      <button data-act="More" data-kind="menu"></button>
+    </div>
+    <div class="pill tabs push" role="tablist">
+      <button data-act="Posts" data-tab aria-selected="true"></button>
+      <button data-act="Calendar" data-tab aria-selected="false"></button>
+      <button data-act="Cafes" data-tab aria-selected="false"></button>
+    </div>
+    <button class="round cta" data-act="Camera" data-kind="pane"></button>
+  </div>
+  <!-- The menu's set: the menu button is in the same place and closes the menu. -->
+  <div class="set" data-set="panel">
+    <button class="round" data-act="Close" data-icon="Menu"></button>
+    <button class="round" data-act="Settings"></button>
+    <button class="round push" data-act="Account">J</button>
+    <button class="round" data-act="Search"></button>
+    <button class="round cta" data-act="Camera" data-kind="pane"></button>
+  </div>
+  <!-- The set of the modal that has commands of its own. -->
+  <div class="set" data-set="pane">
+    <button class="round" data-act="Close"></button>
+    <div class="pill">
+      <button data-act="Flip"></button>
+      <button data-act="More" data-kind="menu"></button>
+    </div>
+    <button class="round cta push" data-act="Shutter"></button>
+  </div>
+</nav>
+<!-- The content stack: what opens over the page, cut off at the page's edges. -->
+<div id="content">
+<div class="surface fullscreen" id="pane">
+  <video id="camera" playsinline muted autoplay></video>
+  <canvas id="camera-mirror" aria-hidden="true"></canvas>
+  <div class="band" style="height:22%"></div>
+  <div class="inner"><h1 class="title"></h1><p>A modal with a rail of its own: the whole screen, and in the strip the commands of this modal only: back, its commands, and its main action.</p></div>
+  <button class="round nr-close" data-act="Close"></button>
+</div>
+<div class="surface" id="sheet">
+  <div class="grab"></div>
+  <button class="round" data-act="Close">✕</button>
+  <div class="inner"><h1 class="title"></h1><p>A modal beside the rail: it covers the page only. The rail stays where it is and still works. Tap ✕ or outside it.</p></div>
+</div>
+<div class="surface fullscreen" id="panel">
+  <div class="inner">
+    <h2>Studio</h2>
+    <button data-act="Posts" data-item>Posts</button>
+    <button data-act="Calendar" data-item>Calendar</button>
+    <button data-act="Cafes" data-item>Cafes</button>
+    <button data-act="Comments" data-item>Comments</button>
+    <hr>
+    <button data-act="Users" data-item>Users</button>
+    <button data-act="The tour" data-item>The tour</button>
+  </div>
+  <button class="round nr-close" data-act="Close"></button>
+</div>
+</div>
+<!-- Over both stacks: the two things that are allowed to go across the page and the strip. -->
+<div class="surface fullscreen" id="takeover">
+  <div class="band"></div>
+  <div class="inner"><h1 class="title"></h1><p>A take-over: the whole screen, with no rail. This text stays in the width of the page, so it does not run under the clock. The band below goes across the strip too: the strip is safe to draw in.</p></div>
+  <button class="round" data-act="Close"></button>
+</div>
+<div class="surface glass" id="menu" role="menu"><div class="inner"></div></div>
+<div id="mirror" aria-hidden="true" inert><div id="mirror-flip"><div id="mirror-copy"></div></div></div>
+<div id="ruler"></div>
+<div id="toast"></div>
+<script>
+  const root = document.documentElement, rail = document.getElementById('rail');
+  const q = new URLSearchParams(location.search);
+  // The adjust links add to the numbers kept on the device, so the spaces can be tuned by hand.
+  if (location.href.endsWith('?')) for (const key of ['top', 'bottom']) localStorage.removeItem(`lab-${key}`);
+  const nudge = (key) => {
+    const now = Number(localStorage.getItem(`lab-${key}`) ?? 0) + Number(q.get(key) ?? 0);
+    localStorage.setItem(`lab-${key}`, now);
+    return now;
+  };
+  const nudgeTop = nudge('top'), nudgeBottom = nudge('bottom');
+  if (location.search || location.href.endsWith('?')) history.replaceState(null, '', '/');
+
+  // Drawn icons, not letters: a letter sits on the line of its font, so it is never in the middle.
+  const ICONS = {
+    Menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    'New post': '<path d="M12 5v14M5 12h14"/>',
+    More: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
+    Camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+    Posts: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6M8 13h8M8 17h8"/>',
+    Calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+    Cafes: '<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6"/>',
+    Close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    Flip: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+    Preview: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    Search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    Settings: '<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
+    Shutter: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" fill="currentColor"/>',
+  };
+  for (const b of document.querySelectorAll('[data-act]:not([data-item])'))
+    if (ICONS[b.dataset.icon ?? b.dataset.act]) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[b.dataset.icon ?? b.dataset.act]}</svg>${b.dataset.label ? `<span>${b.dataset.label}</span>` : ''}`;
+  for (let i = 1; i <= 30; i++)
+    document.getElementById('cards').insertAdjacentHTML('beforeend', `<div class="card" style="border-left: 10px solid hsl(${i * 47} 70% 55%); background: linear-gradient(90deg, #242424 55%, hsl(${i * 47} 60% 32%))">Post ${i}<br><small>Scroll me. The rail must stay where it is.</small></div>`);
+
+  // Which copy of the page this is: if the number is old, the app has an old copy.
+  const BUILD = 'rail-35';
+  // The safe areas, read from a hidden element: CSS gives them only through env().
+  const safeProbe = document.createElement('div');
+  safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.append(safeProbe);
+  const safeNow = () => { const c = getComputedStyle(safeProbe); return `t ${c.paddingTop} r ${c.paddingRight} b ${c.paddingBottom} l ${c.paddingLeft}`; };
+  // The island observer (the idea from the Google answer): WebKit has no event for the island,
+  // so the page reads the safe areas and takes any growth over the smallest value it has seen
+  // in this posture as the island getting larger. The rail and the floating buttons move down
+  // by that much. The watch below looks each 0.4 s, because a resize event does not always come.
+  // capture: the room for the island while this app has the camera or the microphone on. The
+  // page cannot see the island, but it knows when it starts a capture itself, and the island
+  // gets larger for one. Measured open in landscape: the system area ends at about 100 px, and
+  // at about 160 px with the larger island; the rail then needs to start about 52 px lower.
+  // shortcut: one number for each posture; measure the closed postures on the device.
+  const ISLAND_ROOM = 52;
+  const island = { base: {}, extra: 0, manual: 0, capture: 0 };
+  const islandExtra = (posture) => {
+    // In the back (the app switcher), iOS gives the page the whole screen and a top inset of
+    // 82 px for a moment (measured). That is not the island: nothing changes while hidden.
+    if (document.visibilityState !== 'visible' || outerWidth - innerWidth === 0 && duoStrip(true)) return island.extra;
+    const c = getComputedStyle(safeProbe);
+    const now = { top: parseFloat(c.paddingTop) || 0, right: parseFloat(c.paddingRight) || 0, left: parseFloat(c.paddingLeft) || 0 };
+    const base = (island.base[posture] ??= { ...now });
+    for (const side of Object.keys(now)) base[side] = Math.min(base[side], now[side]);
+    const extra = Math.max(now.top - base.top, now.right - base.right, now.left - base.left, 0);
+    if (extra !== island.extra) {
+      island.extra = extra;
+      const toast = document.getElementById('toast');
+      toast.textContent = extra ? `Island larger: +${extra}px` : 'Island back to normal';
+      setTimeout(() => note(extra ? `ISLAND LARGER: rail moved down ${extra}px` : 'ISLAND BACK TO NORMAL'));
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1800);
+      queueMicrotask(() => send('island', { extra, now, base }));
+    }
+    return extra;
+  };
+  let state = {};
+  const layout = () => {
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    // The true width of the screen for this posture, less the page: the strip.
+    const strip = duoStrip(installed), pageW = strip ? outerWidth - strip : innerWidth;
+    // Installed, the height too comes from the screen: the page's own is not true at the start.
+    const landscape = pageW > (installed ? outerHeight : innerHeight);
+    const open = Math.min(outerWidth, outerHeight) > 600;
+    const angle = screen.orientation?.angle;
+    const side = landscape && !open && angle === 90 ? 'left' : 'right';
+    const on = installed && strip > 0;
+    // Where the system draws in the strip: portrait and open, the clock at the top;
+    // closed landscape, the pill at the bottom. Measured by eye; the adjust links tune it.
+    // Measured from Claude's own rail on this phone: its first button starts 174 px down closed
+    // in portrait, 82 px closed in landscape and 124 px open; its last ends 25 px from the bottom.
+    // What the page read, and what the buttons add by hand to try a larger island.
+    const grown = islandExtra(`${open ? 'open' : 'closed'} ${landscape ? 'landscape' : 'portrait'}`) + island.manual + island.capture;
+    const top = (open ? 124 : landscape ? 82 : 174) + nudgeTop + grown;
+    const bottom = 25 + nudgeBottom;
+    // Open in portrait there is no strip and the clock is in the top right corner, 144 px wide:
+    // the floating buttons go in its row, as in Claude.
+    const corner = installed && open && !landscape && !on;
+    root.style.setProperty('--float-top', corner || on ? `${24 + grown}px` : 'calc(env(safe-area-inset-top) + 8px)');
+    root.style.setProperty('--float-right', corner ? '148px' : '20px');
+    root.classList.toggle('open', open);
+    // A mouse and no touch, in a browser: the standard controls.
+    root.classList.toggle('desktop', !installed && matchMedia('(hover: hover) and (pointer: fine)').matches);
+    // A toolbar floats at the top of the page in each view but the closed ones with a rail.
+    root.classList.toggle('toolbar', !on || open);
+    root.classList.toggle('has-rail', on);
+    root.classList.toggle('rail-left', on && side === 'left');
+    // Installed, the page covers the screen, but open in portrait 100dvh is 82 px short of it
+    // (869 of 951, measured): the height comes from the screen for this posture.
+    root.style.setProperty('--h', installed ? `${outerHeight}px` : '100dvh');
+    root.style.setProperty('--strip', `${strip}px`);
+    root.style.setProperty('--page-w', strip ? `${pageW}px` : '100vw');
+    root.style.setProperty('--rail-top', `${top}px`);
+    root.style.setProperty('--rail-bottom', `${bottom}px`);
+    home = on && side === 'left' ? strip : 0;
+    scrollTo(home, 0);
+    const r = rail.getBoundingClientRect();
+    state = {
+      build: BUILD, mirror: `${root.classList.contains('mirror') ? 'on' : 'off'}, ${CSS.supports('animation-timeline: scroll()') ? 'scroll timeline' : 'script'}`, app: installed ? 'installed' : 'browser', installed, rail: on, side, strip, open, landscape,
+      angle: `${angle}°`, railTop: top, railBottom: bottom, corner, island: `+${grown}px`,
+      safe: safeNow(), avail: `${screen.availWidth}×${screen.availHeight}`, vvTop: Math.round(visualViewport.offsetTop), vvHeight: Math.round(visualViewport.height),
+      pageW, window: `${innerWidth}×${innerHeight}`, client: root.clientWidth, outer: `${outerWidth}×${outerHeight}`,
+      scroll: `${Math.round(scrollX)},${Math.round(scrollY)} of ${root.scrollWidth}×${root.scrollHeight}`,
+      visual: `${Math.round(visualViewport.width)}×${Math.round(visualViewport.height)} @${visualViewport.scale.toFixed(3)}`,
+      railAt: [r.left, r.top, r.width, r.height].map(Math.round).join(','),
+    };
+    document.getElementById('out').textContent = Object.entries(state).map(([k, v]) => `${k}: ${v}`).join('\n');
+  };
+  const send = (why, event) =>
+    fetch('/duo-lab/report', { method: 'POST', keepalive: true, body: JSON.stringify({ page: 'rail', why, event, ...state }) }).catch(() => {});
+  let timer;
+  const relayout = (why) => { clearTimeout(timer); timer = setTimeout(() => { layout(); send(why); }, 150); };
+
+  // A touch in the strip gets to the page with <html> as its target, so the page finds the
+  // button itself: the one whose rectangle has the point in it. One path for every button.
+  // Only what is on top takes a tap: the menu, else the pane, else the page and the rail.
+  let scope = document;
+  const buttonAt = (x, y) => [...document.querySelectorAll('[data-act]')].find((b) => {
+    const set = b.closest('.set'), surface = b.closest('.surface');
+    // Of the rail, only the set that shows; and not under a menu, which is over the rail.
+    if (set ? set.dataset.set !== root.dataset.rail || scope.id === 'menu' : (surface ?? document) !== scope) return false;
+    const r = b.getBoundingClientRect();
+    return r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  // The set of the rail: that of the highest open thing that has one; else the page's.
+  const syncRail = () => {
+    let set = 'main';
+    for (const { k } of stack) {
+      const own = typeof k.rail === 'function' ? k.rail() : k.rail;
+      if (own) set = own;
+    }
+    const was = root.dataset.rail;
+    if (was && was !== set) {
+      // What the two sets have in common does not move: a button or a group that is the same
+      // thing in the same place in both stays as it is, and only the others get small or grow.
+      const items = (name) => [...document.querySelectorAll(`#rail .set[data-set="${name}"] > *`)];
+      const what = (el) => [el, ...el.querySelectorAll('[data-act]')].filter((e) => e.dataset.act).map((e) => e.dataset.icon ?? e.dataset.act).join('|') + (el.classList.contains('cta') ? '!' : '');
+      const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      const near = (a, b) => Math.abs(a[0] - b[0]) < 2 && Math.abs(a[1] - b[1]) < 2;
+      for (const el of document.querySelectorAll('#rail .keep')) el.classList.remove('keep');
+      for (const a of items(was)) for (const b of items(set)) if (what(a) === what(b) && near(mid(a), mid(b))) { a.classList.add('keep'); b.classList.add('keep'); }
+    }
+    root.dataset.rail = set;
+    for (const el of document.querySelectorAll('#rail .set')) el.classList.toggle('on', el.dataset.set === set);
+  };
+  const put = (el, r, radius) => Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, borderRadius: `${radius}px` });
+  const GEOMETRY = ['left', 'top', 'width', 'height', 'border-radius'];
+  const GLASS = 'rgb(255 255 255 / 11%)';
+  const MENU_ITEMS = '<button data-act="Pin" data-item>Pin</button><hr><button data-act="Find" data-item>Find</button><button data-act="Share" data-item>Share</button><button data-act="Rename" data-item>Rename</button><hr><button class="danger" data-act="Delete" data-item>Delete</button>';
+  // Each kind of surface: where it ends (in the page's own numbers), its corners, its colour,
+  // and the spring it opens on. Only the menu and the panel may go past their place.
+  const KINDS = {
+    pane: { ease: '--spring-full', time: 0.34, radius: 0, color: 'rgb(38 38 38)', rail: 'pane',
+      to: () => ({ left: -pageX(), top: 0, width: state.pageW + (state.rail ? state.strip : 0), height: tall() }) },
+    takeover: { ease: '--spring-full', time: 0.34, radius: 0, color: 'rgb(38 38 38)', rail: 'none',
+      to: () => ({ left: -pageX(), top: 0, width: state.pageW + (state.rail ? state.strip : 0), height: tall() }) },
+    sheet: { ease: '--spring-full', time: 0.4, radius: 28, color: 'rgb(44 44 44 / 97%)', outside: true,
+      to: () => ({ left: 0, top: 64, width: state.pageW, height: tall() - 64 + 28 }) },
+    panel: { ease: '--spring-full', time: 0.4, radius: 0, color: 'rgb(38 30 22)', outside: true, slide: true, rail: () => (state.rail && !state.open ? 'panel' : null),
+      // Closed it is full bleed: its colour goes on under the rail. Its rows stay in the page.
+      to: () => (state.rail && !state.open
+        ? { left: -pageX(), top: 0, width: state.pageW + state.strip, height: tall() }
+        : { left: 0, top: 0, width: Math.min(320, state.pageW - 56), height: tall() }) },
+    menu: { ease: '--spring-bouncy', time: 0.42, radius: 28, color: 'rgb(50 50 50 / 60%)', outside: true,
+      to: (r, inner) => {
+        // It takes the place of its group (or of its button): the same top, and the same outer
+        // edge, so in the rail it starts in the strip and grows into the page, as in Claude.
+        const width = 250, height = inner.offsetHeight, right = r.left + r.width / 2 > state.pageW / 2;
+        return { left: right ? Math.max(8, r.right - width) : r.left, top: Math.max(8, Math.min(r.top, tall() - height - 8)), width, height };
+      } },
+  };
+  const tall = () => (state.installed ? outerHeight : innerHeight);
+  // The page's left edge in the document: 84 px in when the strip is on the left.
+  const pageX = () => scrollX;
+  // What is open, the last on top: a pane can have a menu of its own on it.
+  const stack = [];
+  // The camera modal turns the real camera on, so the island really gets larger, and the rail
+  // makes room for it for as long as the camera is on.
+  let stream = null;
+  // Each frame: the part of the camera's picture that is at the page's edge, as wide as the
+  // strip, goes into the canvas turned over. The picture fills its box as `object-fit: cover`
+  // does, so the same crop is worked out here. The canvas is small: the rail blurs it.
+  const drawMirror = () => {
+    if (!stream) return;
+    const video = document.getElementById('camera'), canvas = document.getElementById('camera-mirror');
+    const strip = state.strip, boxW = state.pageW, boxH = canvas.clientHeight;
+    if (strip && video.videoWidth) {
+      const k = 0.5;
+      if (canvas.width !== Math.round(strip * k) || canvas.height !== Math.round(boxH * k)) { canvas.width = Math.round(strip * k); canvas.height = Math.round(boxH * k); }
+      const scale = Math.max(boxW / video.videoWidth, boxH / video.videoHeight);
+      const offX = (boxW - video.videoWidth * scale) / 2, offY = (boxH - video.videoHeight * scale) / 2;
+      // The strip is at the right: the edge is the last `strip` px of the box. At the left: the first.
+      const edge = state.side === 'left' ? 0 : boxW - strip;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+      ctx.drawImage(video, (edge - offX) / scale, -offY / scale, strip / scale, boxH / scale, 0, 0, canvas.width, canvas.height);
+    }
+    requestAnimationFrame(drawMirror);
+  };
+  const startCapture = async () => {
+    const video = document.getElementById('camera');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+      root.classList.add('camera-on');
+      requestAnimationFrame(drawMirror);
+      island.capture = ISLAND_ROOM;
+      note(`CAMERA ON: rail moved down ${ISLAND_ROOM}px for the island`);
+      send('capture', { on: true, room: ISLAND_ROOM });
+    } catch (e) {
+      note(`camera did not start: ${e.message}`);
+      send('capture', { on: false, error: e.message });
+    }
+    layout();
+  };
+  const stopCapture = () => {
+    if (!stream && !island.capture) return;
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
+    root.classList.remove('camera-on');
+    document.getElementById('camera').srcObject = null;
+    island.capture = 0;
+    note('CAMERA OFF: rail back');
+    send('capture', { on: false });
+    layout();
+  };
+  const openSurface = (kind, b) => {
+    const k = KINDS[kind], el = document.getElementById(kind), inner = el.querySelector('.inner');
+    // A menu brings its group along, as in Claude: the whole pill becomes the menu, and the
+    // group's other commands are its first rows. Each other thing starts as a circle the width
+    // of its button, on the button's centre.
+    const group = kind === 'menu' ? b.closest('.pill') : null;
+    const r = (group ?? b).getBoundingClientRect(), d = Math.min(r.width, r.height);
+    // All places are in the page's own numbers; shift makes them the document's, which starts
+    // at the strip when the strip is on the left.
+    const shift = pageX();
+    let from = group
+      ? { left: r.left, top: r.top, width: r.width, height: r.height }
+      : { left: r.left + (r.width - d) / 2, top: r.top + (r.height - d) / 2, width: d, height: d };
+    let tint = b.classList.contains('cta') ? 'rgb(212 165 116 / 88%)' : GLASS, radius = d / 2;
+    if (kind === 'menu') {
+      const others = group ? [...group.querySelectorAll('[data-act]')].filter((o) => o !== b) : [];
+      inner.innerHTML = others.map((o) => `<button data-act="${o.dataset.act}" data-item data-from-group>${o.dataset.act}</button>`).join('') + (others.length ? '<hr>' : '') + MENU_ITEMS;
+    }
+    const title = el.querySelector('.title');
+    if (title) title.textContent = b.dataset.act;
+    el.style.transition = 'none';
+    el.style.display = 'block';
+    el.style.opacity = '1';
+    el.style.backgroundColor = tint;
+    const probe = k.to(r, inner);
+    inner.style.width = `${Math.min(probe.width, state.pageW)}px`;
+    const to = k.to(r, inner);
+    // A card that slides: it is whole from the start, off the left edge of the screen, and it
+    // moves in. It does not grow out of its button.
+    if (k.slide) {
+      from = { ...to, left: -to.width - 24 };
+      tint = k.color;
+      radius = k.radius;
+    }
+    from = { ...from, left: from.left + shift };
+    put(el, from, radius);
+    el.getBoundingClientRect();
+    el.style.transition = GEOMETRY.map((p) => `${p} ${k.time}s var(${k.ease})`).join(', ') + ', background-color 0.3s ease-out';
+    put(el, { ...to, left: to.left + shift }, k.radius);
+    el.style.backgroundColor = k.color;
+    el.classList.add('show');
+    if (group) group.style.visibility = 'hidden';
+    stack.push({ el, k, from, radius, tint, group, b });
+    if (kind === 'pane' && b.dataset.act === 'Camera') startCapture();
+    syncRail();
+    scope = el;
+  };
+  const closeSurface = () => {
+    if (!stack.length) return;
+    const { el, k, from, radius, tint, group } = stack.pop();
+    if (el.id === 'pane') stopCapture();
+    // Back on the calm spring: fast at first, slow at the end, never past its place. It fades
+    // over the second half, so it does not sit on the button and hide the icon.
+    el.style.transition = [...GEOMETRY, 'background-color'].map((p) => `${p} 0.34s var(--spring-calm)`).join(', ') + ', opacity 0.15s ease-in 0.16s';
+    el.classList.remove('show');
+    el.style.backgroundColor = tint;
+    // A card that slides goes back whole; the others fade as they get to their button.
+    el.style.opacity = k.slide ? '1' : '0';
+    put(el, from, radius);
+    scope = stack.at(-1)?.el ?? document;
+    syncRail();
+    setTimeout(() => { if (group) group.style.visibility = ''; }, 150);
+    setTimeout(() => { if (scope !== el) el.style.display = 'none'; }, 360);
+  };
+  const inside = (el, x, y) => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  let down = null;
+  let held = null;
+  const release = () => { held?.classList.remove('down'); held = null; };
+  addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY };
+    held = buttonAt(e.clientX, e.clientY) ?? null;
+    held?.classList.add('down');
+  }, true);
+  addEventListener('pointercancel', release, true);
+  addEventListener('pointerup', (e) => {
+    release();
+    const moved = !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10;
+    const b = moved ? null : buttonAt(e.clientX, e.clientY);
+    send('pointerup', { target: e.target.dataset?.act || e.target.id || e.target.tagName, at: `${Math.round(e.clientX)},${Math.round(e.clientY)}`, button: b?.dataset.act ?? 'none', moved });
+    // A tap outside a menu, a panel or a sheet sends it back.
+    const top = stack.at(-1);
+    if (top && !b && top.k.outside && !inside(top.el, e.clientX, e.clientY)) return closeSurface();
+    if (!b) return;
+    // The click: the control dips and bounces back on the spring.
+    b.animate([{ transform: 'scale(0.84)' }, { transform: 'scale(1)' }], { duration: 520, easing: getComputedStyle(root).getPropertyValue('--spring-bouncy').trim() });
+    if (b.dataset.act === 'Close') return closeSurface();
+    if (b.hasAttribute('data-item')) {
+      // A row that came from the group runs that command, from its own button.
+      const source = b.hasAttribute('data-from-group') ? [...top.group.querySelectorAll('[data-act]')].find((o) => o.dataset.act === b.dataset.act) : null;
+      closeSurface();
+      if (source?.dataset.kind) return setTimeout(() => openSurface(source.dataset.kind, source), 220);
+    }
+    if (KINDS[b.dataset.kind]) openSurface(b.dataset.kind, b);
+    if ('tab' in b.dataset) {
+      // A tab: mark it in the rail and in the bar, and show its page.
+      for (const t of document.querySelectorAll('[data-tab]')) t.setAttribute('aria-selected', t.dataset.act === b.dataset.act);
+      document.getElementById('title').textContent = b.dataset.act;
+    }
+    const toast = document.getElementById('toast');
+    toast.textContent = b.dataset.act;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1200);
+  }, true);
+
+  // A drag that starts in the strip has <html> as its target and would pull the whole document:
+  // only a drag in the main scroll body may move anything.
+  addEventListener('touchmove', (e) => {
+    if (!e.target.closest?.('#main')) e.preventDefault();
+  }, { passive: false });
+
+  addEventListener('resize', () => relayout('resize'));
+  // iOS does not always tell the page when it takes the strip away after the start: for the
+  // first 20 s the page looks for itself.
+  // It keeps looking, for all that the system can change with no event: the sizes, the safe
+  // areas (the island gets larger for a screen recording or a call) and the visible height.
+  // What changed and when, on the page itself, so it shows on the phone with no other app.
+  const notes = [];
+  const note = (text) => {
+    notes.unshift(`${new Date().toLocaleTimeString()}  ${text}`);
+    notes.length = Math.min(notes.length, 14);
+    document.getElementById('events').textContent = notes.join('\n');
+  };
+  const sizes = () => ({ window: `${innerWidth}×${innerHeight}`, outer: `${outerWidth}×${outerHeight}`, safe: safeNow(), avail: `${screen.availWidth}×${screen.availHeight}`, visual: `${Math.round(visualViewport.width)}×${Math.round(visualViewport.height)} top ${Math.round(visualViewport.offsetTop)}`, shown: document.visibilityState });
+  let seen = sizes();
+  setInterval(() => {
+    const now = sizes();
+    const diff = Object.keys(now).filter((k) => now[k] !== seen[k]);
+    if (!diff.length) return;
+    note(diff.map((k) => `${k}: ${seen[k]} → ${now[k]}`).join('   '));
+    seen = now;
+    relayout('watch');
+  }, 400);
+  // The document must not move: if a drag gets it to move, it goes back at once.
+  let home = 0;
+  addEventListener('scroll', () => {
+    if (scrollX !== home || scrollY !== 0) scrollTo(home, 0);
+    relayout('document scroll');
+  });
+  screen.orientation?.addEventListener('change', () => relayout('turn'));
+  addEventListener('error', (e) => send('error', { message: e.message, line: e.lineno }));
+  // The island tools: the ruler to read the island's size, and three buttons that move the rail
+  // as a larger island would.
+  // What the app can tell about the island now: each number it can read that the island could
+  // change, and what the app makes of them. It goes on the page and to the log.
+  const unit = (css) => { const el = document.createElement('div'); el.style.cssText = `position:fixed;visibility:hidden;width:0;height:${css}`; document.body.append(el); const h = el.getBoundingClientRect().height; el.remove(); return Math.round(h); };
+  document.getElementById('island-report').addEventListener('click', () => {
+    const c = getComputedStyle(safeProbe), key = `${state.open ? 'open' : 'closed'} ${state.landscape ? 'landscape' : 'portrait'}`;
+    const base = island.base[key] ?? {};
+    const report = {
+      posture: `${key}, strip ${state.strip} ${state.side}`,
+      'safe area now': `top ${c.paddingTop} right ${c.paddingRight} bottom ${c.paddingBottom} left ${c.paddingLeft}`,
+      'safe area at its smallest': `top ${base.top ?? '?'} right ${base.right ?? '?'} left ${base.left ?? '?'}`,
+      'outer less inner': `${outerWidth - innerWidth} wide, ${outerHeight - innerHeight} tall`,
+      'screen less avail': `${screen.width - screen.availWidth} wide, ${screen.height - screen.availHeight} tall`,
+      'viewport heights': `small ${unit('100svh')} large ${unit('100lvh')} now ${unit('100dvh')}`,
+      'visible area': `${Math.round(visualViewport.width)}×${Math.round(visualViewport.height)} at top ${Math.round(visualViewport.offsetTop)}`,
+      'THE APP SEES THE ISLAND AS': island.extra ? `${island.extra}px larger than normal` : 'normal size (no growth seen)',
+      'island height the page can read': parseFloat(c.paddingTop) ? `${c.paddingTop} (the top safe area)` : 'none: the island is in the strip, outside the page',
+      'rail starts at': `${state.railTop}px (${island.manual}px of that by hand, ${island.capture}px for a capture of this app)`,
+    };
+    const text = Object.entries(report).map(([k, v]) => `  ${k}: ${v}`).join('\n');
+    note(`ISLAND REPORT\n${text}`);
+    send('island report', report);
+  });
+  // The mirror rail: a copy of the content, kept the same as the content. It is made again
+  // a moment after the content changes, and it moves with the content's scroll.
+  const mainBox = document.getElementById('main'), mirrorCopy = document.getElementById('mirror-copy');
+  let copyTimer;
+  const timeline = CSS.supports('animation-timeline: scroll()');
+  const moveCopy = () => {
+    if (timeline) mirrorCopy.style.setProperty('--mirror-travel', mainBox.scrollHeight - mainBox.clientHeight);
+    else mirrorCopy.style.transform = `translateY(${-mainBox.scrollTop}px)`;
+  };
+  const copyContent = () => {
+    if (!root.classList.contains('mirror')) return;
+    mirrorCopy.replaceChildren(...[...mainBox.children].map((el) => el.cloneNode(true)));
+    // The copy is only a picture: nothing in it that a tap could find. It keeps its ids, so
+    // each rule of the style sheet that names an id gives the copy the same layout as the
+    // content (without them, a part that is hidden by its id showed in the copy and moved the
+    // rest down). The copy is after the content in the document, so a search by id finds the
+    // content first.
+    for (const el of mirrorCopy.querySelectorAll('[data-act]')) el.removeAttribute('data-act');
+    moveCopy();
+  };
+  if (!timeline) mainBox.addEventListener('scroll', moveCopy, { passive: true });
+  new MutationObserver(() => { clearTimeout(copyTimer); copyTimer = setTimeout(copyContent, 250); }).observe(mainBox, { childList: true, subtree: true, characterData: true });
+  const mirrorButton = document.getElementById('mirror-toggle');
+  const setMirror = (on) => { root.classList.toggle('mirror', on); mirrorButton.classList.toggle('on', on); localStorage.setItem('lab-mirror', on ? '1' : ''); if (on) copyContent(); else mirrorCopy.replaceChildren(); };
+  setMirror(localStorage.getItem('lab-mirror') === '1');
+  mirrorButton.addEventListener('click', () => { setMirror(!root.classList.contains('mirror')); send('mirror', { on: root.classList.contains('mirror') }); });
+  const ruler = document.getElementById('ruler');
+  for (let y = 50; y <= 1000; y += 50) ruler.insertAdjacentHTML('beforeend', `<div style="top:${y}px"><span>${y}</span></div>`);
+  document.getElementById('ruler-toggle').addEventListener('click', (e) => { e.currentTarget.classList.toggle('on', ruler.classList.toggle('on')); send('ruler', { on: ruler.classList.contains('on') }); });
+  const grow = (by) => () => { island.manual = by === 0 ? 0 : Math.max(0, island.manual + by); layout(); send('island by hand', { manual: island.manual }); };
+  document.getElementById('island-less').addEventListener('click', grow(-10));
+  document.getElementById('island-more').addEventListener('click', grow(10));
+  document.getElementById('island-zero').addEventListener('click', grow(0));
+  layout();
+  syncRail();
+  send('load');
+  // The other two signals of that answer: the page goes to the back (a tap on the island), and
+  // the system's media buttons. They only go to the log.
+  document.addEventListener('visibilitychange', () => send('visibility', { state: document.visibilityState }));
+  if ('mediaSession' in navigator) for (const action of ['play', 'pause', 'seekbackward', 'seekforward']) { try { navigator.mediaSession.setActionHandler(action, () => send('media', { action })); } catch { /* not on this device */ } }
+  // The splash stays long enough to see where it is, then goes. The link shows it again.
+  const splash = document.getElementById('splash');
+  const hideSplash = () => setTimeout(() => splash.classList.add('done'), 1800);
+  hideSplash();
+  document.getElementById('again').addEventListener('click', (e) => { e.preventDefault(); splash.classList.add('again'); splash.classList.remove('done'); hideSplash(); });
+</script>
+</body>
+</html>

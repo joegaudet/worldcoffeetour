@@ -61,6 +61,16 @@ export const StudioPostsHarness = host(
       ).map((t) => t.replace(/\s+/g, ' ').trim());
     }
 
+    /** The buttons of the page header that show: studio.css hides some of them by device. */
+    async shownActions(): Promise<string[]> {
+      const shown = await this.#q(role('button'), [
+        testId('studio-posts-actions'),
+      ]).filter((button) => button.isVisible());
+      return Promise.all(
+        shown.map(async (b) => (await b.text()).replace(/\s+/g, ' ').trim()),
+      );
+    }
+
     async newCapture(): Promise<void> {
       await this.#q(role('button', { name: 'New at a cafe' })).click();
     }

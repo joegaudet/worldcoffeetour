@@ -4,6 +4,14 @@ import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import PostsPage from '../../../studio/posts-page';
+import StudioShell from '../../../studio/studio-shell';
+// The rules that show "New post" and "New at a cafe" only on a desktop.
+import '../../../studio/studio.css';
+import {
+  allowStudio,
+  OWNER_PAGES,
+  resetStudioAuthz,
+} from 'worldcoffeetour/tests/helpers/studio-authz';
 import type { StudioPostList } from '../../../studio/types';
 import { StudioPostsHarness } from 'worldcoffeetour/tests/harnesses/studio-posts.harness';
 
@@ -328,7 +336,7 @@ module('Integration | Studio | posts page', function (hooks) {
       </template>,
     );
     const page = new StudioPostsHarness(ember());
-    assert.deepEqual(await page.actions(), ['New at a cafe', 'New post']);
+    assert.deepEqual(await page.actions(), ['New post', 'New at a cafe']);
     await page.newPost();
     assert.strictEqual(made, 1);
   });
@@ -355,5 +363,64 @@ module('Integration | Studio | posts page', function (hooks) {
       7,
       'Title, Place, Visited, Rating, Photos, Needs, Status',
     );
+  });
+
+  module('in the studio shell', function (hooks) {
+    hooks.beforeEach(function () {
+      (this.owner as ApplicationInstance).setupRouter();
+      allowStudio(...OWNER_PAGES, 'create:post');
+    });
+    hooks.afterEach(function () {
+      resetStudioAuthz();
+      globalThis.JOINERY_DEVICE_POSTURE = undefined;
+    });
+
+    const noop = () => {};
+    const check = () =>
+      Promise.resolve({
+        ok: true as const,
+        result: { checked: 0, added: [], failed: [], more: false },
+      });
+    const InShell = <template>
+      <StudioShell @pending={{0}} @user={{null}}>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onCheckInstagram={{check}}
+          @onNewCapture={{noop}}
+          @onNewPost={{noop}}
+        />
+      </StudioShell>
+    </template>;
+
+    test('on a desktop the header shows "New post", "Check Instagram" and "New at a cafe"', async function (assert) {
+      await render(<template><InShell /></template>);
+      assert.deepEqual(await new StudioPostsHarness(ember()).shownActions(), [
+        'New post',
+        'Check Instagram',
+        'New at a cafe',
+      ]);
+    });
+
+    test('on the closed Duo the header shows only "Check Instagram": the rail has the camera', async function (assert) {
+      globalThis.JOINERY_DEVICE_POSTURE = {
+        installed: true,
+        outerWidth: 466,
+        outerHeight: 678,
+        innerWidth: 382,
+        innerHeight: 678,
+        screenWidth: 466,
+        screenHeight: 678,
+        angle: 0,
+        finePointer: false,
+      };
+      await render(<template><InShell /></template>);
+      assert.deepEqual(await new StudioPostsHarness(ember()).shownActions(), [
+        'Check Instagram',
+      ]);
+    });
   });
 });

@@ -28,32 +28,36 @@ export function syncMessage(answer: SyncAnswer): string {
   ].join(' ');
 }
 
-/** The "Check Instagram" button of the posts list: the same sync as the daily cron. */
+/**
+ * The "Check Instagram" button of the posts list: the same sync as the daily cron. It gives
+ * its message to the page (`@onMessage`), which shows it under the header.
+ */
 export default class InstagramCheck extends Component<{
-  Args: { onCheck: () => Promise<SyncAnswer> };
+  Args: {
+    onCheck: () => Promise<SyncAnswer>;
+    /** Called with each message: the progress, then the result. */
+    onMessage: (message: string) => void;
+  };
 }> {
   @tracked busy = false;
-  @tracked message = '';
 
   check = async () => {
     this.busy = true;
-    this.message = 'Checking Instagram…';
+    this.args.onMessage('Checking Instagram…');
     try {
-      this.message = syncMessage(await this.args.onCheck());
+      this.args.onMessage(syncMessage(await this.args.onCheck()));
     } finally {
       this.busy = false;
     }
   };
 
   <template>
-    <div class="instagram-check" data-testid="instagram-check">
-      <Button
-        @variant="outline"
-        type="button"
-        disabled={{this.busy}}
-        {{on "click" this.check}}
-      ><Icon @icon={{RefreshCw}} />Check Instagram</Button>
-      <p role="status" class="studio-message">{{this.message}}</p>
-    </div>
+    <Button
+      @variant="outline"
+      type="button"
+      disabled={{this.busy}}
+      data-testid="instagram-check"
+      {{on "click" this.check}}
+    ><Icon @icon={{RefreshCw}} />Check Instagram</Button>
   </template>
 }

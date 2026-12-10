@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<script>
+  // The variant comes from the address, so each one is a link inside the installed app.
+  const q = new URLSearchParams(location.search);
+  const VP = {
+    cover: 'width=device-width, initial-scale=1, viewport-fit=cover',
+    noshrink: 'width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover',
+    wide: `width=${screen.width}, viewport-fit=cover`,
+    plain: 'width=device-width, initial-scale=1',
+  };
+  const vp = VP[q.get('vp')] ? q.get('vp') : 'noshrink';
+  const of = ['visible', 'hidden', 'clip'].includes(q.get('of')) ? q.get('of') : 'visible';
+  document.write(`<meta name="viewport" content="${VP[vp]}">`);
+</script>
+<title>Duo Lab</title>
+<link rel="manifest" href="/duo-lab/lab.webmanifest">
+<link rel="apple-touch-icon" href="/duo-lab/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Duo Lab">
+<meta name="theme-color" content="#0a0a0a">
+<style>
+  html { position: relative; background: #0a0a0a; color: #eee; font: 13px/1.4 ui-monospace, monospace; touch-action: pan-y pinch-zoom; }
+  /* The document is one screen tall and does not scroll, so what is past its edge stays put.
+     The content scrolls in #page. No overflow on html or body: that would clip the strip. */
+  body { margin: 0; height: 100dvh; }
+  #page { box-sizing: border-box; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: calc(env(safe-area-inset-top) + 8px) 8px 40px; }
+  #filler { height: 150vh; border-left: 4px dotted #444; margin-top: 20px; padding-left: 8px; color: #666; }
+  /* The page itself: a dashed line on each edge shows where it stops. */
+  body::before { content: ''; position: fixed; inset: 0; border: 2px dashed #555; pointer-events: none; }
+  a { color: #7dd3fc; margin-right: 10px; }
+  a.on { color: #fde047; font-weight: 700; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 10px 0; }
+  dt { color: #888; } dd { margin: 0; overflow-wrap: anywhere; }
+  .box { width: 60px; height: 34px; z-index: 9; border: 0; border-radius: 8px; color: #000; font: 700 16px/34px sans-serif; text-align: center; padding: 0; }
+  .box.hit { background: #4ade80 !important; }
+  /* A: fixed, inside the page (the control). */
+  #A { position: fixed; right: 0; top: 30%; background: #f87171; }
+  /* B: fixed, past the right edge. */
+  #B { position: fixed; left: calc(100% + 24px); top: 39%; background: #fb923c; }
+  /* C: absolute in the document, past the right edge. */
+  #C { position: absolute; left: calc(100% + 24px); top: calc(48 * var(--vh)); background: #facc15; }
+  /* D: in the page flow, in a row wider than the page. */
+  #Drow { position: absolute; left: 0; top: calc(57 * var(--vh)); width: calc(100% + 84px); display: flex; justify-content: flex-end; pointer-events: none; }
+  #D { background: #a3e635; pointer-events: auto; }
+  /* E: fixed, with a negative right. */
+  #E { position: fixed; right: -84px; top: 66%; background: #22d3ee; }
+  /* F: absolute inside the page, moved out by a transform. */
+  #F { position: absolute; right: 0; top: calc(75 * var(--vh)); transform: translateX(84px); background: #818cf8; }
+  /* G, H: past the left edge, fixed and absolute. */
+  #G { position: fixed; left: -84px; top: 39%; background: #e879f9; }
+  #H { position: absolute; left: -84px; top: calc(48 * var(--vh)); background: #f472b6; }
+  /* The ruler: a column in the document, past the right edge, a mark each 50 px. */
+  #ruler { position: absolute; left: 100%; top: 0; width: 22px; height: 100dvh; overflow: hidden; }
+  #ruler div { height: 49px; border-bottom: 1px solid #fff; background: #333; color: #fff; font-size: 9px; }
+  #ruler div:nth-child(odd) { background: #555; }
+</style>
+</head>
+<body>
+<main id="page">
+<nav id="vp">viewport: </nav>
+<nav id="of">overflow: </nav>
+<dl id="out"></dl>
+<p>Tap each box you can see. A box goes green on a tap.<br>
+A fixed inside · B fixed past right · C absolute past right · D flow, wide row · E fixed, right −84 · F transform · G fixed past left · H absolute past left</p>
+<div id="filler">Scroll this. The boxes and the ruler must stay where they are.</div>
+</main>
+<button class="box" id="A">A</button>
+<button class="box" id="B">B</button>
+<button class="box" id="C">C</button>
+<div id="Drow"><button class="box" id="D">D</button></div>
+<button class="box" id="E">E</button>
+<button class="box" id="F">F</button>
+<button class="box" id="G">G</button>
+<button class="box" id="H">H</button>
+<div id="ruler"></div>
+<script>
+  for (const el of [document.documentElement, document.body]) el.style.overflowX = of;
+  const link = (nav, key, names, now) => {
+    for (const name of names) {
+      const p = new URLSearchParams(location.search); p.set(key, name);
+      const a = Object.assign(document.createElement('a'), { href: `?${p}`, textContent: name });
+      if (name === now) a.className = 'on';
+      nav.append(a);
+    }
+  };
+  link(document.getElementById('vp'), 'vp', Object.keys(VP), vp);
+  link(document.getElementById('of'), 'of', ['visible', 'hidden', 'clip'], of);
+  const ruler = document.getElementById('ruler');
+  for (let y = 50; y <= 1000; y += 50) ruler.append(Object.assign(document.createElement('div'), { textContent: y }));
+
+  const hits = new Set();
+  const safe = document.createElement('div');
+  safe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.append(safe);
+  let timer;
+  const read = () => {
+    document.documentElement.style.setProperty('--vh', `${innerHeight / 100}px`);
+    const s = getComputedStyle(safe), d = document.documentElement, v = visualViewport;
+    const n = {
+      variant: `vp=${vp} of=${of}`,
+      app: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 'installed' : 'browser',
+      turned: `${screen.orientation?.angle ?? '?'}° ${screen.orientation?.type ?? ''} (window.orientation ${window.orientation ?? '?'})`,
+      window: `${innerWidth} × ${innerHeight}`,
+      outer: `${outerWidth} × ${outerHeight}`,
+      client: `${d.clientWidth} × ${d.clientHeight}`,
+      scroll: `${d.scrollWidth} wide, at x ${Math.round(scrollX)}`,
+      visual: `${Math.round(v.width)} × ${Math.round(v.height)} scale ${v.scale.toFixed(3)} left ${Math.round(v.offsetLeft)}`,
+      screen: `${screen.width} × ${screen.height} avail ${screen.availWidth} × ${screen.availHeight}`,
+      safe: `t ${s.paddingTop} r ${s.paddingRight} b ${s.paddingBottom} l ${s.paddingLeft}`,
+      tapped: [...hits].join(' ') || 'none',
+    };
+    document.getElementById('out').innerHTML = Object.entries(n).map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('');
+    return n;
+  };
+  // Everything goes to the log: the readout, where each box is, and the event that caused it.
+  const rect = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); };
+  const full = (why, event) => ({
+    why, event,
+    ...read(),
+    boxes: Object.fromEntries([...document.querySelectorAll('.box, #ruler')].map((b) => [b.id, rect(b)])),
+    dpr: devicePixelRatio,
+    scrollY: Math.round(scrollY),
+    docHeight: document.documentElement.scrollHeight,
+    visualTop: Math.round(visualViewport.offsetTop),
+    media: ['(orientation: portrait)', '(orientation: landscape)', '(display-mode: standalone)', '(pointer: coarse)', '(hover: hover)']
+      .filter((m) => matchMedia(m).matches).join(' '),
+    href: location.href,
+    agent: navigator.userAgent,
+  });
+  const send = (why, event) =>
+    fetch('/duo-lab/report', { method: 'POST', body: JSON.stringify(full(why, event)), keepalive: true }).catch(() => {});
+  const later = (why) => { clearTimeout(timer); timer = setTimeout(() => send(why), 300); };
+  // Each touch, on a box or not: where it was on the page, the window and the screen.
+  addEventListener('pointerdown', (e) => send('touch', {
+    on: e.target.id || e.target.tagName,
+    client: `${Math.round(e.clientX)},${Math.round(e.clientY)}`,
+    page: `${Math.round(e.pageX)},${Math.round(e.pageY)}`,
+    screen: `${Math.round(e.screenX)},${Math.round(e.screenY)}`,
+    type: e.pointerType,
+  }), true);
+  // In the strip, a touch gets to the page, but its target is <html>, not the box under it.
+  // So the page finds the box itself: the box whose rectangle has the point in it.
+  const boxAt = (x, y) => [...document.querySelectorAll('.box')].find((b) => {
+    const r = b.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  for (const type of ['pointerup', 'click', 'touchend'])
+    addEventListener(type, (e) => {
+      const p = e.changedTouches?.[0] ?? e;
+      const box = boxAt(p.clientX, p.clientY);
+      const from = document.elementFromPoint(p.clientX, p.clientY);
+      send(type, {
+        on: e.target.id || e.target.tagName,
+        client: `${Math.round(p.clientX)},${Math.round(p.clientY)}`,
+        byRect: box?.id ?? 'none',
+        elementFromPoint: from ? from.id || from.tagName : 'null',
+      });
+      if (box && e.target !== box && type === 'pointerup') {
+        box.classList.add('hit');
+        box.textContent = box.id + '✓';
+        hits.add(box.id + '(by rect)');
+      }
+    }, true);
+  for (const box of document.querySelectorAll('.box'))
+    box.addEventListener('click', () => { box.classList.add('hit'); hits.add(box.id); send('tap', { box: box.id }); });
+  addEventListener('resize', () => later('resize'));
+  addEventListener('scroll', () => later('scroll'));
+  document.getElementById('page').addEventListener('scroll', () => later('page scroll'));
+  visualViewport.addEventListener('resize', () => later('visual resize'));
+  visualViewport.addEventListener('scroll', () => later('visual scroll'));
+  screen.orientation?.addEventListener('change', () => later('turn'));
+  addEventListener('pageshow', () => send('pageshow'));
+  document.addEventListener('visibilitychange', () => send(`visibility ${document.visibilityState}`));
+  addEventListener('error', (e) => send('error', { message: e.message, line: e.lineno }));
+  send('load');
+</script>
+</body>
+</html>

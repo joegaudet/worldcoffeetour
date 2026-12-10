@@ -1,0 +1,41 @@
+import { click } from '@ember/test-helpers';
+
+/**
+ * The rail of Joinery's shell on the iPhone Duo. It has one set of controls for the page, one
+ * for the menu and one for a modal, and it shows only the set that is on (`data-on`). The
+ * harnesses read that set from the DOM: a role query also finds the sets that are off.
+ */
+const ON = '[data-jn-shell-toolbar] [data-jn-rail-set][data-on]';
+
+const nameOf = (control: Element) =>
+  (control.getAttribute('aria-label') ?? control.textContent ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const controls = (kind: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>(`${ON} ${kind}`));
+
+function find(kind: string, name: string): HTMLElement {
+  const control = controls(kind).find((c) => nameOf(c) === name);
+  if (!control)
+    throw new Error(`The rail has no ${kind} with the name "${name}".`);
+  return control;
+}
+
+/** The names of the buttons and the tabs of the set that shows, in order. Empty with no rail. */
+export const railNames = () => controls('button').map(nameOf);
+
+/** The tab that is chosen in the set that shows, or null. */
+export const railChosen = () =>
+  controls('[role="tab"][aria-selected="true"]').map(nameOf)[0] ?? null;
+
+/** Whether a button (not a tab) of the set that shows can be pressed. */
+export const railEnabled = (name: string) =>
+  !find('button:not([role="tab"])', name).matches(':disabled');
+
+/** Presses a button (not a tab) of the set that shows. */
+export const pressRail = (name: string) =>
+  click(find('button:not([role="tab"])', name));
+
+/** Presses a tab of the set that shows. */
+export const pressRailTab = (name: string) => click(find('[role="tab"]', name));

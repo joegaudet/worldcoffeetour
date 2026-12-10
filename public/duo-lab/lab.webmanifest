@@ -1,0 +1,17 @@
+{
+  "name": "Duo Lab",
+  "short_name": "Duo Lab",
+  "id": "/duo-lab/",
+  "scope": "/duo-lab/",
+  "start_url": "/duo-lab/index.html",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "/duo-lab/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
