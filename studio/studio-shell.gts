@@ -263,6 +263,9 @@ export default class StudioShell extends Component<Signature> {
                       <m.Item @onSelect={{fn this.go "/"}}>
                         <Icon @icon={{Globe}} />The tour
                       </m.Item>
+                      <m.Item @onSelect={{fn this.go "/studio?rail=debug"}}>
+                        <Icon @icon={{Menu}} />Screen numbers
+                      </m.Item>
                       <m.Separator />
                       <m.Item @onSelect={{this.signOut}}>
                         <Icon @icon={{LogOut}} />Sign out

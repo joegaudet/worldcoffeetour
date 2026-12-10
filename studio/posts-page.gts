@@ -134,14 +134,16 @@ export default class PostsPage extends Component<Signature> {
               <Button {{on "click" @onNewCapture}}><Icon @icon={{Camera}} />New
                 at a cafe</Button>
             {{/if}}
-            {{#if @onNewPost}}
-              <Button @variant="outline" {{on "click" @onNewPost}}><Icon
-                  @icon={{Plus}}
-                />New post</Button>
-            {{/if}}
-            {{#if @onCheckInstagram}}
-              <InstagramCheck @onCheck={{@onCheckInstagram}} />
-            {{/if}}
+            <div class="studio-action-group" data-testid="studio-action-group">
+              {{#if @onNewPost}}
+                <Button @variant="outline" {{on "click" @onNewPost}}><Icon
+                    @icon={{Plus}}
+                  />New post</Button>
+              {{/if}}
+              {{#if @onCheckInstagram}}
+                <InstagramCheck @onCheck={{@onCheckInstagram}} />
+              {{/if}}
+            </div>
           </StudioRailActions>
         </page.Actions>
       </page.Header>

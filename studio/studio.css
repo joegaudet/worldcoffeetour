@@ -2036,33 +2036,37 @@ button.capture-phase {
  */
 
 /* Closed, in Safari: the rail holds Safari's buttons over the last 84 px of the page. */
-.studio.fits-rail {
-  padding-right: 5.25rem;
-}
-
+.studio.fits-rail,
 .studio.has-rail {
-  --studio-rail: max(env(safe-area-inset-right), 5.25rem);
-
-  padding-right: var(--studio-rail);
+  /* studio-rail.ts sets it from the width of the page; elsewhere the rail takes 84 px. */
+  padding-right: var(--studio-pad, 5.25rem);
 }
 
+/* Outside the rail a group of actions is only a wrapper. */
+.studio-action-group {
+  display: contents;
+}
+
+/*
+ * The rail looks like the system's own buttons beside it: round glass buttons with only an
+ * icon, a group of them as one pill, and the main action at the bottom in the accent.
+ */
 .studio-rail {
+  --studio-rail-button: 3rem;
+
   position: fixed;
   inset-block: 0;
-
-  /* The rail is a side of the device, not of the text: the right in every direction. */
-  right: 0;
+  left: var(--studio-rail-left, calc(100% - 5.25rem));
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  inline-size: var(--studio-rail);
+  inline-size: 5.25rem;
   box-sizing: border-box;
 
-  /* The system controls take the top of the rail: about 200 px in portrait, 150 in landscape. */
-  padding-block: 13.5rem env(safe-area-inset-bottom);
-  border-left: 1px solid var(--glass-line);
+  /* The system controls take the top of the rail: about 200 px in portrait. */
+  padding-block: 13.5rem calc(1.5rem + env(safe-area-inset-bottom));
   background: var(--background);
 }
 
@@ -2072,37 +2076,62 @@ button.capture-phase {
   }
 }
 
-.studio-rail .studio-rail-menu {
-  inline-size: 3rem;
-  block-size: 3rem;
-  border: 1px solid var(--border);
-  border-radius: 0.9rem;
-}
-
 .studio-rail-actions {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.75rem;
 }
 
-/* A page action in the rail: the icon in a square, the words under it. */
+.studio-rail .studio-rail-menu,
 .studio-rail-actions .jn-button {
-  flex-direction: column;
-  gap: 0.2rem;
-  inline-size: 3.75rem;
-  block-size: auto;
-  padding: 0.5rem 0.25rem;
-  border-radius: 0.9rem;
-  font-size: 0.625rem;
-  line-height: 1.15;
-  white-space: normal;
-  text-align: center;
+  justify-content: center;
+  inline-size: var(--studio-rail-button);
+  block-size: var(--studio-rail-button);
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  backdrop-filter: blur(18px) saturate(1.4);
+  color: var(--foreground);
+
+  /* The words stay the button's name; only the icon shows. */
+  font-size: 0;
 }
 
+.studio-rail .studio-rail-menu svg,
 .studio-rail-actions .jn-button svg {
-  inline-size: 1.3rem;
-  block-size: 1.3rem;
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+}
+
+/* The main action: the accent, at the bottom of the rail. */
+.studio-rail-actions .jn-button[data-variant="default"] {
+  order: 99;
+  margin-block-start: auto;
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* A group: one pill, its buttons stacked, with no circle of their own. */
+.studio-rail-actions :is(.studio-action-group, .jn-button-group) {
+  display: flex;
+  flex-direction: column;
+  inline-size: var(--studio-rail-button);
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.studio-rail-actions
+  :is(.studio-action-group, .jn-button-group)
+  :is(.jn-button, .jn-button:hover) {
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
 }
 
 /* The Instagram message shows over the page, not in the narrow rail. */
