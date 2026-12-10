@@ -2106,6 +2106,11 @@ button.capture-phase {
   block-size: 1.35rem;
 }
 
+/* Only the icon: a label in an element of its own goes too (the bare words are size 0). */
+.studio-rail :is(.studio-rail-menu, .jn-button) > :not(svg) {
+  display: none;
+}
+
 /* The main action: the accent, at the bottom of the rail. */
 .studio-rail-actions .jn-button[data-variant="default"] {
   order: 99;
