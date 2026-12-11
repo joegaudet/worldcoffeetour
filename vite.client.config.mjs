@@ -23,7 +23,7 @@ export default mergeConfig(base, {
         // too. A group takes no dependencies of its modules, so code that the reader pages share
         // (Joinery primitives, floating-ui) does not go into the studio chunk.
         codeSplitting: {
-          includeDependenciesRecursively: false,
+          includeDependenciesRecursively: true,
           groups: [
             {
               name: 'studio',
