@@ -78,23 +78,23 @@ importers:
         specifier: 1.0.0
         version: 1.0.0(@babel/core@7.29.17)(@ember-joinery/ember@wt-joinery-wct-combo2+packages+ember)(@ember-joinery/primitives@wt-joinery-wct-combo2+packages+primitives)(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@glimmer/component@2.2.1)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))
       '@foreman-ts/core':
-        specifier: 0.1.0
-        version: 0.1.0(@real-enums/core@2.3.0)
+        specifier: 0.2.0
+        version: 0.2.0(@real-enums/core@2.3.0)
       '@foreman-ts/ember':
-        specifier: 0.1.0
-        version: 0.1.0(@babel/core@7.29.17)(@ember-joinery/primitives@wt-joinery-wct-combo2+packages+primitives)(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/starter-kit@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(ember-source@7.4.2(@glimmer/component@2.2.1))(yjs@13.6.33)
+        specifier: 0.2.0
+        version: 0.2.0(@babel/core@7.29.17)(@ember-joinery/primitives@wt-joinery-wct-combo2+packages+primitives)(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/starter-kit@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(ember-source@7.4.2(@glimmer/component@2.2.1))(yjs@13.6.33)
       '@foreman-ts/protocol':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@foreman-ts/provider-anthropic':
-        specifier: 0.1.0
-        version: 0.1.0(@real-enums/core@2.3.0)
+        specifier: 0.2.0
+        version: 0.2.0(@real-enums/core@2.3.0)
       '@foreman-ts/server':
-        specifier: 0.1.0
-        version: 0.1.0(@real-enums/core@2.3.0)
+        specifier: 0.2.0
+        version: 0.2.0(@real-enums/core@2.3.0)
       '@foreman-ts/voice':
-        specifier: 0.1.0
-        version: 0.1.0(@real-enums/core@2.3.0)
+        specifier: 0.2.0
+        version: 0.2.0(@real-enums/core@2.3.0)
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
@@ -256,8 +256,8 @@ importers:
         specifier: ^9.39.5
         version: 9.39.5
       '@foreman-ts/test-support':
-        specifier: 0.1.0
-        version: 0.1.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3)
+        specifier: 0.2.0
+        version: 0.2.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3)
       '@glimmer/component':
         specifier: ^2.2.1
         version: 2.2.1
@@ -1852,59 +1852,59 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@foreman-ts/core@0.1.0':
-    resolution: {integrity: sha512-+RYGHyh1BcQDPiMM+Y6z0cJb0Z7k7aX/I5iPZw2KxBNRy3Pcq6DT4P3XXWb1Nvgdzc4mUrKXWaADyesXYks+lw==}
+  '@foreman-ts/core@0.2.0':
+    resolution: {integrity: sha512-+/W2MXC7qYrynY+hzP6nwqjgDbgRs9AItCKqR5EqiJjqQv6JWtFpalLmoCEjL2+yL+ePr9IH4rVrsckU+uDgVQ==}
     engines: {node: '>=22.12.0'}
 
-  '@foreman-ts/ember@0.1.0':
-    resolution: {integrity: sha512-uOdicj1Wz0E5hbT2WD5xyLScJDwV8MrTQkyv95lsBwCJEfJkXY5axVXyRMfHFzExsnvR1yfkrnBddF+AgkgoPg==}
+  '@foreman-ts/ember@0.2.0':
+    resolution: {integrity: sha512-nSnL+byuYKQHbct5FAGG6ajDaBMy5or0bwa3AsLSiZUgztTfPXOwURJjMOGxJEtyHsX8XcNj6W/2Kt0opU498g==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@glimmer/component': '>= 2.0.0'
       ember-source: '>= 6.12.0'
 
-  '@foreman-ts/livery@0.1.0':
-    resolution: {integrity: sha512-/Ceitf8/LmQxLLC2tf3FwyI1bt+Cki84ca/ACt/32y7fQmv8mxJATh5YvRkjATSsj0ALoFAbrsFGt80CBjBbcg==}
+  '@foreman-ts/livery@0.2.0':
+    resolution: {integrity: sha512-ZqMLRhCbo3WQ57Qbl2mXnjKIMXbod9ZvHIoFgWh3Sy5TIG69PirdXD8+CbRVtjgtFHJEMjI/Y27y2q0vSyvmtA==}
     engines: {node: '>=22.12.0'}
 
-  '@foreman-ts/machines@0.1.0':
-    resolution: {integrity: sha512-J2YmJ5IQr9rxl3omB/HlMEGFbRveaaIYgSEMuzXQMxZuwKzg5/3iDMq9CYt2cw1v6n8/jdKjsIgvtf2ANUxTbw==}
-    engines: {node: '>=22.12.0'}
-    peerDependencies:
-      '@real-enums/core': ^2.2.0
-
-  '@foreman-ts/memory@0.1.0':
-    resolution: {integrity: sha512-BLsoVDDtEBlySxCmSLJ1zM3x/z9r1dEKH/YEqbbW8fTGH8PYo1MTh7wMrmA/s3jW4RmCR85e42J3venEOPpoDw==}
-    engines: {node: '>=22.12.0'}
-
-  '@foreman-ts/protocol@0.1.0':
-    resolution: {integrity: sha512-jB5DgvY3V8+Maix+YHDMihu9w2MYwKK7hzSE26oX3IduwX6hCACUB3DHdRohA3jcIB9/D8uU/8w3FGWHVYTE1w==}
-    engines: {node: '>=22.12.0'}
-
-  '@foreman-ts/provider-anthropic@0.1.0':
-    resolution: {integrity: sha512-AG0aVbj/NhzvDZjsfEfbaJ1LV9OzXgOrgYDHgsyEXZk4vXntEcOKC+kDoUVgckWkRqaZl/iuccAcrMzVxIDwqA==}
-    engines: {node: '>=22.12.0'}
-
-  '@foreman-ts/registry@0.1.0':
-    resolution: {integrity: sha512-M+kWjyJXl9jPxRx+GVo/afbae6Hu3a/xgxt2dm1rswD7DUZhi9uhStmLzkd6eZ0xtcN7dz+2MXw0WKm00MylJA==}
-    engines: {node: '>=22.12.0'}
-
-  '@foreman-ts/server@0.1.0':
-    resolution: {integrity: sha512-ew0pM6DQ+rFdUw2cD3Rd4GIgFUmmMB+GKyGIp15dTthaWRAp7WagVPrAqSelDRvH5ogo3CgoERTLVQLepw8uIA==}
+  '@foreman-ts/machines@0.2.0':
+    resolution: {integrity: sha512-EeAcy6XO23JyC39eqVWVjEad39R4b5OEjJxWmJACg7a7iouHDR6z3BJDUNq5GqTa0SU5gskje+w4sUweIs0C9w==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@real-enums/core': ^2.2.0
 
-  '@foreman-ts/skills@0.1.0':
-    resolution: {integrity: sha512-pdAl5iB6Rp97LOn9WBezkVMY3QBSLiqlcNRtYoAiCCfkmN+a2sx3yFcPXHP50nlYkuvFF6Yb2jChYKKbQGjcAw==}
+  '@foreman-ts/memory@0.2.0':
+    resolution: {integrity: sha512-OC90Z2pMlj8AmWBgn2SCOMUCIdze719PPCRFRCVCdGcaS6/QhwSk5geaD0Kjfb1aSgkJTXT9QYis7OHS6OKXQA==}
     engines: {node: '>=22.12.0'}
 
-  '@foreman-ts/test-support@0.1.0':
-    resolution: {integrity: sha512-TvziEYMDvTvrlLeY/1ncXpdk3pTqaxhknqZPr+VnD827o4ON+v40E0pElbSHu8aPM44SLGwUlalwbkClweNAgA==}
+  '@foreman-ts/protocol@0.2.0':
+    resolution: {integrity: sha512-I5X55tNXc6re00pJE0Po8pIoV+nWi2Bi5/pcPTb1NayZaXF4lQ87KWwuQHbCoPLyAfDHsTUiSdI+TjP88PEjuw==}
     engines: {node: '>=22.12.0'}
 
-  '@foreman-ts/voice@0.1.0':
-    resolution: {integrity: sha512-PM3AYZQl16uZWLhHiyZWQdlylS7AvHC/+6hwPOneduFGX53KZzUNb/YziKefHLQcRnuh0RwWmJ2SE8V755FIFQ==}
+  '@foreman-ts/provider-anthropic@0.2.0':
+    resolution: {integrity: sha512-NAYnVSpDSVsql1ZTARDRuuqQNsGOLjHvoJ5XLsv1+cxxpgSgnJ+W2+/o/gZsZLeLnB+Lwt1zNz1d1l1r2UB52Q==}
+    engines: {node: '>=22.12.0'}
+
+  '@foreman-ts/registry@0.2.0':
+    resolution: {integrity: sha512-OLWm7fmtTGhrmRmVKwKD5vS5jS2Ku7MjnLhN8iGpcjPWCMcS21xUhC8FYK6+HEUpLRKANRvfmDYALZOuTyhBRw==}
+    engines: {node: '>=22.12.0'}
+
+  '@foreman-ts/server@0.2.0':
+    resolution: {integrity: sha512-GFgDqFCLaqh4LQRBeF2aO3UNorwiD4AdUy5iBco2nvKmN1cAFAMWn/j2HtwJx+afL6veOhfk6M/Bjy7biWLjyA==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@real-enums/core': ^2.2.0
+
+  '@foreman-ts/skills@0.2.0':
+    resolution: {integrity: sha512-ADOJRxaf8XELmO9mL4R9aitFRVWMEAO1+VpCHMNM/Ijrv08UFjMowJa1UImowhMnTrnombEnHqXw9SmJMIpKrQ==}
+    engines: {node: '>=22.12.0'}
+
+  '@foreman-ts/test-support@0.2.0':
+    resolution: {integrity: sha512-6aX+mWFQCbenOnCbNHqDXImA78FlzjBdpY2NLEI8Rcc2cVjF38khyQyqX4KemkXgd3Ij8QTtHaUaxg++vCuMCA==}
+    engines: {node: '>=22.12.0'}
+
+  '@foreman-ts/voice@0.2.0':
+    resolution: {integrity: sha512-d4SAWhDRh1C2MMWPoFVQXajvKgShj6TbHz7bq8vc1boPexxfK52uVDcOIREKNwxEOuIkQR1BX6BXaDzbTwnBJQ==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@huggingface/transformers': ^4.3.2
@@ -9671,15 +9671,15 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@foreman-ts/core@0.1.0(@real-enums/core@2.3.0)':
+  '@foreman-ts/core@0.2.0(@real-enums/core@2.3.0)':
     dependencies:
-      '@foreman-ts/machines': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/machines': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/protocol': 0.2.0
       ajv: 8.20.0
     transitivePeerDependencies:
       - '@real-enums/core'
 
-  '@foreman-ts/ember@0.1.0(@babel/core@7.29.17)(@ember-joinery/primitives@wt-joinery-wct-combo2+packages+primitives)(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/starter-kit@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(ember-source@7.4.2(@glimmer/component@2.2.1))(yjs@13.6.33)':
+  '@foreman-ts/ember@0.2.0(@babel/core@7.29.17)(@ember-joinery/primitives@wt-joinery-wct-combo2+packages+primitives)(@ember/test-helpers@5.8.1(@babel/core@7.29.17))(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/extension-collaboration-caret@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)))(@tiptap/extension-collaboration@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap/pm@3.35.2)(@tiptap/starter-kit@3.35.2)(@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(ember-source@7.4.2(@glimmer/component@2.2.1))(yjs@13.6.33)':
     dependencies:
       '@dovetail-ts/ember': 1.1.1(e39c58f4eeb99fd63aaea513f9202b97)
       '@dovetail-ts/notifications': 1.1.2(@babel/core@7.29.17)(@glimmer/component@2.2.1)(@glint/template@1.11.2)(@real-enums/core@2.3.0)(@warp-drive/core@5.9.1(@babel/core@7.29.17)(@glint/template@1.11.2))(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.11.2))(ember-source@7.4.2(@glimmer/component@2.2.1))
@@ -9693,11 +9693,11 @@ snapshots:
       '@ember-marquetry/markdown': 1.0.0
       '@ember/test-waiters': 4.1.2
       '@embroider/addon-shim': 1.11.0
-      '@foreman-ts/core': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/livery': 0.1.0
-      '@foreman-ts/machines': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/protocol': 0.1.0
-      '@foreman-ts/voice': 0.1.0(@real-enums/core@2.3.0)
+      '@foreman-ts/core': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/livery': 0.2.0
+      '@foreman-ts/machines': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/protocol': 0.2.0
+      '@foreman-ts/voice': 0.2.0(@real-enums/core@2.3.0)
       '@glimmer/component': 2.2.1
       '@real-enums/core': 2.3.0
       '@switchyard-ts/core': 0.6.0(@real-enums/core@2.3.0)
@@ -9734,49 +9734,49 @@ snapshots:
       - supports-color
       - yjs
 
-  '@foreman-ts/livery@0.1.0':
+  '@foreman-ts/livery@0.2.0':
     dependencies:
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/protocol': 0.2.0
       yaml: 2.9.1
 
-  '@foreman-ts/machines@0.1.0(@real-enums/core@2.3.0)':
+  '@foreman-ts/machines@0.2.0(@real-enums/core@2.3.0)':
     dependencies:
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/protocol': 0.2.0
       '@real-enums/core': 2.3.0
       '@switchyard-ts/core': 0.6.0(@real-enums/core@2.3.0)
 
-  '@foreman-ts/memory@0.1.0(@real-enums/core@2.3.0)':
+  '@foreman-ts/memory@0.2.0(@real-enums/core@2.3.0)':
     dependencies:
-      '@foreman-ts/core': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/core': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/protocol': 0.2.0
     transitivePeerDependencies:
       - '@real-enums/core'
 
-  '@foreman-ts/protocol@0.1.0': {}
+  '@foreman-ts/protocol@0.2.0': {}
 
-  '@foreman-ts/provider-anthropic@0.1.0(@real-enums/core@2.3.0)':
+  '@foreman-ts/provider-anthropic@0.2.0(@real-enums/core@2.3.0)':
     dependencies:
-      '@foreman-ts/core': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/core': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/protocol': 0.2.0
     transitivePeerDependencies:
       - '@real-enums/core'
 
-  '@foreman-ts/registry@0.1.0':
+  '@foreman-ts/registry@0.2.0':
     dependencies:
-      '@foreman-ts/protocol': 0.1.0
-      '@foreman-ts/skills': 0.1.0
+      '@foreman-ts/protocol': 0.2.0
+      '@foreman-ts/skills': 0.2.0
       ajv: 8.20.0
 
-  '@foreman-ts/server@0.1.0(@real-enums/core@2.3.0)':
+  '@foreman-ts/server@0.2.0(@real-enums/core@2.3.0)':
     dependencies:
-      '@dovetail-ts/protocol': 1.1.1
+      '@dovetail-ts/protocol': 1.1.2
       '@dovetail-ts/server': 1.1.1
-      '@foreman-ts/core': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/machines': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/memory': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/protocol': 0.1.0
-      '@foreman-ts/registry': 0.1.0
-      '@foreman-ts/skills': 0.1.0
+      '@foreman-ts/core': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/machines': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/memory': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/protocol': 0.2.0
+      '@foreman-ts/registry': 0.2.0
+      '@foreman-ts/skills': 0.2.0
       '@hono/node-server': 2.1.11(hono@4.13.23)
       '@opentelemetry/api': 1.10.0
       '@real-enums/core': 2.3.0
@@ -9787,15 +9787,15 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@foreman-ts/skills@0.1.0':
+  '@foreman-ts/skills@0.2.0':
     dependencies:
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/protocol': 0.2.0
       ajv: 8.20.0
       yaml: 2.9.1
 
-  '@foreman-ts/test-support@0.1.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3)':
+  '@foreman-ts/test-support@0.2.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3)':
     dependencies:
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/protocol': 0.2.0
       '@harnessed-ts/core': 0.10.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3)
       '@harnessed-ts/should': 0.10.0(@babel/core@7.29.17)(@babel/plugin-proposal-decorators@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-class-static-block@8.1.5(@babel/core@7.29.17))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17))(esbuild@0.28.2)(typescript@6.0.3)
     transitivePeerDependencies:
@@ -9807,10 +9807,10 @@ snapshots:
       - esbuild
       - typescript
 
-  '@foreman-ts/voice@0.1.0(@real-enums/core@2.3.0)':
+  '@foreman-ts/voice@0.2.0(@real-enums/core@2.3.0)':
     dependencies:
-      '@foreman-ts/machines': 0.1.0(@real-enums/core@2.3.0)
-      '@foreman-ts/protocol': 0.1.0
+      '@foreman-ts/machines': 0.2.0(@real-enums/core@2.3.0)
+      '@foreman-ts/protocol': 0.2.0
       '@real-enums/core': 2.3.0
       '@switchyard-ts/core': 0.6.0(@real-enums/core@2.3.0)
 

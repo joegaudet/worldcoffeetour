@@ -122,12 +122,12 @@ const recorded = (turn: string, like: Like) => ({
 /**
  * A microphone that stays open. A pause ends a clip: the clip goes to the transcriber of the
  * page, and its text comes back as a final transcript while the microphone listens.
- * shortcut: stands in for `clipSpeechToText` with `endOnSilence` of Foreman 0.2; with 0.2, use
- * the real adapter with a fake microphone.
+ * It stands in for `clipSpeechToText` with `endOnSilence`: the text has `utterance: true`, and
+ * each listener of the session gets it.
  */
 class PausingMic {
   #transcriber: Transcriber | null = null;
-  #listener: ((t: Transcript) => void) | null = null;
+  #listeners = new Set<(t: Transcript) => void>();
   open = false;
 
   speech = (transcriber: Transcriber): SpeechToText => {
@@ -140,8 +140,8 @@ class PausingMic {
     return Promise.resolve({
       amplitude: silentAmplitude,
       onTranscript: (listener) => {
-        this.#listener = listener;
-        return () => (this.#listener = null);
+        this.#listeners.add(listener);
+        return () => this.#listeners.delete(listener);
       },
       stop: () => {
         this.open = false;
@@ -156,12 +156,13 @@ class PausingMic {
     const text = await this.#transcriber!.transcribe(
       new Blob(['clip'], { type: 'audio/webm' }),
     );
-    this.#listener?.({ text, final: true });
+    for (const listener of this.#listeners)
+      listener({ text, final: true, utterance: true });
     await settled();
   }
 }
 
-/** A microphone for the real `clipSpeechToText` of Foreman 0.1.0: each record gives one clip. */
+/** A microphone for the real `clipSpeechToText`: each record gives one clip. */
 const clipMic = {
   record: () =>
     Promise.resolve({
@@ -473,7 +474,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     assert.deepEqual(polishes[1]?.interview?.likes, []);
   });
 
-  test('with Foreman 0.1.0 a tap ends the clip: each clip goes once, and the mic closes', async function (assert) {
+  test('with no `endOnSilence` a tap ends the clip: each clip goes once, and the mic closes', async function (assert) {
     const { page, connection, takes } = await setup({
       said: ['The milk was really silky.'],
       speech: (transcriber) =>
