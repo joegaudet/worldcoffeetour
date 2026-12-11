@@ -22,7 +22,11 @@ const rows: PostRow[] = Array.from({ length: 40 }, (_, i) => {
     status: draft ? 'draft' : 'published',
     rating: draft ? null : String((i % 5) + 1),
     visited: `2026-11-${String((i % 28) + 1).padStart(2, '0')}`,
-    cafe: `Cafe ${i + 1}`,
+    // One long name: a row must cut it, and not make the page wider.
+    cafe:
+      i === 2
+        ? 'Amazing stop on the Whistler road, with a rocket of a cortado'
+        : `Cafe ${i + 1}`,
     city: CITIES[i % CITIES.length]!,
     country: 'Canada',
     // The first post has one photo: a capture of it can open the Talk step.
