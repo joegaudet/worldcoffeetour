@@ -6,10 +6,26 @@ import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 import { UPLOAD_RULES, type UploadKind } from './photo-rules';
 
 export interface PhotoFiles {
-  /** The host of the Blob store. The studio records only photos on it. */
-  host: string;
-  /** A client token for one upload of this kind to this pathname. */
+  /** The URL of the store, with no `/` at the end. The studio records only photos under it. */
+  base: string;
+  /** A client token for one upload of this kind to this pathname (Blob). */
   token(pathname: string, kind: UploadKind): Promise<string>;
+  /**
+   * A signed form upload of one file to this pathname with a new suffix, and the URL of the
+   * file (the bucket, server/bucket-files.ts). Not set: the browser uses the Blob client.
+   */
+  upload?(
+    pathname: string,
+    kind: UploadKind,
+    type: string,
+  ): Promise<{ url: string; fields: Record<string, string>; file: string }>;
+  /** A short-lived URL that reads the file of a key (the bucket is private). */
+  signedUrl?(key: string, now?: Date): Promise<string>;
+  /**
+   * The URL that an outside service (Instagram, the transcription) reads: a fresh signed read
+   * for a file of the bucket, so it does not depend on the /photos redirect. Not set: the URL.
+   */
+  readable?(url: string): Promise<string>;
   remove(url: string): Promise<void>;
   /** Copies a photo from another site (Instagram) into the store, and gives its URL. */
   copy(source: string, pathname: string): Promise<string>;
@@ -25,7 +41,7 @@ export function blobFiles(
   http: (url: string) => Promise<Response> = globalThis.fetch,
 ): PhotoFiles {
   return {
-    host: blobHost(token),
+    base: `https://${blobHost(token)}`,
     token: (pathname, kind) =>
       generateClientTokenFromReadWriteToken({
         token,
@@ -52,8 +68,12 @@ export function blobFiles(
 
 /** No Blob store (the tests and local runs): an upload is refused. */
 export const noFiles: PhotoFiles = {
-  host: '',
+  base: '',
   token: () => Promise.reject(new Error('This server has no Blob store.')),
   remove: () => Promise.resolve(),
   copy: () => Promise.reject(new Error('This server has no Blob store.')),
 };
+
+/** The URL of a file that an outside service can read (PhotoFiles.readable). */
+export const readableUrl = (files: PhotoFiles | undefined, url: string) =>
+  files?.readable ? files.readable(url) : Promise.resolve(url);

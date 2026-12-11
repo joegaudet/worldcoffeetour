@@ -216,6 +216,111 @@ export const StudioCaptureHarness = host(
         .trim();
     }
 
+    /** The names of the phases, in order ("Talk", "Ask", "Suggest", "Direct"). */
+    async phases(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [
+          role('list', { name: 'Narration' }),
+        ]).texts()
+      ).map((t) => t.replace(/^\d+\s*/, '').trim());
+    }
+
+    /** True while the open mic listens (its button reads "Stop listening"). */
+    async listening(): Promise<boolean> {
+      return (
+        (await this.#q(role('button', { name: 'Stop listening' })).count()) ===
+        1
+      );
+    }
+
+    /** Taps the open mic to close it. */
+    async stopListening(): Promise<void> {
+      await this.#q(role('button', { name: 'Stop listening' })).click();
+    }
+
+    async askMe(): Promise<void> {
+      await this.#q(role('button', { name: 'Ask me' })).click();
+    }
+
+    /** The question of the Interviewer that shows now. */
+    async question(): Promise<string> {
+      return (
+        await this.#q(role('heading'), [testId('ask-question')]).text()
+      ).trim();
+    }
+
+    /** "Question 1 of 3". */
+    async askCount(): Promise<string> {
+      return (await this.#q(testId('capture-ask-count')).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    /** Taps a chip of the question that shows. */
+    async tapChip(label: string): Promise<void> {
+      await this.#q(role('button', { name: label }), [
+        testId('ask-question'),
+      ]).click();
+    }
+
+    /** What Joe said last in the Ask phase, as the bubble shows it. */
+    async said(): Promise<string> {
+      return (await this.#q(testId('capture-said')).text()).trim();
+    }
+
+    async skip(): Promise<void> {
+      await this.#q(role('button', { name: 'Skip' })).click();
+    }
+
+    async nextQuestion(): Promise<void> {
+      await this.#q(role('button', { name: 'Next question' })).click();
+    }
+
+    /** The title of the screen (the first heading of level 2). */
+    async heading(): Promise<string> {
+      return (
+        await this.#q(role('heading', { level: 2 }))
+          .first()
+          .text()
+      ).trim();
+    }
+
+    async whatYouLiked(): Promise<void> {
+      await this.#q(role('button', { name: 'What you liked' })).click();
+    }
+
+    /** The likes of "What you liked": "text MARK · PHOTO". */
+    async liked(): Promise<string[]> {
+      return (
+        await this.#q(role('listitem'), [testId('capture-liked')]).texts()
+      ).map((t) =>
+        t
+          .replace(/\s+/g, ' ')
+          .replace(/ Drop$/, '')
+          .trim(),
+      );
+    }
+
+    async dropLike(text: string): Promise<void> {
+      await this.#q(role('button', { name: `Drop ${text}` })).click();
+    }
+
+    async oneMore(): Promise<void> {
+      await this.#q(role('button', { name: 'One more' })).click();
+    }
+
+    /** "Suggest a caption and story". */
+    async suggest(): Promise<void> {
+      await this.#q(
+        role('button', { name: 'Suggest a caption and story' }),
+      ).click();
+    }
+
+    /** Drops the line of an edit that came from an answer (Suggest). */
+    async dropEdit(n: number): Promise<void> {
+      await this.#q(role('button', { name: `Drop edit ${n}` })).click();
+    }
+
     async giveDirection(): Promise<void> {
       await this.#q(role('button', { name: 'Give direction' })).click();
     }

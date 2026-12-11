@@ -1,7 +1,7 @@
 // The users of the studio and their roles, on Neon or in memory (db/migrations/006_users.sql).
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { neon } from '@neondatabase/serverless';
+import { connect } from './sql';
 import type { Role } from './studio-policy';
 
 export interface StudioUser {
@@ -133,7 +133,7 @@ const toUser = (r: Row): StudioUser => ({
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function neonUsers(databaseUrl: string): UsersStore {
-  const sql = neon(databaseUrl);
+  const sql = connect(databaseUrl);
   return {
     async all() {
       return (await sql`select * from users order by created_at`).map(toUser);
@@ -151,7 +151,7 @@ export function neonUsers(databaseUrl: string): UsersStore {
             passwordHash:
               row['password_hash'] == null
                 ? null
-                : String(row['password_hash']),
+                : (row['password_hash'] as string),
           }
         : null;
     },

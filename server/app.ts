@@ -21,9 +21,11 @@ import { createPasskeys, type WebAuthn } from './passkeys';
 import { memoryPasskeys, type PasskeyStore } from './passkey-store';
 import { memoryPosts, type PostsStore } from './posts-store';
 import type { PhotoFiles } from './blob-files';
+import { PHOTO_KEY } from './photo-rules';
 import { NO_INSTAGRAM, type IgLedger, type SyncResult } from './ig-sync';
 import type { IgCall } from './ig-publish';
 import type { Narrator } from './narrate';
+import type { Interviewer } from './interviewer';
 import { createStudioApi, publishDue } from './studio-api';
 import type { CommunityStore } from './community-store';
 import { buildTour, type TourStop } from '../app/utils/tour';
@@ -126,6 +128,8 @@ export interface ServerOptions {
   instagram?: () => Promise<SyncResult>;
   /** Speech to text and the polish of a capture (server/narrate.ts). Default: none. */
   narrator?: Narrator;
+  /** The Interviewer of the Ask phase (server/interviewer.ts), on a Node host. Default: none. */
+  interviewer?: Interviewer;
   /** The publish to Instagram (server/ig-publish.ts). Default: none, not set up. */
   publisher?: { call: IgCall; igUserId: string; ledger: IgLedger };
   env: Env;
@@ -153,6 +157,7 @@ export function createServer({
   files,
   instagram,
   narrator,
+  interviewer,
   publisher,
   env,
   assets,
@@ -203,6 +208,15 @@ export function createServer({
 
   app.get('/health', (c) => c.json({ ok: true }));
 
+  // A photo in the bucket (server/bucket-files.ts): a redirect to a signed read, so the file comes
+  // from the bucket. The signed URL stays the same for its hour, so the redirect can stay an hour.
+  app.get('/photos/*', async (c) => {
+    const key = c.req.path.slice('/photos/'.length);
+    if (!files?.signedUrl || !PHOTO_KEY.test(key)) return c.notFound();
+    c.header('Cache-Control', 'public, max-age=3600');
+    return c.redirect(await files.signedUrl(key), 302);
+  });
+
   // The studio: nothing behind the sign-in may stay in a cache (Vercel's edge or the browser).
   const noStore: MiddlewareHandler = async (c, next) => {
     await next();
@@ -228,10 +242,14 @@ export function createServer({
       instagram,
       comments: store,
       narrator,
+      interviewer,
       publisher,
       onChange: () => (cached = null),
     }),
   );
+  // The Foreman API of the Interviewer, at FOREMAN_BASE (/studio/foreman), behind the sign-in.
+  // Its own routes check the Foreman token of the draft (server/interviewer.ts).
+  if (interviewer) app.route('/studio', interviewer.foreman.app);
   // The other studio pages are the Ember app, in the browser only: no server render, no tour.
   // No RUM in the studio: its pages show the data of the team (reader pages only).
   const shell = studioShell(assets);
@@ -264,7 +282,7 @@ export function createServer({
     if (!env.CRON_SECRET || !same(header, `Bearer ${env.CRON_SECRET}`))
       return c.json({ error: 'No.' }, 401);
     if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
-    const result = await publishDue({ posts, publisher });
+    const result = await publishDue({ posts, publisher, files });
     if (result.published.length) cached = null;
     return c.json(result);
   });

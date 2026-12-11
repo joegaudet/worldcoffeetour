@@ -17,6 +17,7 @@ design/mock-src/
 design/
 .vercel/
 dist-ssr/
+dist-railway/
 
 # The Duo lab: test pages for the device, copied as they are.
 /public/duo-lab/

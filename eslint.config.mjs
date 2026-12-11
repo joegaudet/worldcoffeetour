@@ -54,6 +54,7 @@ export default defineConfig([
     'design/',
     '!**/.*',
     '.vercel/',
+    'dist-railway/',
   ]),
   js.configs.recommended,
   ember.configs.base,

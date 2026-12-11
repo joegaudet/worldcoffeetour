@@ -41,6 +41,7 @@ const Capture: TOC<{
         @onSave={{m.save}}
         @onPublish={{m.publish}}
         @onSchedule={{m.schedule}}
+        @interview={{m.interview}}
       />
     {{/each}}
   </ShellModal>

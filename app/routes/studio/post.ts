@@ -75,7 +75,7 @@ export default class StudioPostRoute extends Route {
           'studio',
         ) as typeof import('../../../studio/index');
         try {
-          const photo = await ui.uploadPhoto(id, file);
+          const photo = await ui.uploadPhoto(this.store, id, file);
           return resultOf(
             await api<Answer>(this.store, `${url}/photos`, photo),
           );

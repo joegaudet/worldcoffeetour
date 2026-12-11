@@ -6,11 +6,12 @@ import { babel } from '@rollup/plugin-babel';
 
 // The ES build of @simple-dom/* is not complete (void-map has only a default export), so the
 // server bundle takes simple-dom from its CommonJS `main`, as Node and the Veneer demos do.
+// pg-pool is the same: pg requires it, and its ES wrapper gives a module, not the Pool class.
 const simpleDomFromMain = () => ({
   name: 'wct:simple-dom-main',
   enforce: 'pre',
   resolveId(source, importer) {
-    if (!/^(simple-dom|@simple-dom\/[\w-]+)$/.test(source) || !importer)
+    if (!/^(simple-dom|@simple-dom\/[\w-]+|pg-pool)$/.test(source) || !importer)
       return null;
     return createRequire(importer).resolve(source);
   },

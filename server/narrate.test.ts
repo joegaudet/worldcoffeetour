@@ -56,4 +56,23 @@ describe('gatewayNarrator.polish', () => {
     expect(messages[0]!.content).toContain('Make it more lively');
     expect(messages[0]!.content).toContain('A corner cafe.');
   });
+
+  it("sends the likes of the Ask phase with their ids, as Joe's words", async () => {
+    await gatewayNarrator.polish({
+      transcript: 'I had an iced latte.',
+      cafe: { name: 'Pace Coffee' },
+      reviews: [],
+      likes: [
+        {
+          id: 'l1',
+          kind: 'dislike',
+          text: 'too sweet',
+          photoId: 'p-photo-1',
+          via: 'tap',
+        },
+      ],
+    });
+    const messages = calls[0]!['messages'] as { content: string }[];
+    expect(messages[0]!.content).toContain('[l1] dislike: too sweet');
+  });
 });

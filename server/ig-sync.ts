@@ -2,7 +2,7 @@
 // with its photos copied into Blob (the Instagram media URLs expire). The cron and the "Check
 // Instagram" button of the studio run it. The ig_media table is the ledger: it keeps the id of
 // each imported media, so a second run makes no second draft.
-import { neon } from '@neondatabase/serverless';
+import { connect } from './sql';
 import { SlugTaken, type PostsStore } from './posts-store';
 
 /** One media item of the Instagram Graph API. */
@@ -231,7 +231,7 @@ export function memoryLedger(rows: { id: string; taken: string }[]): IgLedger {
 }
 
 export function neonLedger(databaseUrl: string): IgLedger {
-  const sql = neon(databaseUrl);
+  const sql = connect(databaseUrl);
   return {
     async newest() {
       const rows =
