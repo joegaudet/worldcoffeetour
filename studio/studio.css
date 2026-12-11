@@ -2623,6 +2623,9 @@ button.capture-phase {
  */
 .studio-groups {
   display: grid;
+
+  /* The column is as wide as the page and no more: a long name is cut, and does not push it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
 }
 

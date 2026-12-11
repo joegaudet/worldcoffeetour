@@ -139,6 +139,13 @@ test.describe('the studio on the closed iPhone Duo', () => {
         'Tokyo, Canada 10',
         'Toronto, Canada 10',
       ]);
+    // A long name does not make a group wider than the page: each row ends before the rail.
+    const widest = await page
+      .locator('.studio-group-rows')
+      .evaluateAll((rows) =>
+        Math.max(...rows.map((r) => r.getBoundingClientRect().right)),
+      );
+    expect(widest).toBeLessThanOrEqual(382);
     const box = page.locator('main');
     await box.evaluate((main) => (main.scrollTop = 420));
     // The header of the group at the top of the screen is at the top edge of the page.
@@ -158,7 +165,7 @@ test.describe('the studio on the closed iPhone Duo', () => {
   }) => {
     await studio.rail.tap('Cafes');
     await expect.poll(() => studio.cafes.heads()).not.toEqual([]);
-    await studio.cafes.open('Cafe 3');
+    await studio.cafes.open('Cafe 4');
     await expect(page).toHaveURL(/\/studio\/cafes\/.+/);
     await expect
       .poll(async () => (await studio.rail.names())[0])
