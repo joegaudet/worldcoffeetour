@@ -1,6 +1,16 @@
 {
   "extends": "@ember/app-tsconfig",
-  "include": ["app", "client", "studio", "tests", "types", "server", "scripts"],
+  "include": [
+    "app",
+    "client",
+    "studio",
+    "tests",
+    "types",
+    "server",
+    "scripts",
+    "e2e",
+    "playwright.config.ts"
+  ],
   "compilerOptions": {
     "allowJs": true,
     "paths": {

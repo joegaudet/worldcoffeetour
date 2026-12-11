@@ -3,6 +3,10 @@ import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import type Owner from '@ember/owner';
+import { isDestroying } from '@ember/destroyable';
+import type RouterService from '@ember/routing/router-service';
+import { modifier } from 'ember-modifier';
+import type StudioCrumbsService from '../app/services/studio-crumbs';
 import { Button, Icon } from '@ember-joinery/ember';
 import StudioCrumbs from './studio-crumbs';
 import { SchemaForm } from '@ember-formwright/json-schema';
@@ -23,6 +27,8 @@ interface Signature {
     onSave: (input: CafeInput) => Promise<CafeResult>;
     /** MapLibre. The tests give one that never loads. */
     mapLib?: Promise<typeof import('maplibre-gl')>;
+    /** The cafe is beside the cafes list (the open iPhone Duo): the rail has no Back. */
+    pane?: boolean;
   };
 }
 
@@ -77,6 +83,28 @@ const inputOf = (model: Model, pin: Pin | null): CafeInput => ({
 /** One cafe in the studio: its fields, and its pin on a Meridian map. */
 export default class CafePage extends Component<Signature> {
   @service declare theme: ThemeService;
+  @service declare router: RouterService;
+  @service('studio-crumbs') declare crumbs: StudioCrumbsService;
+
+  /** The way back to the cafes, for the Back button of the rail (a phone, the iPhone Duo). */
+  way = modifier((element: Element) => {
+    const box = element.closest('main') ?? document.scrollingElement;
+    if (box) box.scrollTop = 0;
+    const back = {
+      label: 'Back to Cafes',
+      go: () => void this.router.transitionTo('studio.cafes'),
+    };
+    // After the render: the shell read the way back in this render.
+    const later = (change: () => void) =>
+      void Promise.resolve().then(() => {
+        if (!isDestroying(this.crumbs)) change();
+      });
+    later(() => (this.crumbs.back = back));
+    return () =>
+      later(() => {
+        if (this.crumbs.back === back) this.crumbs.back = null;
+      });
+  });
   @tracked cafe: CafeDetail;
   @tracked model: Model;
   @tracked pin: Pin | null;
@@ -168,6 +196,9 @@ export default class CafePage extends Component<Signature> {
   };
 
   <template>
+    {{#unless @pane}}
+      <span hidden {{this.way}}></span>
+    {{/unless}}
     <article class="studio-post" data-testid="studio-cafe">
       <header class="studio-post-head">
         <StudioCrumbs @trail={{CAFES}} @page={{this.cafe.name}} />

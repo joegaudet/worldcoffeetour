@@ -148,7 +148,7 @@ module('Integration | Studio | shell', function (hooks) {
     assert.strictEqual(captures.started, 1);
   });
 
-  test('on the closed Duo the camera stays in its place while the menu is open', async function (assert) {
+  test('on the closed Duo the camera and the tabs stay in their places while the menu is open', async function (assert) {
     globalThis.JOINERY_DEVICE_POSTURE = DUO;
     allowStudio(...OWNER_PAGES, 'create:post');
     const captures = stubCapture(this.owner);
@@ -158,11 +158,79 @@ module('Integration | Studio | shell', function (hooks) {
     const shell = new StudioShellHarness(ember());
     await settled();
     await shell.openMenu();
-    const menuSet = await shell.rail();
-    assert.strictEqual(menuSet.length, 2, 'the menu button and the camera');
-    assert.strictEqual(menuSet[1], 'New at a cafe', 'directly under the menu');
+    assert.deepEqual(
+      await shell.rail(),
+      ['Menu', 'New at a cafe', 'Posts', 'Calendar', 'Cafes', 'Comments'],
+      'the menu button, the camera directly under it, and the tabs',
+    );
     await shell.newCapture();
     assert.strictEqual(captures.started, 1);
+  });
+
+  test('on the closed Duo the menu has no sections: the tabs of the rail have them', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    allowStudio(...OWNER_PAGES, 'create:post');
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    await shell.openMenu();
+    assert.strictEqual(await shell.menuName(), 'World Coffee Tour');
+    assert.false(await shell.menuHasClose(), 'the rail has that button');
+    assert.strictEqual(await shell.user(), 'joe Owner', 'the account');
+    assert.deepEqual(await shell.menuRows(), [
+      'Users',
+      'Check Instagram',
+      'The tour',
+      'Password',
+      'Passkeys',
+      'Sign out',
+    ]);
+  });
+
+  test('on the closed Duo "Check Instagram" of the menu runs the sync and shows its answer', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    this.owner.register(
+      'service:studio-instagram',
+      class extends Service {
+        check = () =>
+          Promise.resolve({ ok: false as const, message: 'No token.' });
+      },
+    );
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    await shell.openMenu();
+    await shell.checkInstagram();
+    assert.strictEqual(await shell.menuMessage(), 'No token.');
+  });
+
+  test('on the closed Duo a page that is pushed over a list has Back in the place of the menu button', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = DUO;
+    allowStudio(...OWNER_PAGES, 'create:post');
+    let went = 0;
+    this.owner.lookup('service:studio-crumbs').back = {
+      label: 'Back to Posts',
+      go: () => went++,
+    };
+    await render(
+      <template><StudioShell @pending={{0}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    assert.deepEqual(await shell.rail(), [
+      'Back to Posts',
+      'New at a cafe',
+      'Posts',
+      'Calendar',
+      'Cafes',
+      'Comments',
+    ]);
+    await shell.back('Back to Posts');
+    assert.strictEqual(went, 1);
   });
 
   test('on the closed Duo a press on a tab goes to the route of that section', async function (assert) {
@@ -199,6 +267,31 @@ module('Integration | Studio | shell', function (hooks) {
     assert.strictEqual(await shell.chrome(), 'floating');
     assert.deepEqual(await shell.rail(), ['Menu', 'New at a cafe']);
     assert.false(await shell.menuIsDock());
+  });
+
+  test('on a phone with no strip the menu has the sections too: a phone has no tabs', async function (assert) {
+    globalThis.JOINERY_DEVICE_POSTURE = PHONE;
+    allowStudio(...OWNER_PAGES, 'create:post');
+    await render(
+      <template><StudioShell @pending={{2}} @user={{JOE}} /></template>,
+    );
+    const shell = new StudioShellHarness(ember());
+    await settled();
+    await shell.openMenu();
+    assert.strictEqual(await shell.menuName(), 'World Coffee Tour');
+    assert.true(await shell.menuHasClose(), 'a phone has no rail');
+    assert.deepEqual(await shell.menuRows(), [
+      'Posts',
+      'Calendar',
+      'Cafes',
+      'Comments 2',
+      'Users',
+      'Check Instagram',
+      'The tour',
+      'Password',
+      'Passkeys',
+      'Sign out',
+    ]);
   });
 
   test('on a desktop there is no rail, no camera of the shell and no tabs', async function (assert) {

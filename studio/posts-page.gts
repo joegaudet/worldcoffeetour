@@ -4,7 +4,11 @@ import type Owner from '@ember/owner';
 import { registerDestructor } from '@ember/destroyable';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
+import { service } from '@ember/service';
+import { modifier } from 'ember-modifier';
+import type StudioListsService from '../app/services/studio-lists';
 import { Badge, Button, Icon, Page, ToggleGroup } from '@ember-joinery/ember';
+import { ChevronRight } from './icons';
 import InstagramCheck, { type SyncAnswer } from './instagram-check';
 import PostActions from './post-actions';
 import { Camera, Plus } from './icons';
@@ -32,6 +36,8 @@ interface Signature {
     onDelete?: (
       id: string,
     ) => Promise<{ ok: true } | { ok: false; message: string }>;
+    /** The post that shows beside the list (the open iPhone Duo): its card is marked. */
+    selected?: string;
     /** Cards (a phone) or the table. Default: cards on a screen 640 px wide or less. */
     layout?: 'cards' | 'table';
   };
@@ -51,7 +57,7 @@ export const STATUS_LABEL = {
 } as const;
 
 const idOf = (post: StudioPost) => post.id;
-const eqStatus = (a: string, b: string) => a === b;
+const isPost = (id: string, selected?: string) => id === selected;
 // A cafe with no city is an import placeholder, not a real cafe yet.
 const placeOf = (post: StudioPost) =>
   post.city ? [post.city, post.country].filter(Boolean).join(', ') : 'No cafe';
@@ -61,7 +67,22 @@ const NARROW = '(max-width: 640px)';
 
 /** The studio home: the posts, with a filter by status and a search. */
 export default class PostsPage extends Component<Signature> {
+  @service('studio-lists') declare lists: StudioListsService;
   @tracked narrow = false;
+
+  /**
+   * Keeps the scroll position of the cards: after Back from a post, the list is at the same
+   * place. The box that scrolls is the main area of the shell, or the document.
+   */
+  keepScroll = modifier((element: HTMLElement) => {
+    const box =
+      element.closest('.studio-split-list, main') ?? document.scrollingElement;
+    if (!box) return;
+    box.scrollTop = this.lists.postsScroll;
+    const save = () => (this.lists.postsScroll = box.scrollTop);
+    box.addEventListener('scroll', save, { passive: true });
+    return () => box.removeEventListener('scroll', save);
+  });
   @tracked deleteError = '';
   /** What the Instagram sync says. */
   @tracked syncMessage = '';
@@ -76,6 +97,7 @@ export default class PostsPage extends Component<Signature> {
 
   constructor(owner: Owner, args: Signature['Args']) {
     super(owner, args);
+    this.shown = this.lists.postsShown;
     if (typeof matchMedia === 'undefined') return;
     const query = matchMedia(NARROW);
     this.narrow = query.matches;
@@ -89,21 +111,75 @@ export default class PostsPage extends Component<Signature> {
     return (this.args.layout ?? (this.narrow ? 'cards' : 'table')) === 'cards';
   }
 
+  /** How many cards are made now. The others come when the user scrolls near the end. */
+  @tracked shown = 30;
+  /** The posts that an Archive or a Delete took away, before the server answered. */
+  @tracked gone: readonly string[] = [];
+
+  get more(): boolean {
+    return this.shown < this.args.list.posts.length;
+  }
+
+  /** Makes more cards when the end of the list comes near the screen. */
+  grow = modifier((element: HTMLElement) => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting))
+          this.shown = this.lists.postsShown = this.shown + 30;
+      },
+      { rootMargin: '600px' },
+    );
+    watch.observe(element);
+    return () => watch.disconnect();
+  });
+
+  /**
+   * Archive and Delete take the card away in the tap. If the server refuses, the card comes
+   * back, and the page says why.
+   */
+  #atOnce = (action: Signature['Args']['onArchive']) => async (id: string) => {
+    this.gone = [...this.gone, id];
+    const answer = await action!(id);
+    if (!answer.ok) this.gone = this.gone.filter((g) => g !== id);
+    return answer;
+  };
+
+  get archive() {
+    return this.args.onArchive && this.#atOnce(this.args.onArchive);
+  }
+
+  get remove() {
+    return this.args.onDelete && this.#atOnce(this.args.onDelete);
+  }
+
   /** The posts as the cards show them. */
   get cards() {
-    return this.args.list.posts.map((post) => ({
-      post,
-      meta: [
-        placeOf(post),
-        post.visited,
-        post.rating
-          ? `${post.rating} ${post.rating === '1' ? 'cup' : 'cups'}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      status: statusOf(post),
-    }));
+    return this.args.list.posts
+      .filter((post) => !this.gone.includes(post.id))
+      .slice(0, this.shown)
+      .map((post) => ({
+        post,
+        meta: [
+          placeOf(post),
+          post.visited,
+          post.rating
+            ? `${post.rating} ${post.rating === '1' ? 'cup' : 'cups'}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        // One line for a post that is not published: its status, and what it still needs.
+        line:
+          post.status === 'published'
+            ? ''
+            : [
+                statusOf(post),
+                ...(post.needs.length
+                  ? [`needs ${post.needs.join(', ')}`]
+                  : []),
+              ].join(' · '),
+      }));
   }
 
   get statuses() {
@@ -123,12 +199,15 @@ export default class PostsPage extends Component<Signature> {
 
   <template>
     <Page
-      class="studio-page studio-list-page"
+      class="studio-page studio-list-page studio-posts-page"
       data-testid="studio-posts"
       as |page|
     >
       <page.Header>
-        <page.Title>Posts</page.Title>
+        <page.Title>Posts
+          {{#if this.asCards}}
+            <span class="studio-title-count">{{@list.counts.all}}</span>
+          {{/if}}</page.Title>
         <page.Description>Each post is a stop on the tour. A draft shows on the
           globe after you publish it.</page.Description>
         <page.Actions data-testid="studio-posts-actions">
@@ -186,7 +265,7 @@ export default class PostsPage extends Component<Signature> {
             as |g|
           >
             {{#each this.statuses as |s|}}
-              <g.Item @value={{s.value}}>{{s.label}}
+              <g.Item @value={{s.value}} class="studio-status-chip">{{s.label}}
                 <span class="muted">{{s.count}}</span></g.Item>
             {{/each}}
           </ToggleGroup>
@@ -199,59 +278,54 @@ export default class PostsPage extends Component<Signature> {
             class="studio-post-cards"
             aria-label="Posts"
             data-testid="studio-post-cards"
+            {{this.keepScroll}}
           >
             {{#each this.cards as |card|}}
               <li class="studio-post-card">
-                <LinkTo
-                  @route="studio.post"
-                  @model={{card.post.id}}
-                  class="studio-post-card-link"
-                >
-                  {{#if card.post.cover}}
-                    <img
-                      class="studio-post-card-thumb"
-                      src={{card.post.cover}}
-                      alt=""
-                      loading="lazy"
-                    />
-                  {{else}}
-                    <span
-                      class="studio-post-card-thumb is-empty"
-                      aria-hidden="true"
-                    ></span>
-                  {{/if}}
-                  <span class="studio-post-card-body">
-                    <strong
-                      class="studio-post-card-title"
-                    >{{card.post.title}}</strong>
-                    <span class="studio-post-card-meta">{{card.meta}}</span>
-                    <span class="studio-post-card-tags">
-                      <Badge
-                        @variant={{if
-                          (eqStatus card.post.status "published")
-                          "default"
-                          "outline"
-                        }}
-                      >{{card.status}}</Badge>
-                      {{#if card.post.needs.length}}
-                        <span class="studio-post-card-needs">Needs
-                          {{#each card.post.needs as |need|}}<Badge
-                              @variant="secondary"
-                            >{{need}}</Badge>
-                          {{/each}}</span>
+                <div class="studio-post-swipe">
+                  <LinkTo
+                    @route="studio.post"
+                    @model={{card.post.id}}
+                    class="studio-post-card-link"
+                    aria-current={{if (isPost card.post.id @selected) "true"}}
+                  >
+                    {{#if card.post.cover}}
+                      <img
+                        class="studio-post-card-thumb"
+                        src={{card.post.cover}}
+                        alt=""
+                        loading="lazy"
+                      />
+                    {{else}}
+                      <span
+                        class="studio-post-card-thumb is-empty"
+                        aria-hidden="true"
+                      ></span>
+                    {{/if}}
+                    <span class="studio-post-card-body">
+                      <strong
+                        class="studio-post-card-title"
+                      >{{card.post.title}}</strong>
+                      <span class="studio-post-card-meta">{{card.meta}}</span>
+                      {{#if card.line}}
+                        <span class="studio-post-card-line">{{card.line}}</span>
                       {{/if}}
                     </span>
-                  </span>
-                </LinkTo>
-                <PostActions
-                  @post={{card.post}}
-                  @onArchive={{@onArchive}}
-                  @onDelete={{@onDelete}}
-                  @onError={{this.showError}}
-                />
+                    <Icon @icon={{ChevronRight}} class="studio-post-card-go" />
+                  </LinkTo>
+                  <PostActions
+                    @post={{card.post}}
+                    @onArchive={{this.archive}}
+                    @onDelete={{this.remove}}
+                    @onError={{this.showError}}
+                  />
+                </div>
               </li>
             {{/each}}
           </ul>
+          {{#if this.more}}
+            <span class="studio-more" aria-hidden="true" {{this.grow}}></span>
+          {{/if}}
         {{else}}
           <div class="studio-grid">
             <LatticeGrid

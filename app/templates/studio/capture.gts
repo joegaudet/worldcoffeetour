@@ -2,10 +2,14 @@ import { pageTitle } from 'ember-page-title';
 import { array } from '@ember/helper';
 import { ShellModal } from '@ember-joinery/ember';
 import type { TOC } from '@ember/component/template-only';
+import type StudioCaptureController from 'worldcoffeetour/controllers/studio/capture';
 import type StudioCaptureRoute from 'worldcoffeetour/routes/studio/capture';
 
 const Capture: TOC<{
-  Args: { model: Awaited<ReturnType<StudioCaptureRoute['model']>> };
+  Args: {
+    model: Awaited<ReturnType<StudioCaptureRoute['model']>>;
+    controller: StudioCaptureController;
+  };
 }> = <template>
   {{pageTitle "Capture · Studio"}}
   {{! The key makes a new page for each post. }}
@@ -16,7 +20,7 @@ const Capture: TOC<{
   <ShellModal
     class="capture-surface"
     @label="Capture"
-    @open={{true}}
+    @open={{if @controller.capture.leaving false true}}
     @railBackdrop="mirror"
     @railBackdropSource=".viewfinder-video"
   >

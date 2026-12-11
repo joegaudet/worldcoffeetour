@@ -5,10 +5,14 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { service } from '@ember/service';
 import type RouterService from '@ember/routing/router-service';
+import type StudioCaptureService from '../app/services/studio-capture';
 import type Owner from '@ember/owner';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
+import { shellCapture } from '@ember-joinery/primitives/shell';
+import { machine } from '@switchyard-ts/ember';
+import { CaptureSteps, type CaptureFacts } from './capture-steps';
 import {
   ButtonGroup,
   Icon,
@@ -67,7 +71,6 @@ import {
   Save,
   Send,
   Sparkles,
-  Square,
   Trash2,
   Undo2,
   X,
@@ -264,6 +267,7 @@ const STATUS = {
  * caption and a story in Joe's voice; one button posts it to Instagram and to the site.
  */
 export default class CapturePage extends Component<Signature> {
+  @service('studio-capture') declare capture: StudioCaptureService;
   @service declare router: RouterService;
   @tracked post: StudioPostDetail;
   /** The uploads that are not done yet: one at a time, in order. */
@@ -298,7 +302,26 @@ export default class CapturePage extends Component<Signature> {
   @tracked confirmingDelete = false;
   #undoTimer: ReturnType<typeof setTimeout> | undefined;
   @tracked published: boolean;
-  @tracked step: Step = 'shoot';
+  /** The steps as a chart: a step opens only when the capture has what the step needs. */
+  flow = machine(this, new CaptureSteps(() => this.facts));
+  /** What a locked step still needs, after a tap on it. Empty when no tap was refused. */
+  @tracked lockNote = '';
+
+  get step(): Step {
+    return this.flow.state.value as Step;
+  }
+
+  get facts(): CaptureFacts {
+    return {
+      shots: this.shotCount,
+      rated: Boolean(this.rating),
+      takes: this.post.narrations.length,
+      captioned: Boolean(this.caption.trim()),
+    };
+  }
+
+  /** Whether a step is locked: its tab is dim. */
+  isLocked = (id: string) => this.flow.missingFor(id).length > 0;
   /** The seconds left before the post goes out on its own; null when no countdown runs. */
   @tracked countdown: number | null = null;
   @tracked talking = false;
@@ -467,11 +490,20 @@ export default class CapturePage extends Component<Signature> {
   }
 
   goTo = (step: Step) => {
+    // A step that is locked does not open: the page says what it still needs.
+    if (step !== this.step && !this.flow.go(step)) {
+      const needs = this.flow.missingFor(step);
+      this.lockNote =
+        step === 'tell'
+          ? 'Take a photo or a clip first.'
+          : `To post, add ${needs.join(', ')}.`;
+      return;
+    }
+    this.lockNote = '';
     this.stopCountdown();
     this.pickingCafe = false;
     if (step !== 'tell' && !this.talking) this.#closeMic();
     if (step !== 'tell') this.mic?.cancel();
-    this.step = step;
     if (step === 'tell') this.#openMic();
     if (
       step === 'post' &&
@@ -482,14 +514,27 @@ export default class CapturePage extends Component<Signature> {
       this.#startCountdown();
   };
 
-  /** A tab of the rail: each step can be reached at each time, as with Next and Back. */
+  /** A tab of the rail. A locked step does not open, as with Next. */
   goToTab = (id: string) => {
     const step = STEPS.find((s) => s.id === id);
     if (step) this.goTo(step.id);
   };
 
+  /**
+   * Whether the step has the camera or the microphone open. The phone then makes its island
+   * larger, and a page cannot see that: the shell must know, so its rail leaves room.
+   */
+  get captures(): boolean {
+    // The microphone is open for the whole Tell step, and for a take that still runs.
+    return this.isShoot || this.step === 'tell' || this.talking;
+  }
+
+  get captureKind(): 'camera' | 'microphone' {
+    return this.isShoot ? 'camera' : 'microphone';
+  }
+
   /** Back in the rail: the same as the Close link of the page. */
-  close = () => void this.router.transitionTo('studio.index');
+  close = () => this.capture.leave();
 
   #section: HTMLElement | null = null;
   section = modifier((element: HTMLElement) => {
@@ -862,13 +907,6 @@ export default class CapturePage extends Component<Signature> {
     return Boolean(this.mic) && (this.phase === 'talk' || this.isQuestionView);
   }
 
-  /** In the Tell step with the Interviewer, the rail's mic is the open mic. */
-  get railOpenMic(): boolean {
-    return this.isTell && this.hasOpenMic;
-  }
-
-  toggleOpenMic = () => void this.mic?.toggle();
-
   get listening(): boolean {
     return this.mic?.state === 'listening';
   }
@@ -1025,9 +1063,11 @@ export default class CapturePage extends Component<Signature> {
       n: i + 1,
       current: p.id === this.phase,
       done: i < at,
-      // Ask opens when it has a question; a later phase when there is a version to show.
+      // Ask opens when it has a question. Suggest is always open: the user can write the caption
+      // there with no polish. Direct opens when there is a version to change.
       open:
         i === 0 ||
+        p.id === 'suggest' ||
         (p.id === 'ask' && this.questions.length > 0) ||
         this.versions.length > 0,
     }));
@@ -1094,6 +1134,9 @@ export default class CapturePage extends Component<Signature> {
     if (phase !== 'talk') this.mic?.cancel();
     this.phase = phase;
   };
+
+  /** The caption and the story with no polish: the user writes them. */
+  writeIt = () => this.goPhase('suggest');
 
   backVersion = () => {
     if (this.versions.length < 2) return;
@@ -1434,10 +1477,11 @@ export default class CapturePage extends Component<Signature> {
       data-step={{this.step}}
       data-testid="studio-capture"
       {{this.section}}
+      {{shellCapture this.captures this.captureKind}}
     >
       {{!
-        The rail set of the capture on the iPhone Duo: Back, the main action of the step, and the
-        tabs of the steps. It renders only with the rail in the strip, where studio.css hides
+        The rail set of the capture on the iPhone Duo: Back, the main action of the step (the Talk
+        step has the ball of the page), and the tabs of the steps. It renders only with the rail in the strip, where studio.css hides
         the same controls of the page.
       }}
       <ShellModalItems>
@@ -1459,22 +1503,8 @@ export default class CapturePage extends Component<Signature> {
             @push={{true}}
             {{on "click" this.chooseFiles}}
           />
-        {{else if this.railOpenMic}}
-          {{! With the Interviewer, the mic of the step is the open mic of Talk and Ask. }}
-          <RailAction
-            @icon={{if this.listening Square Mic}}
-            @label={{if this.listening "Stop" "Talk"}}
-            @push={{false}}
-            {{on "click" this.toggleOpenMic}}
-          />
         {{else if this.isTell}}
-          <RailAction
-            @icon={{if this.talking Square Mic}}
-            @label={{if this.talking "Stop" "Talk"}}
-            @push={{false}}
-            disabled={{this.micOff}}
-            {{on "click" this.toggleTalk}}
-          />
+          {{! The red ball of the page is the one control of the microphone. }}
         {{else}}
           <RailAction
             @icon={{Send}}
@@ -1491,10 +1521,21 @@ export default class CapturePage extends Component<Signature> {
           as |tabs|
         >
           {{#each RAIL_STEPS as |s|}}
-            <tabs.Tab @value={{s.id}} @icon={{s.icon}} @label={{s.label}} />
+            <tabs.Tab
+              @value={{s.id}}
+              @icon={{s.icon}}
+              @label={{s.label}}
+              aria-disabled={{if (this.isLocked s.id) "true"}}
+              data-locked={{if (this.isLocked s.id) ""}}
+            />
           {{/each}}
         </RailTabs>
       </ShellModalItems>
+      <p
+        class="capture-lock"
+        role="status"
+        data-testid="capture-lock"
+      >{{this.lockNote}}</p>
       <p class="sr-only" data-testid="capture-step">{{this.stepLabel}}
         ·
         {{this.stepName}}</p>
@@ -1959,6 +2000,11 @@ export default class CapturePage extends Component<Signature> {
                   ><Icon @icon={{ArrowRight}} />Next</button>
                   <button
                     type="button"
+                    class="pill-button is-quiet"
+                    {{on "click" this.writeIt}}
+                  ><Icon @icon={{Pencil}} />Write it yourself</button>
+                  <button
+                    type="button"
                     class="pill-button"
                     {{on "click" this.startAsk}}
                   ><Icon @icon={{MessageSquare}} />Ask me</button>
@@ -1970,6 +2016,11 @@ export default class CapturePage extends Component<Signature> {
                     class="pill-button is-quiet"
                     {{on "click" this.next}}
                   ><Icon @icon={{ArrowRight}} />Next</button>
+                  <button
+                    type="button"
+                    class="pill-button is-quiet"
+                    {{on "click" this.writeIt}}
+                  ><Icon @icon={{Pencil}} />Write it yourself</button>
                   <button
                     type="button"
                     class="pill-button"

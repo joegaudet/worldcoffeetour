@@ -97,6 +97,40 @@ export const StudioShellHarness = host(
       await pressRail('Menu');
     }
 
+    /** Presses the Back button of the rail. */
+    async back(name: string): Promise<void> {
+      await pressRail(name);
+    }
+
+    /** The rows of the menu on the iPhone Duo: its links and its buttons, by name, in order. */
+    async menuRows(): Promise<string[]> {
+      return this.#q(testId('studio-menu-row')).map(async (row) =>
+        (await row.text()).replace(/\s+/g, ' ').trim(),
+      );
+    }
+
+    /** The name at the top of the menu. */
+    async menuName(): Promise<string> {
+      return (await this.#q(testId('studio-menu-name')).text()).trim();
+    }
+
+    /** Whether the menu has its own button to close it (not on the closed Duo: the rail has it). */
+    async menuHasClose(): Promise<boolean> {
+      return (
+        (await this.#q(role('button', { name: 'Close the menu' })).count()) > 0
+      );
+    }
+
+    /** Presses "Check Instagram" in the menu. */
+    async checkInstagram(): Promise<void> {
+      await this.#q(role('button', { name: 'Check Instagram' })).click();
+    }
+
+    /** What the menu says after "Check Instagram". */
+    async menuMessage(): Promise<string> {
+      return (await this.#q(testId('studio-menu-message')).text()).trim();
+    }
+
     /** Whether the menu button of the rail has the dock icon (lucide `Dock` has a `rect`). */
     menuIsDock(): Promise<boolean> {
       return Promise.resolve(

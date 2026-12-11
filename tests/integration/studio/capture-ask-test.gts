@@ -1,7 +1,6 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render, settled } from '@ember/test-helpers';
-import { AppShell, ShellModal } from '@ember-joinery/ember';
 import { ember } from '@harnessed-ts/ember';
 import { FakeChatConnection } from '@foreman-ts/test-support';
 import {
@@ -172,19 +171,6 @@ const clipMic = {
     }),
 };
 
-/** The outer screen of the iPhone Duo, closed, as the installed app: the rail is in the strip. */
-const DUO = {
-  installed: true,
-  outerWidth: 466,
-  outerHeight: 678,
-  innerWidth: 382,
-  innerHeight: 678,
-  screenWidth: 466,
-  screenHeight: 678,
-  angle: 0,
-  finePointer: false,
-};
-
 const fail = () =>
   Promise.resolve<PostResult>({ ok: false, message: 'Not in this test.' });
 const none = () => Promise.resolve([]);
@@ -201,9 +187,6 @@ const polished: PolishAnswer = {
 
 module('Integration | Studio | capture page: the Ask phase', function (hooks) {
   setupRenderingTest(hooks);
-  hooks.afterEach(function () {
-    globalThis.JOINERY_DEVICE_POSTURE = undefined;
-  });
 
   /** The page with the Interviewer, a fake connection and a microphone that stays open. */
   async function setup(
@@ -211,8 +194,6 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
       said?: string[];
       polish?: (input: PolishRequest) => Promise<PolishAnswer>;
       speech?: (transcriber: Transcriber) => SpeechToText;
-      /** In the shell, as a modal, on the outer screen of the iPhone Duo: the rail shows. */
-      inRail?: boolean;
     } = {},
   ) {
     const connection = new FakeChatConnection({
@@ -236,52 +217,26 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     };
     const p = post();
     const speech = options.speech ?? mic.speech;
-    const inRail = options.inRail ?? false;
-    globalThis.JOINERY_DEVICE_POSTURE = inRail ? DUO : undefined;
     await render(
       <template>
-        {{#if inRail}}
-          <AppShell class="studio" as |shell|>
-            <shell.Main />
-            <ShellModal @label="Capture" @open={{true}}>
-              <CapturePage
-                @post={{p}}
-                @onSearchCafes={{none}}
-                @onCafe={{fail}}
-                @onNewCafe={{fail}}
-                @onMedia={{fail}}
-                @onVoice={{voice}}
-                @onTranscribe={{fail}}
-                @onDirect={{direct}}
-                @onPolish={{polish}}
-                @onSave={{fail}}
-                @onPublish={{noPublish}}
-                @interview={{interview}}
-                @speech={{speech}}
-              />
-            </ShellModal>
-          </AppShell>
-        {{else}}
-          <CapturePage
-            @post={{p}}
-            @onSearchCafes={{none}}
-            @onCafe={{fail}}
-            @onNewCafe={{fail}}
-            @onMedia={{fail}}
-            @onVoice={{voice}}
-            @onTranscribe={{fail}}
-            @onDirect={{direct}}
-            @onPolish={{polish}}
-            @onSave={{fail}}
-            @onPublish={{noPublish}}
-            @interview={{interview}}
-            @speech={{speech}}
-          />
-        {{/if}}
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{voice}}
+          @onTranscribe={{fail}}
+          @onDirect={{direct}}
+          @onPolish={{polish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+          @interview={{interview}}
+          @speech={{speech}}
+        />
       </template>,
     );
-    // The rail has a mirror of the capture, which is inert: the first one is the page.
-    const page = new StudioCaptureHarness(ember()).first();
+    const page = new StudioCaptureHarness(ember());
     await page.step('Rate and tell');
     return { page, connection, mic, takes, polishes };
   }
@@ -537,20 +492,6 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
       'Ask me.',
       'The milk was really silky.',
     ]);
-  });
-
-  test('in the rail of the closed Duo, the mic of the step is the open mic', async function (assert) {
-    const { page, mic, takes } = await setup({ inRail: true });
-    assert.true(await page.railCan('Talk'), 'the mic of the rail is on');
-    await page.pressRail('Talk');
-    await page.listening.should.equal(true);
-    assert.true(mic.open, 'the open mic listens');
-    await mic.pause();
-    assert.strictEqual(takes.length, 1, 'the clip is a take');
-    await page.phase.should.equal('Ask');
-    assert.true(await page.railCan('Stop'), 'in Ask the mic stays open');
-    await page.pressRail('Stop');
-    await page.listening.should.equal(false);
   });
 
   test('Next in Talk goes straight to Suggest', async function (assert) {

@@ -1,7 +1,7 @@
 import { module, test } from 'qunit';
 import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render, settled } from '@ember/test-helpers';
+import { render, settled, waitUntil } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import PostsPage from '../../../studio/posts-page';
 import StudioShell from '../../../studio/studio-shell';
@@ -175,6 +175,69 @@ module('Integration | Studio | posts page', function (hooks) {
     assert.strictEqual(await page.alert(), 'Not your post.');
   });
 
+  test('Delete on a card takes the card away in the tap, and a refused delete puts it back', async function (assert) {
+    (this.owner as ApplicationInstance).setupRouter();
+    let answer: (value: { ok: false; message: string }) => void = () => {};
+    const remove = () =>
+      new Promise<{ ok: false; message: string }>((done) => (answer = done));
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{LIST}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @onDelete={{remove}}
+          @layout="cards"
+        />
+      </template>,
+    );
+    const page = new StudioPostsHarness(ember());
+    assert.strictEqual((await page.cards()).length, 2);
+    // The server does not answer yet.
+    void page.deletePost(
+      'Fitting that the first stop on the  in Valpo happened to be',
+    );
+    await waitUntil(
+      () =>
+        document.querySelectorAll('[data-testid="studio-post-cards"] > li')
+          .length === 1,
+    );
+    assert.true((await page.cards())[0]!.startsWith('WIP Coffee'));
+    answer({ ok: false, message: 'Not your post.' });
+    await settled();
+    assert.strictEqual((await page.cards()).length, 2, 'the card is back');
+    assert.strictEqual(await page.alert(), 'Not your post.');
+  });
+
+  test('a long list makes 30 cards first', async function (assert) {
+    (this.owner as ApplicationInstance).setupRouter();
+    const many: StudioPostList = {
+      counts: { all: 80, draft: 0, published: 80, archived: 0 },
+      posts: Array.from({ length: 80 }, (_, i) => ({
+        ...LIST.posts[1]!,
+        id: `p${i}`,
+        title: `Post ${i}`,
+      })),
+    };
+    const noop = () => {};
+    await render(
+      <template>
+        <PostsPage
+          @list={{many}}
+          @status="all"
+          @query=""
+          @onStatus={{noop}}
+          @onSearch={{noop}}
+          @layout="cards"
+        />
+      </template>,
+    );
+    assert.dom('[data-testid="studio-post-cards"] > li').exists({ count: 30 });
+  });
+
   test('the status buttons show the counts, and a click asks for that status', async function (assert) {
     const picked: string[] = [];
     const onStatus = (s: string) => picked.push(s);
@@ -291,7 +354,7 @@ module('Integration | Studio | posts page', function (hooks) {
     );
   });
 
-  test('on a phone, each post is a card with its place, rating, status and needs', async function (assert) {
+  test('on a phone, each post is a card of one row: its place and rating, and one line for a post that is not published', async function (assert) {
     (this.owner as ApplicationInstance).setupRouter();
     const noop = () => {};
     await render(
@@ -307,9 +370,10 @@ module('Integration | Studio | posts page', function (hooks) {
       </template>,
     );
     const page = new StudioPostsHarness(ember());
+    assert.strictEqual(await page.title(), 'Posts 2', 'the count of all posts');
     await page.cards.should.deep.equal([
-      'Fitting that the first stop on the in Valpo happened to be No cafe · 2025-09-12 Draft Needs title cafe rating',
-      'WIP Coffee Valparaíso, Chile · 2025-08-29 · 5 cups Published Needs story',
+      'Fitting that the first stop on the in Valpo happened to be No cafe · 2025-09-12 Draft · needs title, cafe, rating',
+      'WIP Coffee Valparaíso, Chile · 2025-08-29 · 5 cups',
     ]);
     const links = await page.cardLinks();
     assert.true(links[0]!.endsWith('/studio/posts/b'), links[0]);
@@ -405,7 +469,7 @@ module('Integration | Studio | posts page', function (hooks) {
       ]);
     });
 
-    test('on the closed Duo the header shows only "Check Instagram": the rail has the camera', async function (assert) {
+    test('on the closed Duo the header shows no action: the rail has the camera, and the menu has "Check Instagram"', async function (assert) {
       globalThis.JOINERY_DEVICE_POSTURE = {
         installed: true,
         outerWidth: 466,
@@ -418,9 +482,10 @@ module('Integration | Studio | posts page', function (hooks) {
         finePointer: false,
       };
       await render(<template><InShell /></template>);
-      assert.deepEqual(await new StudioPostsHarness(ember()).shownActions(), [
-        'Check Instagram',
-      ]);
+      assert.deepEqual(
+        await new StudioPostsHarness(ember()).shownActions(),
+        [],
+      );
     });
   });
 });

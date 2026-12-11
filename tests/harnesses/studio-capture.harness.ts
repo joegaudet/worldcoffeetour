@@ -154,6 +154,22 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: 'Next' })).click();
     }
 
+    /** Whether the ball of the microphone shows in the page. */
+    async micShows(): Promise<boolean> {
+      const ball = document.querySelector<HTMLElement>('.capture-mic');
+      return Promise.resolve(Boolean(ball && ball.offsetWidth > 0));
+    }
+
+    /** Whether the ball of the microphone throbs (it records). */
+    async micThrobs(): Promise<boolean> {
+      const ball = document.querySelector('.capture-mic');
+      return Promise.resolve(
+        Boolean(
+          ball && getComputedStyle(ball).animationName === 'capture-throb',
+        ),
+      );
+    }
+
     /** Starts a voice take ("Talk"), or stops it ("Stop"). */
     async talk(): Promise<void> {
       await this.#q(role('button', { name: 'Talk' })).click();
@@ -387,6 +403,31 @@ export const StudioCaptureHarness = host(
       await this.#q(role('radio', { name: rating }), [
         testId('capture-rating'),
       ]).click();
+    }
+
+    /** The step tabs of the rail that are locked (dim), by name. */
+    lockedTabs(): Promise<string[]> {
+      return Promise.resolve(
+        Array.from(
+          document.querySelectorAll(
+            '[data-jn-rail-set][data-on] [data-jn-rail-tab][data-locked]',
+          ),
+        ).map((tab) =>
+          (tab.getAttribute('aria-label') ?? tab.textContent ?? '')
+            .replace(/\s+/g, ' ')
+            .trim(),
+        ),
+      );
+    }
+
+    /** What the page says after a tap on a locked step. */
+    async lockNote(): Promise<string> {
+      return (await this.#q(testId('capture-lock')).text()).trim();
+    }
+
+    /** Presses "Write it yourself": the caption and the story with no polish. */
+    async writeIt(): Promise<void> {
+      await this.#q(role('button', { name: 'Write it yourself' })).click();
     }
 
     async typeCaption(text: string): Promise<void> {

@@ -2,6 +2,7 @@ import { module, test } from 'qunit';
 import type ApplicationInstance from '@ember/application/instance';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import { render, settled } from '@ember/test-helpers';
+import { tracked } from '@glimmer/tracking';
 import { ember } from '@harnessed-ts/ember';
 import PostPage from '../../../studio/post-page';
 import { registerButtonIcons } from '@ember-formwright/ember';
@@ -53,6 +54,10 @@ const complete = draft({
   needs: ['story'],
 });
 
+class EditState {
+  @tracked editing = '';
+}
+
 const noCafes = () => Promise.resolve([]);
 const noCafe = () =>
   Promise.resolve<PostResult>({ ok: false, message: 'No cafe change here.' });
@@ -62,6 +67,116 @@ module('Integration | Studio | post page', function (hooks) {
   hooks.beforeEach(function () {
     // The cafe panel links to the cafe page.
     (this.owner as ApplicationInstance).setupRouter();
+  });
+
+  module('the review of a post on a phone', function () {
+    const noSave = () =>
+      Promise.resolve<PostResult>({ ok: true, post: complete });
+    const story = draft({
+      title: 'Sam James',
+      rating: '3',
+      story: 'We came in from the rain.',
+      cafe: {
+        id: 'c',
+        name: 'Sam James',
+        city: 'Toronto',
+        country: 'Canada',
+        pinned: true,
+      },
+      needs: ['rating'],
+    });
+
+    test('it shows the post for review, with Edit and Photos, and no form', async function (assert) {
+      const asked: string[] = [];
+      const edit = (what: string) => asked.push(what);
+      await render(
+        <template>
+          <PostPage
+            @onSearchCafes={{noCafes}}
+            @onCafe={{noCafe}}
+            @onNewCafe={{noCafe}}
+            @onUploadPhoto={{noCafe}}
+            @onPhotoCaption={{noCafe}}
+            @onPhotoOrder={{noCafe}}
+            @onRemovePhoto={{noCafe}}
+            @post={{story}}
+            @onSave={{noSave}}
+            @onStatus={{noSave}}
+            @layout="review"
+            @onEdit={{edit}}
+          />
+        </template>,
+      );
+      const page = new StudioPostHarness(ember());
+      assert.strictEqual(await page.heading(), 'Sam James');
+      assert.strictEqual(await page.status(), 'Draft');
+      assert.strictEqual(
+        await page.review(),
+        'Toronto, Canada · 3 cups · 2025-09-12 Needs rating Caption Fitting that the first stop on the #worldcoffeetour Story We came in from the rain.',
+      );
+      assert.false(await page.hasForm(), 'the form is the next page');
+      await page.edit();
+      await page.photos();
+      assert.deepEqual(asked, ['form', 'photos']);
+    });
+
+    test('the rail goes back to the posts from the review, and to the review from the form', async function (assert) {
+      const crumbs = this.owner.lookup('service:studio-crumbs');
+      const state = new EditState();
+      const edit = (what: string) => (state.editing = what);
+      await render(
+        <template>
+          <PostPage
+            @onSearchCafes={{noCafes}}
+            @onCafe={{noCafe}}
+            @onNewCafe={{noCafe}}
+            @onUploadPhoto={{noCafe}}
+            @onPhotoCaption={{noCafe}}
+            @onPhotoOrder={{noCafe}}
+            @onRemovePhoto={{noCafe}}
+            @post={{story}}
+            @onSave={{noSave}}
+            @onStatus={{noSave}}
+            @layout="review"
+            @editing={{state.editing}}
+            @onEdit={{edit}}
+          />
+        </template>,
+      );
+      const page = new StudioPostHarness(ember());
+      await settled();
+      assert.strictEqual(crumbs.back?.label, 'Back to Posts');
+      await page.edit();
+      await settled();
+      assert.true(await page.hasForm(), 'Edit pushes the form');
+      assert.strictEqual(crumbs.back?.label, 'Back to Sam James');
+      crumbs.back?.go();
+      await settled();
+      assert.false(await page.hasForm(), 'Back shows the review again');
+      assert.strictEqual(crumbs.back?.label, 'Back to Posts');
+    });
+
+    test('on a desktop the page is the form, and the rail has no Back', async function (assert) {
+      await render(
+        <template>
+          <PostPage
+            @onSearchCafes={{noCafes}}
+            @onCafe={{noCafe}}
+            @onNewCafe={{noCafe}}
+            @onUploadPhoto={{noCafe}}
+            @onPhotoCaption={{noCafe}}
+            @onPhotoOrder={{noCafe}}
+            @onRemovePhoto={{noCafe}}
+            @post={{story}}
+            @onSave={{noSave}}
+            @onStatus={{noSave}}
+            @layout="form"
+          />
+        </template>,
+      );
+      assert.true(await new StudioPostHarness(ember()).hasForm());
+      assert.strictEqual(this.owner.lookup('service:studio-crumbs').back, null);
+    });
   });
 
   test('it shows the post, its status and what it still needs', async function (assert) {

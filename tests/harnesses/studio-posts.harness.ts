@@ -16,6 +16,13 @@ export const StudioPostsHarness = host(
       return createQuery(this._env, [...this._scope, ...scope], selector);
     }
 
+    /** The heading of the page. On a phone it has the count of all posts. */
+    async title(): Promise<string> {
+      return (await this.#q(role('heading', { level: 1 })).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     /** The posts grid (Lattice). */
     grid(): GridHarness {
       return GridHarness.named(this._env, 'Posts', this._scope);

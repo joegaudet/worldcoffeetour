@@ -1,6 +1,6 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { fn } from '@ember/helper';
+import { fn, hash } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { Button, Icon } from '@ember-joinery/ember';
@@ -72,6 +72,7 @@ export default class PostActions extends Component<Signature> {
         <LinkTo
           @route="studio.post"
           @model={{@post.id}}
+          @query={{hash edit="form"}}
           class="studio-row-action"
           aria-label="Edit {{@post.title}}"
           title="Edit"

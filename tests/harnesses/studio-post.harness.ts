@@ -39,6 +39,28 @@ export const StudioPostHarness = host(
       ).map((t) => t.trim());
     }
 
+    /** The review of the post on a phone: its place, its needs, its caption and its story. */
+    async review(): Promise<string> {
+      return (await this.#q(testId('post-review')).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    /** Whether the form of the post shows. On a phone it is the page after the review. */
+    async hasForm(): Promise<boolean> {
+      return (await this.#q(role('button', { name: 'Save' })).count()) > 0;
+    }
+
+    /** Presses Edit of the review. */
+    async edit(): Promise<void> {
+      await this.#q(role('button', { name: 'Edit' })).click();
+    }
+
+    /** Presses Photos of the review. */
+    async photos(): Promise<void> {
+      await this.#q(role('button', { name: 'Photos' })).click();
+    }
+
     async value(label: string): Promise<string> {
       return this.#q(role('textbox', { name: label })).inputValue();
     }
