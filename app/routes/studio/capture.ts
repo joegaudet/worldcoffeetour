@@ -181,6 +181,15 @@ export default class StudioCaptureRoute extends Route {
       direct: async (take: Blob): Promise<DirectAnswer> => {
         return speechToText(this.store, ui, id, take);
       },
+      order: async (ids: string[]) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/photos`,
+            { order: ids },
+            'PATCH',
+          ),
+        ),
       removeMedia: async (photoId: string) =>
         resultOf(
           await api<Answer>(

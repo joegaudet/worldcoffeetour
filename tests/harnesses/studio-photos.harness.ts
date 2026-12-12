@@ -81,9 +81,15 @@ export type PhotosPanelHarness = InstanceType<typeof PhotosPanelHarness>;
  * Drags the handle of photo `from` to the place of photo `to`, with pointer events. Ember only:
  * a harness query has no pointer drag.
  */
-export async function dragPhoto(from: number, to: number): Promise<void> {
-  const handle = find(`[aria-label="Drag photo ${from}"]`)!;
-  const item = find(`[data-reorder-index="${to - 1}"]`)!;
+export const dragPhoto = (from: number, to: number): Promise<void> =>
+  dragItem(`Drag photo ${from}`, to);
+
+/** Drags the handle with this label to the place `to` (1 is the first) of its list. */
+export async function dragItem(label: string, to: number): Promise<void> {
+  const handle = find(`[aria-label="${label}"]`)!;
+  const item = handle
+    .closest('ol')!
+    .querySelector<HTMLElement>(`[data-reorder-index="${to - 1}"]`)!;
   // elementFromPoint finds only what is in the window.
   item.scrollIntoView({ block: 'center' });
   const target = item.getBoundingClientRect();

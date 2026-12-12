@@ -3919,3 +3919,63 @@ button.capture-phase {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
+
+/*
+ * The order of the slides in the Post step (studio/capture-page.gts): a row of small photos
+ * under the preview. Each one is its own handle.
+ */
+.ig-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 0.75rem 0;
+  list-style: none;
+}
+
+.ig-thumb-grip {
+  position: relative;
+  display: block;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--cap-accent-soft);
+  cursor: grab;
+}
+
+.ig-thumb-grip > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.ig-thumb-place {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.1rem 0;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ig-thumb.is-lifted {
+  opacity: 0.5;
+}
+
+.ig-thumb.is-target .ig-thumb-grip {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ig-order-hint {
+  margin: 0;
+  padding: 0.4rem 0.75rem 0;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}

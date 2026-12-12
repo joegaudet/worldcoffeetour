@@ -479,6 +479,22 @@ export const StudioCaptureHarness = host(
     }
 
     /** The error toast of the page. */
+    /** The file names of the slides of the Instagram preview, in order. */
+    async slides(): Promise<string[]> {
+      const images = this.#q(testId('ig-slide-image'));
+      const names: string[] = [];
+      for (let i = 0; i < (await images.count()); i++)
+        names.push(
+          ((await images.nth(i).attribute('src')) ?? '').split('/').pop()!,
+        );
+      return names;
+    }
+
+    /** What the Post step said last to a screen reader about the order. */
+    async slideSaid(): Promise<string> {
+      return (await this.#q(testId('slide-said')).text()).trim();
+    }
+
     async errorToast(): Promise<string> {
       return (await this.#q(testId('capture-error')).text()).trim();
     }

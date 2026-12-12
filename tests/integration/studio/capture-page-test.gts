@@ -19,6 +19,7 @@ import type { PostFields } from '../../../server/posts-store';
 import '../../../studio/studio.css';
 import { fakeDevices } from 'worldcoffeetour/tests/helpers/fake-devices';
 import { StudioDictateHarness } from 'worldcoffeetour/tests/harnesses/studio-dictate.harness';
+import { dragItem } from 'worldcoffeetour/tests/harnesses/studio-photos.harness';
 import { StudioCaptureHarness } from 'worldcoffeetour/tests/harnesses/studio-capture.harness';
 import { tapInStrip } from 'worldcoffeetour/tests/harnesses/rail';
 
@@ -138,6 +139,9 @@ const islandRoom = () =>
   document
     .querySelector<HTMLElement>('[data-jn-app-shell]')
     ?.style.getPropertyValue('--jn-shell-island');
+
+const dragSlide = (from: number, to: number) =>
+  dragItem(`Drag slide ${from}`, to);
 
 module('Integration | Studio | capture page', function (hooks) {
   setupRenderingTest(hooks);
@@ -1195,6 +1199,71 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.cancelLater();
     await settled();
     assert.strictEqual(current.publish_at, null);
+  });
+
+  test('a drag of a slide in the Post step changes the order of the photos; a refused order goes back', async function (assert) {
+    const p = post({
+      caption: 'On point',
+      rating: '4',
+      title: 'Pace Coffee',
+      needs: [],
+      photos: [
+        media('a', 'image/jpeg'),
+        media('b', 'video/webm'),
+        media('c', 'image/jpeg'),
+        media('d', 'image/jpeg'),
+      ],
+    });
+    const orders: string[][] = [];
+    const refuse = { now: false };
+    const order = (ids: string[]) => {
+      orders.push(ids);
+      return Promise.resolve<PostResult>(
+        refuse.now
+          ? { ok: false, message: 'A publish to Instagram is under way.' }
+          : {
+              ok: true,
+              post: {
+                ...p,
+                photos: ids.map((id) => p.photos.find((m) => m.id === id)!),
+              },
+            },
+      );
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onOrder={{order}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
+    await page.wait();
+    await page.slides.should.deep.equal(['a.jpeg', 'c.jpeg', 'd.jpeg']);
+    // Slide 3 is photo `d`. It goes to the place of slide 1, and the clip (site only) stays.
+    await dragSlide(3, 1);
+    assert.deepEqual(orders, [['d', 'a', 'b', 'c']]);
+    await page.slides.should.deep.equal(['d.jpeg', 'a.jpeg', 'c.jpeg']);
+    await page.slideSaid.should.equal('Slide 3 moved to 1.');
+    refuse.now = true;
+    await dragSlide(1, 2);
+    await page.slides.should.deep.equal(['d.jpeg', 'a.jpeg', 'c.jpeg']);
+    await page.errorToast.should.contain('under way');
   });
 
   test('the Post step shows the post as Instagram will show it', async function (assert) {

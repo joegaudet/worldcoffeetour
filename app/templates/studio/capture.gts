@@ -38,6 +38,7 @@ const Capture: TOC<{
         @onPolish={{m.polish}}
         @onDirect={{m.direct}}
         @onRemoveMedia={{m.removeMedia}}
+        @onOrder={{m.order}}
         @onDelete={{m.remove}}
         @onSave={{m.save}}
         @onPublish={{m.publish}}

@@ -14,6 +14,7 @@ import { modifier } from 'ember-modifier';
 import { shellCapture } from '@ember-joinery/primitives/shell';
 import { machine } from '@switchyard-ts/ember';
 import Dictate from './dictate';
+import { Reorder, moved, reorderHandle } from './reorder';
 import { AskView, TellPhases, type TellPhaseId } from './tell-phases';
 import { CaptureSteps, type CaptureFacts } from './capture-steps';
 import {
@@ -219,6 +220,8 @@ interface Signature {
     step?: string;
     /** Deletes a photo or a clip of the post. Without it, no remove. */
     onRemoveMedia?: (id: string) => Promise<PostResult>;
+    /** Saves a new order of the photos: the ids of all of them. With it, a slide can be dragged. */
+    onOrder?: (ids: string[]) => Promise<PostResult>;
     /** How long Undo shows before a removed shot is deleted. Default 5 s. */
     undoMs?: number;
     onSave: (fields: Partial<PostFields>) => Promise<PostResult>;
@@ -492,9 +495,59 @@ export default class CapturePage extends Component<Signature> {
       .slice(0, 10)
       .map((m, i) => {
         const clip = (m.media_type ?? '').startsWith('video/');
-        return { src: clip ? m.poster_url : m.url, clip, first: i === 0 };
+        return {
+          id: m.id,
+          src: clip ? m.poster_url : m.url,
+          clip,
+          first: i === 0,
+          grip: `Drag slide ${i + 1}`,
+          place: i === 0 ? 'Cover' : String(i + 1),
+        };
       });
   }
+
+  get canOrder(): boolean {
+    return Boolean(this.args.onOrder) && this.igMany;
+  }
+
+  /** The drag of a slide of the Instagram preview. */
+  slideDrag = machine(this, new Reorder());
+  @tracked slideTarget = -1;
+  @tracked slideSaid = '';
+
+  // `slideTarget` is read first: it is the tracked value, and the fields of the machine are not.
+  isSlideLifted = (i: number) =>
+    this.slideTarget >= 0 && this.slideDrag.from === i;
+  isSlideTarget = (i: number) =>
+    this.slideTarget === i && this.slideDrag.from !== i;
+  slideDragged = () => {
+    this.slideTarget = this.slideDrag.to;
+  };
+
+  /** Moves a slide. The order shows at once, and goes back when the server refuses it. */
+  moveSlide = async (from: number, to: number) => {
+    const slides = this.igSlides;
+    if (!this.args.onOrder || !slides[from] || !slides[to]) return;
+    const before = this.post;
+    const ids = before.photos.map((m) => m.id);
+    const order = moved(
+      ids,
+      ids.indexOf(slides[from].id),
+      ids.indexOf(slides[to].id),
+    );
+    this.post = {
+      ...before,
+      photos: order.map((id) => before.photos.find((m) => m.id === id)!),
+    };
+    const token = waiter.beginAsync();
+    try {
+      if (this.#took(await this.args.onOrder(order)))
+        this.slideSaid = `Slide ${from + 1} moved to ${to + 1}.`;
+      else this.post = before;
+    } finally {
+      waiter.endAsync(token);
+    }
+  };
 
   get igMany(): boolean {
     return this.igSlides.length > 1;
@@ -2502,15 +2555,55 @@ export default class CapturePage extends Component<Signature> {
               </div>
               {{#if this.igSlides.length}}
                 <ol class="ig-slides" aria-label="Slides">
-                  {{#each this.igSlides as |slide|}}
+                  {{#each this.igSlides key="id" as |slide|}}
                     <li class="ig-slide" data-testid="ig-slide">
                       {{#if slide.src}}
-                        <img src={{slide.src}} alt="" />
+                        <img
+                          src={{slide.src}}
+                          alt=""
+                          data-testid="ig-slide-image"
+                        />
                       {{/if}}
                       {{#if slide.clip}}<span class="ig-clip">Clip</span>{{/if}}
                     </li>
                   {{/each}}
                 </ol>
+                {{#if this.canOrder}}
+                  <ol class="ig-order" aria-label="Order of the slides">
+                    {{#each this.igSlides key="id" as |slide i|}}
+                      <li
+                        class="ig-thumb
+                          {{if (this.isSlideLifted i) 'is-lifted'}}
+                          {{if (this.isSlideTarget i) 'is-target'}}"
+                        data-reorder-index={{i}}
+                      >
+                        <button
+                          type="button"
+                          class="ig-thumb-grip"
+                          aria-label={{slide.grip}}
+                          {{reorderHandle
+                            this.slideDrag
+                            i
+                            this.moveSlide
+                            this.slideDragged
+                          }}
+                        >{{#if slide.src}}<img
+                              src={{slide.src}}
+                              alt=""
+                            />{{/if}}<span
+                            class="ig-thumb-place"
+                          >{{slide.place}}</span></button>
+                      </li>
+                    {{/each}}
+                  </ol>
+                  <p class="ig-order-hint">Drag a photo to change the order.
+                    Photo 1 is the cover.</p>
+                {{/if}}
+                <p
+                  class="sr-only"
+                  aria-live="polite"
+                  data-testid="slide-said"
+                >{{this.slideSaid}}</p>
                 {{#if this.igMany}}
                   <p class="ig-dots" aria-hidden="true">
                     {{#each this.igSlides as |slide|}}<span
