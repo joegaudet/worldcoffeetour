@@ -33,12 +33,13 @@
   <button data-mark="turned">Turned</button>
   <button data-mark="opened or closed">Opened / closed</button>
   <button data-mark="other">Other</button>
+  <button id="camera">Read the camera</button>
 </div>
 <h2>Changes</h2>
 <div id="changes">none yet</div>
 <div id="tables"></div>
 <script>
-  const BUILD = 'probe-1';
+  const BUILD = 'probe-2';
   document.getElementById('build').textContent = BUILD;
   const post = (body) => fetch('/duo-lab/report', { method: 'POST', keepalive: true, body: JSON.stringify({ page: 'probe', build: BUILD, ...body }) }).catch(() => {});
 
@@ -73,9 +74,31 @@
   const rects = (list) => (list ? [...list].map((r) => [r.x, r.y, r.width, r.height].map(Math.round).join(',')).join(' | ') || 'empty' : 'no API');
   const safe = (fn) => { try { const v = fn(); return v === undefined ? 'undefined' : v === null ? 'null' : String(v); } catch (e) { return `error: ${e.message}`; } };
 
+  // The camera at the back, as the capture of the studio opens it: its zoom range sets the wheel
+  // and the 0.5x, 1x and 2x buttons. "Read the camera" asks for the permission.
+  let camera = { 'camera': 'tap "Read the camera"' };
+  document.getElementById('camera').addEventListener('click', async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const track = stream.getVideoTracks()[0];
+      const can = track.getCapabilities ? track.getCapabilities() : {}, now = track.getSettings();
+      const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      camera = {
+        'camera': track.label,
+        'zoom range': can.zoom ? `${can.zoom.min} to ${can.zoom.max}, step ${can.zoom.step}` : 'not supported (the studio uses a digital zoom, 1 to 4)',
+        'zoom now': String(now.zoom),
+        'torch': String(can.torch),
+        'frame': `${now.width} × ${now.height} at ${now.frameRate}`,
+        'video inputs': inputs.map((d) => d.label || 'no label').join(' | ') || 'none',
+      };
+      track.stop();
+    } catch (e) { camera = { 'camera': `error: ${e.message}` }; }
+    post({ why: 'camera', mark, values: camera });
+  });
+
   const read = () => {
     const v = visualViewport, d = document.documentElement, f = fixedBox.getBoundingClientRect();
-    const groups = { 'Sizes': {}, 'CSS env()': {}, 'CSS units': {}, 'Fold and posture APIs': {}, 'Media queries that match': {}, 'Other': {} };
+    const groups = { 'Sizes': {}, 'CSS env()': {}, 'CSS units': {}, 'Fold and posture APIs': {}, 'Media queries that match': {}, 'Camera (the zoom of the studio)': camera, 'Other': {} };
     Object.assign(groups['Sizes'], {
       'inner': `${innerWidth} × ${innerHeight}`, 'outer': `${outerWidth} × ${outerHeight}`,
       'screen': `${screen.width} × ${screen.height}`, 'screen.avail': `${screen.availWidth} × ${screen.availHeight}`,
