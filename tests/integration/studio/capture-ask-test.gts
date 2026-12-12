@@ -270,6 +270,18 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     assert.deepEqual(messages(connection), ['Ask me.']);
   });
 
+  test('a question shows when the feed gives no user turn (the real server)', async function (assert) {
+    const { page, connection } = await setup();
+    await page.askMe();
+    // Foreman 0.2.0 does not publish the user turn: the parent of the question is not in the page.
+    await connection.agentTurn({
+      ...question(1, 'And the cortado itself?'),
+      parent: 'user-turn-not-in-the-feed',
+    });
+    await page.question.should.equal('And the cortado itself?');
+    assert.deepEqual(messages(connection), ['Ask me.']);
+  });
+
   test('a chip tap goes to the Interviewer as the answer; the like it records goes to the polish', async function (assert) {
     const { page, connection, polishes } = await setup();
     await page.askMe();

@@ -814,7 +814,8 @@ export default class CapturePage extends Component<Signature> {
 
   /** The questions of the Interviewer, the first one first. */
   get questions(): Spec[] {
-    return (this.session?.path ?? []).flatMap((turn) =>
+    // `turns`, not `path`: the feed gives no user turn, so the path from the root is empty.
+    return (this.session?.turns ?? []).flatMap((turn) =>
       turn.author === 'agent'
         ? turn.messages.flatMap((m) =>
             m.parts.flatMap((part) => {
@@ -864,7 +865,7 @@ export default class CapturePage extends Component<Signature> {
 
   /** The Interviewer answered with no new question: it has no more to ask. */
   get interviewerDone(): boolean {
-    const last = this.session?.lastTurn;
+    const last = this.session?.turns.at(-1);
     return (
       this.questions.length > 0 &&
       last?.author === 'agent' &&
