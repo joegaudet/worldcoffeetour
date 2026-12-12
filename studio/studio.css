@@ -3137,6 +3137,12 @@ button.capture-phase {
   background: none;
 }
 
+/* Ask: the end of the log. It stops above the pinned answer field when it moves into view. */
+.ask-end {
+  display: block;
+  scroll-margin-block-end: 11rem;
+}
+
 /* Ask: Claude works. A cup with steam that goes up, in the place of the next line of Claude. */
 .ask-thinking {
   flex-direction: row;

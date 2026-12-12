@@ -1,5 +1,6 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
+import { registerDestructor } from '@ember/destroyable';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
@@ -404,6 +405,14 @@ export default class CapturePage extends Component<Signature> {
     this.story = args.post.story ?? '';
     this.rating = args.post.rating ?? '';
     this.published = Boolean(args.post.instagram.media);
+    // What you liked has no mic: when it opens (by a tap, or at the end of the interview), the
+    // open mic closes.
+    registerDestructor(
+      this,
+      this.tell.subscribe((tell) => {
+        if (tell.matches(AskView.Liked)) this.mic?.cancel();
+      }),
+    );
     if (args.interview) {
       this.session = ChatSession.for(this, {
         id: interviewRoom(args.post.id),
@@ -847,6 +856,7 @@ export default class CapturePage extends Component<Signature> {
         interview: Boolean(this.session),
         questions: this.questions.length,
         answered: this.interviewerAnswered,
+        last: !this.canAskMore,
         replies: this.replies,
         versions: this.versions.length,
       }),
@@ -1069,9 +1079,17 @@ export default class CapturePage extends Component<Signature> {
   }
 
   /** A new line of the log comes into view above the answer field. */
-  showNewest = modifier((element: HTMLElement, [count]: [number]) => {
-    if (count) element.lastElementChild?.scrollIntoView({ block: 'end' });
-  });
+  showNewest = modifier(
+    (element: HTMLElement, [lines, thinking]: [number, boolean]) => {
+      // The modifier runs again only for the values that it reads.
+      if (!lines && !thinking) return;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      element.scrollIntoView({
+        block: 'end',
+        behavior: still ? 'auto' : 'smooth',
+      });
+    },
+  );
 
   /** The bars of the wave of the open mic. */
   bars = Array.from({ length: 12 });
@@ -1943,7 +1961,6 @@ export default class CapturePage extends Component<Signature> {
                         class="ask-log"
                         aria-label="The interview"
                         data-testid="ask-log"
-                        {{this.showNewest this.askLog.length}}
                       >
                         {{#each this.askLog as |line|}}
                           <li
@@ -1999,6 +2016,12 @@ export default class CapturePage extends Component<Signature> {
                         {{this.thinkingText}}
                       </p>
                     {{/if}}
+                    {{! The end of the log: each new line, and the thinking line, moves it into view. }}
+                    <span
+                      class="ask-end"
+                      aria-hidden="true"
+                      {{this.showNewest this.askLog.length this.tell.thinking}}
+                    ></span>
                     {{#if chat.commandError}}
                       <p
                         class="capture-note"

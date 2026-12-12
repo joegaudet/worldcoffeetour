@@ -11,6 +11,7 @@ const NONE: TellFacts = {
   interview: true,
   questions: 0,
   answered: false,
+  last: false,
   replies: 0,
   versions: 0,
 };
@@ -75,14 +76,14 @@ module('Unit | Studio | tell phases', function () {
     tell.stop();
   });
 
-  test('an answer with no new question ends the wait', function (assert) {
+  test('an answer with no new question ends the wait, and What you liked opens', function (assert) {
     const { tell, now } = started({ questions: 1 });
     tell.go('ask');
     tell.heard();
     tell.request();
     now.answered = true;
     tell.heard();
-    assert.true(tell.matches(AskView.Question));
+    assert.true(tell.matches(AskView.Liked));
     tell.stop();
   });
 
@@ -181,6 +182,66 @@ module('Unit | Studio | tell phases', function () {
     await new Promise((done) => setTimeout(done, 40));
     assert.true(tell.matches(AskView.Question));
     assert.strictEqual(tell.problem, '');
+    tell.stop();
+  });
+
+  test('after the answer to the last question, the reply of Claude opens What you liked', function (assert) {
+    const { tell, now } = started({ questions: 3, last: true, replies: 3 });
+    tell.go('ask');
+    tell.heard();
+    assert.true(tell.matches(AskView.Question), 'the last question shows');
+    tell.answer();
+    now.replies = 4;
+    tell.heard();
+    assert.true(tell.matches(AskView.Liked));
+    assert.false(tell.thinking);
+    tell.stop();
+  });
+
+  test('when Claude has no more to ask after an answer, What you liked opens', function (assert) {
+    const { tell, now } = started({ questions: 1, replies: 1 });
+    tell.go('ask');
+    tell.heard();
+    tell.answer();
+    now.replies = 2;
+    now.answered = true;
+    tell.heard();
+    assert.true(tell.matches(AskView.Liked));
+    tell.stop();
+  });
+
+  test('when Claude answers a request for a question with none, What you liked opens', function (assert) {
+    const { tell, now } = started({ questions: 1, replies: 1 });
+    tell.go('ask');
+    tell.heard();
+    tell.request();
+    now.replies = 2;
+    now.answered = true;
+    tell.heard();
+    assert.true(tell.matches(AskView.Liked));
+    tell.stop();
+  });
+
+  test('when no reply comes to the answer to the last question, What you liked opens', async function (assert) {
+    const { tell } = started({ questions: 3, last: true, replies: 3 }, 5);
+    tell.go('ask');
+    tell.heard();
+    tell.answer();
+    await new Promise((done) => setTimeout(done, 40));
+    assert.true(tell.matches(AskView.Liked));
+    tell.stop();
+  });
+
+  test('a reply that brings the last question shows that question', function (assert) {
+    const { tell, now } = started({ questions: 2, replies: 2 });
+    tell.go('ask');
+    tell.heard();
+    tell.answer();
+    now.questions = 3;
+    now.last = true;
+    now.replies = 3;
+    tell.heard();
+    assert.true(tell.matches(AskView.Question));
     tell.stop();
   });
 });
