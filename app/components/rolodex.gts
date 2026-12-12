@@ -198,7 +198,8 @@ export default class Rolodex extends Component<Signature> {
   }
 
   #halt() {
-    cancelAnimationFrame(this.#frame);
+    // The server has no frames: it renders the drum at rest, and must not call the browser.
+    if (this.#frame) cancelAnimationFrame(this.#frame);
     this.#frame = 0;
     if (this.#waiting) waiter.endAsync(this.#waiting);
     this.#waiting = undefined;
