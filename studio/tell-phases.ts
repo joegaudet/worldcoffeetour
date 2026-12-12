@@ -32,6 +32,8 @@ export interface TellFacts {
   questions: number;
   /** The last turn is an answer of the Interviewer that ended. */
   answered: boolean;
+  /** The question that shows is the last one: the Interviewer can ask no more. */
+  last: boolean;
   /** The count of answers of the Interviewer that ended. */
   replies: number;
   /** The count of versions of the copy. */
@@ -77,6 +79,8 @@ export class TellPhases extends Machine<TellPhase> {
   #awaiting = 0;
   /** The count of replies of the Interviewer when Joe gave his last answer. */
   #replied = 0;
+  /** The last answer of Joe was to the last question. */
+  #final = false;
   /** Why Ask failed, in the words that the page shows. */
   problem = '';
 
@@ -141,7 +145,9 @@ export class TellPhases extends Machine<TellPhase> {
     to: AskView.Thinking,
   })
   answer() {
-    this.#replied = this.#facts().replies;
+    const { replies, last } = this.#facts();
+    this.#replied = replies;
+    this.#final = last;
   }
 
   /** The server refused the answer: Claude does not read it. */
@@ -149,14 +155,40 @@ export class TellPhases extends Machine<TellPhase> {
   refused() {}
 
   /** No reply came to an answer. That is not a failure: the question shows as before. */
-  @after('patience', { from: AskView.Thinking, to: AskView.Question })
+  @after('patience', {
+    from: AskView.Thinking,
+    to: AskView.Question,
+    guard: (m: TellPhases) => !m.isOver,
+  })
   quiet() {}
 
-  /** The feed of the interview changed. */
+  /** No reply came to the answer to the last question: the interview is at its end. */
+  @after('patience', {
+    from: AskView.Thinking,
+    to: AskView.Liked,
+    guard: (m: TellPhases) => m.isOver,
+  })
+  over() {}
+
+  /**
+   * The feed of the interview changed. A reply to an answer, or a new question, shows the
+   * question. When no more question comes, "What you liked" opens: the page does not stay on a
+   * question that has its answer.
+   */
+  @transition({
+    from: AskView.Thinking,
+    to: AskView.Liked,
+    guard: (m: TellPhases) => m.hasReply && m.isOver,
+  })
   @transition({
     from: AskView.Thinking,
     to: AskView.Question,
-    guard: (m: TellPhases) => m.hasReply,
+    guard: (m: TellPhases) => m.hasReply && !m.isOver,
+  })
+  @transition({
+    from: AskView.Waiting,
+    to: AskView.Liked,
+    guard: (m: TellPhases) => m.hasAnswer && m.hasNoMore,
   })
   @transition({
     from: [AskView.Waiting, AskView.Failed],
@@ -193,6 +225,17 @@ export class TellPhases extends Machine<TellPhase> {
   /** A reply of the Interviewer ended after the last answer of Joe. */
   get hasReply(): boolean {
     return this.#facts().replies > this.#replied;
+  }
+
+  /** The Interviewer answered with no new question: it has no more to ask. */
+  get hasNoMore(): boolean {
+    const { questions, answered } = this.#facts();
+    return questions > 0 && answered;
+  }
+
+  /** No more question comes: Joe answered the last one, or the Interviewer has no more to ask. */
+  get isOver(): boolean {
+    return this.#final || this.hasNoMore;
   }
 
   /** The Interviewer works: on a question, or on an answer of Joe. */

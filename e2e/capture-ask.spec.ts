@@ -112,6 +112,21 @@ test.describe('the Ask phase on the closed iPhone Duo', () => {
       page.locator('.capture-surface [data-testid="ask-thinking"]'),
     ).toHaveCount(0);
 
+    // The line of Claude, and each new line, comes into view above the answer field.
+    const inView = () =>
+      page.evaluate(() => {
+        const surface = document.querySelector('.capture-surface')!;
+        const end = surface.querySelector('.ask-end');
+        const foot = surface.querySelector('[data-testid="ask-actions"]');
+        // What you liked has no log.
+        if (!end || !foot) return true;
+        return (
+          end.getBoundingClientRect().bottom <=
+          foot.getBoundingClientRect().top + 1
+        );
+      });
+    await expect.poll(inView).toBe(true);
+
     await page.mouse.move(200, 200);
     await page.mouse.wheel(0, 3000);
     await expect
@@ -120,6 +135,22 @@ test.describe('the Ask phase on the closed iPhone Duo', () => {
       )
       .toBeGreaterThan(0);
     expect(await footer(page)).toEqual(top);
+
+    // After the answer to the third question, What you liked opens with no tap.
+    for (const answer of ['The lobby machine.', 'Too hot to hold.']) {
+      await expect(field).toBeVisible();
+      await expect(
+        page.locator('.capture-surface [data-testid="ask-thinking"]'),
+      ).toHaveCount(0);
+      await field.fill(answer);
+      await field.press('Enter');
+      await expect.poll(inView).toBe(true);
+    }
+    await expect(
+      page
+        .locator('.capture-surface')
+        .getByRole('heading', { name: 'What you liked' }),
+    ).toBeVisible();
     await context.close();
   });
 });

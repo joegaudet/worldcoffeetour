@@ -424,6 +424,17 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     assert.deepEqual(polishes[0]?.interview, { likes: [], asked: 3 });
   });
 
+  test('after the answer to the third question, What you liked opens with no tap', async function () {
+    const { page, connection } = await setup();
+    await page.askMe();
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await connection.agentTurn(question(2, 'The room?'));
+    await connection.agentTurn(question(3, 'The guy at the bar was…?'));
+    await page.heading.should.equal('The guy at the bar was…?');
+    await page.typeAnswer('He knew his beans.');
+    await page.heading.should.equal('What you liked');
+  });
+
   test('when the Interviewer is done, What you liked lists each like with Drop; the polish gets the kept ones', async function (assert) {
     const { page, connection, mic, polishes } = await setup({
       said: ['The milk was really silky.'],
