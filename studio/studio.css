@@ -1000,8 +1000,19 @@ html:has(.capture) body {
   background: var(--cap-card);
 }
 
+/* Talk: the card of the open mic fills the space above the buttons, with the mic in its centre. */
+.capture-screen > .capture-talk:not(.is-small, [data-size]) {
+  flex: 1;
+  justify-content: center;
+  gap: 1rem;
+  max-block-size: 22rem;
+}
+
 .capture-talk-text {
   margin: 0;
+  max-inline-size: 16rem;
+  text-align: center;
+  text-wrap: balance;
   font-size: 0.85rem;
   color: var(--cap-muted);
 }
@@ -2144,7 +2155,11 @@ button.capture-phase {
   cursor: pointer;
 }
 
+/* The icon is out of the flow: the hidden label of the button does not push it off the centre. */
 .capture .capture-voice > button::before {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   inline-size: 2.25rem;
   block-size: 2.25rem;
   background: currentcolor;
@@ -2674,8 +2689,12 @@ button.capture-phase {
 
 /* The review of a post (studio/post-page.gts): its photo, what it says, then Edit and Photos. */
 .studio-review {
+  display: flex;
+  flex-direction: column;
   gap: 0.6rem;
-  padding-block-start: 0;
+  box-sizing: border-box;
+  min-block-size: 100dvh;
+  padding-block: 0;
 }
 
 .studio-review h1 {
@@ -2732,13 +2751,22 @@ button.capture-phase {
   -webkit-box-orient: vertical;
 }
 
+/* Edit and Photos are the footer of the review: at the bottom of the screen, also when the
+   story is long. */
 .studio-review-actions {
   position: sticky;
-  inset-block-end: 1rem;
+  inset-block-end: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
-  margin-block-start: 0.75rem;
+  margin-block-start: auto;
+  margin-inline: -1rem;
+  padding: 0.75rem 1rem calc(env(safe-area-inset-bottom) + 1.75rem);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--background) 0.75rem
+  );
 }
 
 .studio-review-action {

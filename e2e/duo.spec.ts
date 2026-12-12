@@ -82,6 +82,24 @@ test.describe('the studio on the closed iPhone Duo', () => {
     expect((await studio.rail.names())[0]).toBe('Menu');
   });
 
+  test('Given the review of a post, Then Edit and Photos are a footer at the bottom of the screen', async ({
+    page,
+    studio,
+  }) => {
+    await studio.posts.open('Cafe 20');
+    await expect.poll(() => studio.post.isReview()).toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const foot = document
+            .querySelector('.studio-review-actions')!
+            .getBoundingClientRect();
+          return Math.round(innerHeight - foot.bottom);
+        }),
+      )
+      .toBe(0);
+  });
+
   test('Given the review of a post, When I press Edit, Then the form shows, and Back goes to the review', async ({
     studio,
   }) => {

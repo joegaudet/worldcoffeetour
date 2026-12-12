@@ -55,6 +55,28 @@ test.describe('the Ask phase on the closed iPhone Duo', () => {
       page.getByRole('heading', { name: 'Is this stop a cafe?' }),
     ).toBeVisible();
 
+    // The mic icon is in the centre of its button.
+    const off = await page.evaluate(() => {
+      const button = document.querySelector(
+        '.capture-surface .ask-composer .capture-voice > button',
+      )!;
+      const box = button.getBoundingClientRect();
+      const icon = getComputedStyle(button, '::before');
+      const left =
+        parseFloat(icon.left) +
+        parseFloat(icon.marginLeft) +
+        parseFloat(icon.width) / 2;
+      const top =
+        parseFloat(icon.top) +
+        parseFloat(icon.marginTop) +
+        parseFloat(icon.height) / 2;
+      return [
+        Math.round(left - box.width / 2),
+        Math.round(top - box.height / 2),
+      ];
+    });
+    expect(off).toEqual([0, 0]);
+
     const top = await footer(page);
     expect(top.bottom).toBe(top.screen);
     expect(top.gap).toBe(talkGap);
