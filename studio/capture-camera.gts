@@ -319,7 +319,8 @@ export default class CaptureCamera extends Component<Signature> {
   /** The one-tap zoom buttons. A camera with one stop has none. */
   get stops() {
     const stops = zoomStops(this.span);
-    return stops.length < 2
+    // No zoom buttons over "The camera is off".
+    return stops.length < 2 || !this.isLive
       ? []
       : stops.map((value) => ({
           value,

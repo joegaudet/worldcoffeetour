@@ -421,13 +421,15 @@ html:has(.capture) body {
 .cafe-picker-search,
 .cafe-coords input {
   inline-size: 100%;
+  min-block-size: 2.75rem;
   box-sizing: border-box;
-  padding: 0.45rem 0.6rem;
+  padding: 0.45rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 0.75rem;
   background: var(--background);
   color: var(--foreground);
   font: inherit;
+  font-size: 1rem;
 }
 
 .cafe-picker-results {
@@ -4092,4 +4094,15 @@ button.capture-phase {
 
 .zoom-wheel-mark {
   fill: var(--primary);
+}
+
+/* The search box of the cafe map: the same control as the fields of the forms. */
+.cafe-map input[role="combobox"] {
+  min-block-size: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 1rem;
 }
