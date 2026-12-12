@@ -975,6 +975,17 @@ html:has(.capture) body {
   background: var(--cap-accent-soft);
 }
 
+/* The icons of the Ask log and of its Send button. */
+.ask-who svg {
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+}
+
+.ask-send svg {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+}
+
 .capture-cup.is-full svg {
   fill: var(--cap-accent);
 }
@@ -2048,14 +2059,28 @@ button.capture-phase {
   white-space: nowrap;
 }
 
-/* Ask: Skip and Next stay at the bottom of the screen while the question scrolls. */
-.capture-actions[data-pinned] {
+/* Ask: the answer field and the buttons stay at the bottom of the screen while the log scrolls.
+   The pinned part has the bottom margin, so the screen has none: it does not move at the end. */
+.capture-screen:has(> [data-pinned]) {
+  padding-block-end: 0;
+}
+
+.capture-screen > [data-pinned] {
   position: sticky;
   inset-block-end: 0;
   z-index: 1;
+  margin-block-start: auto;
   margin-inline: -1.25rem;
-  padding: 0.75rem 1.25rem calc(env(safe-area-inset-bottom) + 0.75rem);
+
+  /* The same margin under the buttons as the screen gives the buttons of Talk. */
+  padding: 0.75rem 1.25rem calc(env(safe-area-inset-bottom) + 1.75rem);
   background: linear-gradient(to bottom, transparent, var(--cap-bg) 0.75rem);
+}
+
+.ask-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
 }
 
 .capture-quick {
@@ -3054,25 +3079,170 @@ button.capture-phase {
   }
 }
 
-/* Ask: the open mic is one row, so the question has the room. */
-.capture-talk[data-size="compact"] {
-  flex-direction: row;
+/* Ask: the log. Claude is at the left on cards, and Joe is at the right in gold. */
+.ask-log {
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
-  padding: 0.6rem 0.9rem;
-  text-align: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.capture .capture-talk[data-size="compact"] .capture-voice > button {
-  inline-size: 3rem;
-  block-size: 3rem;
+.ask-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  max-inline-size: 88%;
+
+  /* A new line stops above the pinned answer field. */
+  scroll-margin-block-end: 11rem;
 }
 
-.capture .capture-talk[data-size="compact"] .capture-voice > button::before {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+.ask-line.is-mine {
+  align-items: flex-end;
+  align-self: flex-end;
 }
 
-.capture-talk[data-size="compact"] .capture-talk-text {
+.ask-who {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cap-accent);
+}
+
+.ask-line.is-mine .ask-who {
+  color: var(--cap-muted);
+}
+
+.ask-bubble {
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 0.25rem 1rem 1rem;
+  background: var(--cap-card);
+  font-size: 0.9rem;
+}
+
+.ask-line.is-mine .ask-bubble {
+  border-color: transparent;
+  border-radius: 1rem 0.25rem 1rem 1rem;
+  background: var(--cap-accent-soft);
+  color: var(--cap-cream);
+}
+
+/* The question that Joe answers now: its title, its photo and its chips in one card. */
+.ask-bubble.is-question .capture-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+  line-height: 1.15;
+}
+
+.ask-bubble.is-question .capture-ask-photo {
+  margin-block-end: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Ask: the answer field. Joe types in it, or taps the mic and answers out loud. */
+.ask-composer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  block-size: 2.9rem;
+  padding-inline: 1rem 0.4rem;
+  border: 1px solid var(--cap-line);
+  border-radius: 999px;
+  background: var(--cap-card);
+}
+
+.ask-composer:focus-within {
+  border-color: var(--cap-accent);
+}
+
+.ask-composer.is-on {
+  border-color: var(--cap-rec);
+}
+
+.ask-input {
   flex: 1;
-  font-size: 0.75rem;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cap-fg);
+
+  /* 16px: Safari does not zoom the page on focus. */
+  font: inherit;
+  font-size: 1rem;
+}
+
+/* The field shows the focus on its pill, not on the input inside. */
+.capture .ask-composer .ask-input:focus-visible {
+  outline: none;
+}
+
+.ask-input::placeholder {
+  color: var(--cap-muted);
+}
+
+.ask-composer.is-on .ask-input::placeholder {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--cap-rec);
+}
+
+.ask-wave {
+  display: none;
+  align-items: center;
+  gap: 3px;
+}
+
+.ask-composer.is-on .ask-wave {
+  display: flex;
+}
+
+.ask-bar {
+  inline-size: 3px;
+  block-size: calc(5px + var(--level, 0) * 20px * var(--k, 1));
+  border-radius: 2px;
+  background: var(--cap-rec);
+  transition: block-size 80ms linear;
+}
+
+.ask-bar:nth-child(odd) {
+  --k: 0.7;
+}
+
+.ask-send,
+.capture .ask-composer .capture-voice > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.15rem;
+  block-size: 2.15rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cap-accent);
+  color: var(--cap-accent-ink);
+  cursor: pointer;
+}
+
+.capture .ask-composer.is-on .capture-voice > button {
+  background: var(--cap-rec);
+  color: #fff;
+  animation: none;
+}
+
+.capture .ask-composer .capture-voice > button::before {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
 }
