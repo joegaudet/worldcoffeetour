@@ -59,6 +59,23 @@ module('Unit | Studio | upload', function (hooks) {
     assert.notStrictEqual(sent.credentials, 'include');
   });
 
+  test('the Railway bucket answers 200 with no body: the file is in, so the upload passes', async function (assert) {
+    answer = (url) =>
+      url.endsWith('/photos/upload')
+        ? Response.json({
+            url: 'https://bucket.example/',
+            fields: { key: 'k' },
+            file: 'https://worldcoffeetour.com/photos/k',
+          })
+        : new Response('', { status: 200 });
+    const file = new File(['x'], 'cup.jpg', { type: 'image/jpeg' });
+
+    assert.strictEqual(
+      await uploadFile(store, 'p1', file, file.name, 'photo'),
+      'https://worldcoffeetour.com/photos/k',
+    );
+  });
+
   test('the bucket says "slow down" (503): the upload tries again, and the file goes in', async function (assert) {
     let posts = 0;
     answer = (url) =>

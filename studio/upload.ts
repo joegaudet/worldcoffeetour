@@ -74,7 +74,11 @@ export async function uploadFile(
       });
       return form.file;
     } catch (error) {
-      const status = (error as { status?: number }).status ?? 0;
+      // The request manager reads each answer as JSON. The Railway bucket answers 200 with no
+      // body: that is not JSON, and it is not a request error, so the file is in.
+      const failed = error as { isRequestError?: boolean; status?: number };
+      if (!failed.isRequestError) return form.file;
+      const status = failed.status ?? 0;
       if ((status !== 503 && status !== 429) || attempt === 3)
         throw new Error(`The bucket refused the file (${status}).`);
       await new Promise((done) => setTimeout(done, 500 * 2 ** attempt));
