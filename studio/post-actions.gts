@@ -92,7 +92,7 @@ export default class PostActions extends Component<Signature> {
         {{#if this.canArchive}}
           <button
             type="button"
-            class="studio-row-action"
+            class="studio-row-action is-archive"
             aria-label="Archive {{@post.title}}"
             title="Archive"
             data-testid="studio-row-action"

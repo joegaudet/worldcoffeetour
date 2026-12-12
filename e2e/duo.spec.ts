@@ -83,6 +83,32 @@ test.describe('the studio on the closed iPhone Duo', () => {
     expect(pulled).toBe(0);
   });
 
+  test('Given a card pulled to the left, Then its actions have the height of the row and reach the edge of the page', async ({
+    page,
+  }) => {
+    const swipe = page.locator('.studio-post-swipe').first();
+    await swipe.evaluate((row) =>
+      row.scrollTo({ left: row.scrollWidth, behavior: 'instant' }),
+    );
+    const gaps = await swipe.evaluate((row) => {
+      const actions = [...row.querySelectorAll('.studio-row-action')].map((a) =>
+        a.getBoundingClientRect(),
+      );
+      const last = actions.at(-1)!;
+      const edge = document.querySelector('main')!.getBoundingClientRect();
+      return {
+        height: Math.round(row.getBoundingClientRect().height - last.height),
+        edge: Math.round(edge.right - last.right),
+        between: Math.round(actions[1]!.left - actions[0]!.right),
+        label: getComputedStyle(
+          row.querySelector('.studio-row-action')!,
+          '::after',
+        ).content,
+      };
+    });
+    expect(gaps).toEqual({ height: 0, edge: 0, between: 0, label: '"Edit"' });
+  });
+
   test('Given the list is scrolled, When I open a post and go back, Then Back is in the rail and the list is at the same place', async ({
     page,
     studio,
