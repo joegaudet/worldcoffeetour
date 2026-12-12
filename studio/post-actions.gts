@@ -76,6 +76,7 @@ export default class PostActions extends Component<Signature> {
           class="studio-row-action"
           aria-label="Edit {{@post.title}}"
           title="Edit"
+          data-label="Edit"
           data-testid="studio-row-action"
         ><Icon @icon={{Pencil}} /></LinkTo>
         {{#if this.published}}
@@ -86,6 +87,7 @@ export default class PostActions extends Component<Signature> {
             class="studio-row-action"
             aria-label="View {{@post.title}} on the site"
             title="View on the site"
+            data-label="View"
             data-testid="studio-row-action"
           ><Icon @icon={{ExternalLink}} /></a>
         {{/if}}
@@ -95,6 +97,7 @@ export default class PostActions extends Component<Signature> {
             class="studio-row-action is-archive"
             aria-label="Archive {{@post.title}}"
             title="Archive"
+            data-label="Archive"
             data-testid="studio-row-action"
             {{on "click" (fn this.run @onArchive)}}
           ><Icon @icon={{Archive}} /></button>
@@ -105,6 +108,7 @@ export default class PostActions extends Component<Signature> {
             class="studio-row-action is-danger"
             aria-label="Delete {{@post.title}}"
             title="Delete"
+            data-label="Delete"
             data-testid="studio-row-action"
             {{on "click" this.ask}}
           ><Icon @icon={{Trash2}} /></button>

@@ -3764,7 +3764,7 @@ button.capture-phase {
 }
 
 .studio[data-chrome="rail"] .studio-post-swipe .studio-row-action::after {
-  content: attr(title);
+  content: attr(data-label);
 }
 
 .studio[data-chrome="rail"] .studio-post-swipe .studio-row-action.is-archive {
