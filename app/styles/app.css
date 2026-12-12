@@ -626,6 +626,11 @@ kbd {
   filter: brightness(0.7);
 }
 
+/* While the drum turns, each frame sets the place of a card: no motion of its own. */
+.rolodex[data-spinning] .rolodex-card {
+  transition: none;
+}
+
 .rolodex-photo {
   width: 5.75rem;
   aspect-ratio: 1;
@@ -1646,6 +1651,11 @@ body.has-sheet .dock {
     visibility: hidden;
   }
 
+  /* The cards that go by show while the drum turns. */
+  .rolodex[data-spinning] .rolodex-card:not([data-front]) {
+    visibility: visible;
+  }
+
   .rolodex-photo {
     width: 5rem;
   }
@@ -1944,15 +1954,26 @@ body.has-sheet .dock {
 
 .sign-in label {
   display: grid;
-  gap: 0.35rem;
-  font-size: 0.85rem;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The same controls as the forms of the studio: 44 px, and one main action in a full row. */
+.sign-in .btn {
+  min-block-size: 2.75rem;
+  inline-size: 100%;
+  border-radius: 999px;
+  font-size: 1rem;
 }
 
 .sign-in-input {
   font: inherit;
   font-size: 1rem;
-  padding: 0.7rem 0.75rem;
-  border-radius: calc(var(--radius) * 1.25);
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  font-weight: 400;
   border: 1px solid var(--border);
   background: var(--background);
   color: inherit;

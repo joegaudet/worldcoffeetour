@@ -3,7 +3,7 @@ import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import type RouterService from '@ember/routing/router-service';
 import { api } from 'worldcoffeetour/utils/api';
-import { resultOf, type Answer } from './post';
+import { resultOf, speechToText, type Answer } from './post';
 import type {
   CafeDetail,
   CafeSummary,
@@ -179,29 +179,17 @@ export default class StudioCaptureRoute extends Route {
         ),
       /** A spoken direction: upload it, and get its text. The server deletes the audio. */
       direct: async (take: Blob): Promise<DirectAnswer> => {
-        try {
-          const fileUrl = await ui.uploadFile(
-            this.store,
-            id,
-            take,
-            `direction-${stamp()}.${ui.extensionOf(take.type)}`,
-            'voice',
-          );
-          const { status, data } = await api<{ text?: string; error?: string }>(
-            this.store,
-            `${url}/direction`,
-            { url: fileUrl, media_type: take.type },
-          );
-          return status === 200 && typeof data?.text === 'string'
-            ? { ok: true, text: data.text }
-            : {
-                ok: false,
-                message: data?.error ?? `The server answered ${status}.`,
-              };
-        } catch (error) {
-          return { ok: false, message: (error as Error).message };
-        }
+        return speechToText(this.store, ui, id, take);
       },
+      order: async (ids: string[]) =>
+        resultOf(
+          await api<Answer>(
+            this.store,
+            `${url}/photos`,
+            { order: ids },
+            'PATCH',
+          ),
+        ),
       removeMedia: async (photoId: string) =>
         resultOf(
           await api<Answer>(

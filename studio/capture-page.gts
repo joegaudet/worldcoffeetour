@@ -13,6 +13,8 @@ import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
 import { shellCapture } from '@ember-joinery/primitives/shell';
 import { machine } from '@switchyard-ts/ember';
+import Dictate from './dictate';
+import { Reorder, moved, reorderHandle } from './reorder';
 import { AskView, TellPhases, type TellPhaseId } from './tell-phases';
 import { CaptureSteps, type CaptureFacts } from './capture-steps';
 import {
@@ -51,7 +53,7 @@ import {
   type Interview,
   type Like,
 } from './interview-types';
-import CaptureCamera from './capture-camera';
+import CaptureCamera, { bindShutter } from './capture-camera';
 import CafePicker from './cafe-picker';
 import { hold } from './hold';
 import { igTakes } from '../server/ig-publish';
@@ -214,8 +216,12 @@ interface Signature {
     speech?: (transcriber: Transcriber) => SpeechToText;
     /** How long Ask waits for the Interviewer, in ms. Default: 45 s. */
     patience?: number;
+    /** The step that shows first. `tell` is the Interview of a post that exists. Default: Shoot. */
+    step?: string;
     /** Deletes a photo or a clip of the post. Without it, no remove. */
     onRemoveMedia?: (id: string) => Promise<PostResult>;
+    /** Saves a new order of the photos: the ids of all of them. With it, a slide can be dragged. */
+    onOrder?: (ids: string[]) => Promise<PostResult>;
     /** How long Undo shows before a removed shot is deleted. Default 5 s. */
     undoMs?: number;
     onSave: (fields: Partial<PostFields>) => Promise<PostResult>;
@@ -489,9 +495,59 @@ export default class CapturePage extends Component<Signature> {
       .slice(0, 10)
       .map((m, i) => {
         const clip = (m.media_type ?? '').startsWith('video/');
-        return { src: clip ? m.poster_url : m.url, clip, first: i === 0 };
+        return {
+          id: m.id,
+          src: clip ? m.poster_url : m.url,
+          clip,
+          first: i === 0,
+          grip: `Drag slide ${i + 1}`,
+          place: i === 0 ? 'Cover' : String(i + 1),
+        };
       });
   }
+
+  get canOrder(): boolean {
+    return Boolean(this.args.onOrder) && this.igMany;
+  }
+
+  /** The drag of a slide of the Instagram preview. */
+  slideDrag = machine(this, new Reorder());
+  @tracked slideTarget = -1;
+  @tracked slideSaid = '';
+
+  // `slideTarget` is read first: it is the tracked value, and the fields of the machine are not.
+  isSlideLifted = (i: number) =>
+    this.slideTarget >= 0 && this.slideDrag.from === i;
+  isSlideTarget = (i: number) =>
+    this.slideTarget === i && this.slideDrag.from !== i;
+  slideDragged = () => {
+    this.slideTarget = this.slideDrag.to;
+  };
+
+  /** Moves a slide. The order shows at once, and goes back when the server refuses it. */
+  moveSlide = async (from: number, to: number) => {
+    const slides = this.igSlides;
+    if (!this.args.onOrder || !slides[from] || !slides[to]) return;
+    const before = this.post;
+    const ids = before.photos.map((m) => m.id);
+    const order = moved(
+      ids,
+      ids.indexOf(slides[from].id),
+      ids.indexOf(slides[to].id),
+    );
+    this.post = {
+      ...before,
+      photos: order.map((id) => before.photos.find((m) => m.id === id)!),
+    };
+    const token = waiter.beginAsync();
+    try {
+      if (this.#took(await this.args.onOrder(order)))
+        this.slideSaid = `Slide ${from + 1} moved to ${to + 1}.`;
+      else this.post = before;
+    } finally {
+      waiter.endAsync(token);
+    }
+  };
 
   get igMany(): boolean {
     return this.igSlides.length > 1;
@@ -590,14 +646,31 @@ export default class CapturePage extends Component<Signature> {
   #section: HTMLElement | null = null;
   section = modifier((element: HTMLElement) => {
     this.#section = element;
+    // After the render: a change of step in it is a change of a value that the render read.
+    if (this.args.step === 'tell') {
+      const token = waiter.beginAsync();
+      queueMicrotask(() => {
+        waiter.endAsync(token);
+        if (this.#section) this.goTo('tell');
+      });
+    }
     return () => {
       if (this.#section === element) this.#section = null;
     };
   });
 
-  // shortcut: the rail presses the camera's own shutter and file input, so a press in the rail
-  // is a tap (a photo, or the stop of a clip) and not a hold. Give the camera an API of its own
-  // when the rail must start a clip.
+  /** The camera of the Shoot step, for the shutter of the rail. Not tracked: events read it. */
+  #camera: CaptureCamera | null = null;
+  keepCamera = (camera: CaptureCamera | null) => {
+    this.#camera = camera;
+  };
+
+  /** The shutter of the rail is a shutter of the camera: tap, hold and drag. */
+  railShutter = modifier((element: HTMLElement) =>
+    bindShutter(element, () => this.#camera, { inStrip: true }),
+  );
+
+  /** A click of the rail with no press before it: the keyboard. */
   shoot = () => this.#section?.querySelector<HTMLElement>('.shutter')?.click();
 
   chooseFiles = () =>
@@ -742,7 +815,6 @@ export default class CapturePage extends Component<Signature> {
         type: recorder.mimeType || type || 'audio/webm',
       });
       if (this.phase === 'direct') void this.#directed(take);
-      else if (this.phase === 'suggest') void this.#dictated(take);
       else void this.#spoke(take);
     });
     recorder.start();
@@ -841,9 +913,8 @@ export default class CapturePage extends Component<Signature> {
     },
   };
 
-  /** The words of a clip: the first take starts Ask; in Ask they go to the Interviewer. */
+  /** The words of a clip. In Talk the take is all (dictation); in Ask they go to the Interviewer. */
   #clip = async (text: string) => {
-    if (this.phase === 'talk') return this.startAsk();
     if (this.phase !== 'ask' || !this.session) return;
     await this.#answer(text, 'said');
   };
@@ -1118,8 +1189,8 @@ export default class CapturePage extends Component<Signature> {
         ? 'Listening. Answer out loud, or tap what is true.'
         : 'Tap to answer out loud, or tap what is true.';
     return this.listening
-      ? 'Listening. Claude asks when you pause.'
-      : 'Tap to talk. Keep talking; Claude asks when you pause.';
+      ? 'Listening. Tap to stop. Your words stay as you say them.'
+      : 'Tap to talk. Then let Claude ask, or write it yourself.';
   }
 
   get nextLabel(): string {
@@ -1151,26 +1222,6 @@ export default class CapturePage extends Component<Signature> {
         return;
       }
       if (answer.text.trim()) await this.direct(answer.text.trim());
-    } finally {
-      waiter.endAsync(token);
-    }
-  }
-
-  /** A take in Suggest ("Write it yourself"): its words go to the end of the story. */
-  async #dictated(take: Blob) {
-    const token = waiter.beginAsync();
-    try {
-      if (!this.args.onDirect) return;
-      this.message = 'Writing down what you said…';
-      const answer = await this.args.onDirect(take);
-      this.message = '';
-      if (!answer.ok) {
-        this.#fail(answer.message);
-        return;
-      }
-      this.story = [this.story.trim(), answer.text.trim()]
-        .filter(Boolean)
-        .join(' ');
     } finally {
       waiter.endAsync(token);
     }
@@ -1296,12 +1347,23 @@ export default class CapturePage extends Component<Signature> {
     return this.phase !== 'ask';
   }
 
+  /** Suggest has no card: each text field has its own microphone (studio/dictate.gts). */
+  get hasMicCard() {
+    return this.hasMic && !this.isSuggestPhase;
+  }
+
+  /** The words of a recording, for the microphone of a text field. */
+  speech = (take: Blob): Promise<DirectAnswer> =>
+    this.args.onDirect?.(take) ??
+    Promise.resolve({
+      ok: false,
+      message: 'The narration is not set up on this server.',
+    });
+
   /** What the mic that Joe holds says, for the phase. */
   get holdHint(): string {
     if (this.isDirectPhase)
       return 'Hold and say what to change, or tap a direction.';
-    if (this.isSuggestPhase)
-      return 'Hold and talk. Your words go to the end of the story.';
     return 'Hold to talk, or tap to start and stop.';
   }
 
@@ -1710,6 +1772,7 @@ export default class CapturePage extends Component<Signature> {
             @icon={{Circle}}
             @label="Take photo"
             @push={{false}}
+            {{this.railShutter}}
             {{on "click" this.shoot}}
           />
           <RailButton
@@ -1759,6 +1822,7 @@ export default class CapturePage extends Component<Signature> {
 
       {{#if this.isShoot}}
         <CaptureCamera
+          @onCamera={{this.keepCamera}}
           @onPhoto={{this.photo}}
           @onClip={{this.clip}}
           @onFiles={{this.files}}
@@ -2098,7 +2162,7 @@ export default class CapturePage extends Component<Signature> {
                   <p class="capture-talk-text">{{this.micText}}</p>
                 </div>
               {{/if}}
-            {{else if this.hasMic}}
+            {{else if this.hasMicCard}}
               <div
                 class="capture-talk
                   {{if this.talking 'is-on'}}
@@ -2389,20 +2453,24 @@ export default class CapturePage extends Component<Signature> {
                 {{#if this.isDirectPhase}}
                   <span class="capture-version">{{this.versionLabel}}</span>
                 {{/if}}
-                <label class="capture-field">Caption
-                  <textarea
-                    rows="4"
-                    value={{this.caption}}
-                    {{on "input" this.setCaption}}
-                  ></textarea>
-                </label>
-                <label class="capture-field">Story
-                  <textarea
-                    rows="6"
-                    value={{this.story}}
-                    {{on "input" this.setStory}}
-                  ></textarea>
-                </label>
+                <Dictate @onSpeech={{this.speech}}>
+                  <div class="capture-field">Caption
+                    <span class="dictate-box"><textarea
+                        rows="4"
+                        aria-label="Caption"
+                        value={{this.caption}}
+                        {{on "input" this.setCaption}}
+                      ></textarea></span>
+                  </div>
+                  <div class="capture-field">Story
+                    <span class="dictate-box"><textarea
+                        rows="6"
+                        aria-label="Story"
+                        value={{this.story}}
+                        {{on "input" this.setStory}}
+                      ></textarea></span>
+                  </div>
+                </Dictate>
                 {{#if this.canGoBack}}
                   <button
                     type="button"
@@ -2498,15 +2566,55 @@ export default class CapturePage extends Component<Signature> {
               </div>
               {{#if this.igSlides.length}}
                 <ol class="ig-slides" aria-label="Slides">
-                  {{#each this.igSlides as |slide|}}
+                  {{#each this.igSlides key="id" as |slide|}}
                     <li class="ig-slide" data-testid="ig-slide">
                       {{#if slide.src}}
-                        <img src={{slide.src}} alt="" />
+                        <img
+                          src={{slide.src}}
+                          alt=""
+                          data-testid="ig-slide-image"
+                        />
                       {{/if}}
                       {{#if slide.clip}}<span class="ig-clip">Clip</span>{{/if}}
                     </li>
                   {{/each}}
                 </ol>
+                {{#if this.canOrder}}
+                  <ol class="ig-order" aria-label="Order of the slides">
+                    {{#each this.igSlides key="id" as |slide i|}}
+                      <li
+                        class="ig-thumb
+                          {{if (this.isSlideLifted i) 'is-lifted'}}
+                          {{if (this.isSlideTarget i) 'is-target'}}"
+                        data-reorder-index={{i}}
+                      >
+                        <button
+                          type="button"
+                          class="ig-thumb-grip"
+                          aria-label={{slide.grip}}
+                          {{reorderHandle
+                            this.slideDrag
+                            i
+                            this.moveSlide
+                            this.slideDragged
+                          }}
+                        >{{#if slide.src}}<img
+                              src={{slide.src}}
+                              alt=""
+                            />{{/if}}<span
+                            class="ig-thumb-place"
+                          >{{slide.place}}</span></button>
+                      </li>
+                    {{/each}}
+                  </ol>
+                  <p class="ig-order-hint">Drag a photo to change the order.
+                    Photo 1 is the cover.</p>
+                {{/if}}
+                <p
+                  class="sr-only"
+                  aria-live="polite"
+                  data-testid="slide-said"
+                >{{this.slideSaid}}</p>
                 {{#if this.igMany}}
                   <p class="ig-dots" aria-hidden="true">
                     {{#each this.igSlides as |slide|}}<span
@@ -2542,20 +2650,23 @@ export default class CapturePage extends Component<Signature> {
 
             <div class="capture-edit">
               <p class="capture-rated">{{this.rated}}</p>
-              <textarea
-                class="capture-caption"
-                aria-label="Caption"
-                rows="4"
-                value={{this.caption}}
-                {{on "input" this.setCaption}}
-              ></textarea>
-              <label class="capture-story">The story for the site
-                <textarea
-                  rows="5"
-                  value={{this.story}}
-                  {{on "input" this.setStory}}
-                ></textarea>
-              </label>
+              <Dictate @onSpeech={{this.speech}}>
+                <span class="dictate-box"><textarea
+                    class="capture-caption"
+                    aria-label="Caption"
+                    rows="4"
+                    value={{this.caption}}
+                    {{on "input" this.setCaption}}
+                  ></textarea></span>
+                <div class="capture-story">The story for the site
+                  <span class="dictate-box"><textarea
+                      rows="5"
+                      aria-label="The story for the site"
+                      value={{this.story}}
+                      {{on "input" this.setStory}}
+                    ></textarea></span>
+                </div>
+              </Dictate>
             </div>
 
             <div class="capture-go">

@@ -10,6 +10,7 @@ import type {
   PostStatus,
 } from '../../../server/posts-store';
 import type { PostResult, StudioPostDetail } from '../../../studio/types';
+import type { DirectAnswer } from '../../../studio/capture-page';
 
 export type Answer = {
   post?: StudioPostDetail;
@@ -37,6 +38,40 @@ export function resultOf({
     ok: false,
     message: details.length ? `${message} (${details.join('; ')})` : message,
   };
+}
+
+type Studio = typeof import('../../../studio/index');
+
+/**
+ * The words of a recording (a spoken direction, or the dictation into a text field): upload it,
+ * and get its text. The server deletes the audio.
+ */
+export async function speechToText(
+  store: Store,
+  ui: Studio,
+  id: string,
+  take: Blob,
+): Promise<DirectAnswer> {
+  try {
+    const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    const fileUrl = await ui.uploadFile(
+      store,
+      id,
+      take,
+      `direction-${stamp}.${ui.extensionOf(take.type)}`,
+      'voice',
+    );
+    const { status, data } = await api<{ text?: string; error?: string }>(
+      store,
+      `/studio/api/posts/${encodeURIComponent(id)}/direction`,
+      { url: fileUrl, media_type: take.type },
+    );
+    return status === 200 && typeof data?.text === 'string'
+      ? { ok: true, text: data.text }
+      : { ok: false, message: data?.error ?? `The server answered ${status}.` };
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
 }
 
 /** One post in the studio editor (server/studio-api.ts). */
@@ -119,7 +154,9 @@ export default class StudioPostRoute extends Route {
                 made.data?.error ?? `The server answered ${made.status}.`,
             };
       },
-      ui: this.modelFor('studio') as typeof import('../../../studio/index'),
+      ui: this.modelFor('studio') as Studio,
+      speech: (take: Blob) =>
+        speechToText(this.store, this.modelFor('studio') as Studio, id, take),
       save: async (fields: PostFields) =>
         resultOf(await api<Answer>(this.store, url, fields, 'PATCH')),
       setStatus: async (to: PostStatus) =>

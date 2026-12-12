@@ -1,6 +1,13 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render, settled, waitFor, waitUntil } from '@ember/test-helpers';
+import {
+  find,
+  render,
+  settled,
+  triggerEvent,
+  waitFor,
+  waitUntil,
+} from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import type ApplicationInstance from '@ember/application/instance';
 import type Owner from '@ember/owner';
@@ -17,8 +24,11 @@ import type { PostResult, StudioPostDetail } from '../../../studio/types';
 import type { PostFields } from '../../../server/posts-store';
 // The rules that hide the controls of the page when the rail has them.
 import '../../../studio/studio.css';
+import { fakeDevices } from 'worldcoffeetour/tests/helpers/fake-devices';
+import { StudioDictateHarness } from 'worldcoffeetour/tests/harnesses/studio-dictate.harness';
+import { dragItem } from 'worldcoffeetour/tests/harnesses/studio-photos.harness';
 import { StudioCaptureHarness } from 'worldcoffeetour/tests/harnesses/studio-capture.harness';
-import { tapInStrip } from 'worldcoffeetour/tests/harnesses/rail';
+import { tapInStrip, touchInStrip } from 'worldcoffeetour/tests/harnesses/rail';
 
 type CaptureController =
   import('worldcoffeetour/controllers/studio/capture').default;
@@ -131,52 +141,14 @@ const fail = () =>
   Promise.resolve<PostResult>({ ok: false, message: 'Not in this test.' });
 const none = () => Promise.resolve([]);
 
-/**
- * A camera and a microphone for the tests: a canvas that changes each frame, and a tone. The
- * camera opens with the Shoot step, and the microphone with the Rate and tell step.
- */
-function fakeDevices() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 48;
-  const paint = canvas.getContext('2d')!;
-  let frame = 0;
-  const timer = setInterval(() => {
-    paint.fillStyle = frame++ % 2 ? '#d4a574' : '#3a2c1f';
-    paint.fillRect(0, 0, 64, 48);
-  }, 30);
-  const audio = new AudioContext();
-  const tone = audio.createOscillator();
-  const out = audio.createMediaStreamDestination();
-  tone.connect(out);
-  tone.start();
-  const fake = {
-    getUserMedia: ({ video }: MediaStreamConstraints) =>
-      Promise.resolve(
-        new MediaStream([
-          ...(video ? canvas.captureStream(30).getVideoTracks() : []),
-          ...out.stream.getAudioTracks().map((t) => t.clone()),
-        ]),
-      ),
-    enumerateDevices: () => Promise.resolve([]),
-  };
-  Object.defineProperty(navigator, 'mediaDevices', {
-    value: fake,
-    configurable: true,
-  });
-  return async () => {
-    clearInterval(timer);
-    delete (navigator as { mediaDevices?: unknown }).mediaDevices;
-    tone.stop();
-    await audio.close();
-  };
-}
-
 /** The room that the shell leaves for the larger island of the phone, as the shell has it. */
 const islandRoom = () =>
   document
     .querySelector<HTMLElement>('[data-jn-app-shell]')
     ?.style.getPropertyValue('--jn-shell-island');
+
+const dragSlide = (from: number, to: number) =>
+  dragItem(`Drag slide ${from}`, to);
 
 module('Integration | Studio | capture page', function (hooks) {
   setupRenderingTest(hooks);
@@ -226,6 +198,40 @@ module('Integration | Studio | capture page', function (hooks) {
       'Clip 3',
       'Photo 4, site only',
     ]);
+  });
+
+  test('with the step `tell` (the Interview of a post), the capture opens at Talk', async function () {
+    const p = post({
+      photos: [
+        media('a', 'image/jpeg'),
+        media('b', 'video/webm'),
+        media('c', 'video/mp4', blob('c-poster.jpg')),
+        media('d', 'image/png'),
+      ],
+    });
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @step="tell"
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.currentStep.should.equal('Rate and tell');
   });
 
   test('a take shows its state, and a failed take can be transcribed again', async function (assert) {
@@ -487,9 +493,10 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.step('Rate and tell');
     await page.writeIt();
     const before = await page.story();
-    await page.talk();
-    await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
-    await page.stopTalking();
+    const fields = new StudioDictateHarness(ember());
+    await fields.tap('Story');
+    await fields.status.should.contain('Listening');
+    await fields.tap('Story');
     await waitUntil(async () => (await page.story()) !== before, {
       timeout: 5000,
     });
@@ -1073,6 +1080,88 @@ module('Integration | Studio | capture page', function (hooks) {
     assert.deepEqual(sent, ['photo']);
   });
 
+  /** The camera of the page, live, and what it sent. The camera of the tests has no zoom of its own. */
+  async function liveCamera() {
+    const sent: string[] = [];
+    const p = post();
+    const media = (_b: Blob, kind: 'photo' | 'video') => {
+      sent.push(kind);
+      return Promise.resolve<PostResult>({ ok: true, post: p });
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{media}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    await waitFor('[data-testid="shutter"]:not([disabled])', { timeout: 3000 });
+    return { sent, page: new StudioCaptureHarness(ember()) };
+  }
+
+  test('a drag on the shutter zooms and takes no photo; the wheel shows the zoom', async function (assert) {
+    const { sent, page } = await liveCamera();
+    assert.deepEqual(await page.zoomStops(), ['1×', '2×']);
+    assert.strictEqual(await page.zoomStop(), '1×');
+    const shutter = find('[data-testid="shutter"]')!;
+    void triggerEvent(shutter, 'pointerdown', { pointerId: 1, clientY: 500 });
+    // 10 px of dead zone, then 120 px: the zoom doubles.
+    void triggerEvent(shutter, 'pointermove', { pointerId: 1, clientY: 370 });
+    await waitFor('[data-testid="zoom-wheel"][data-on]', { timeout: 2000 });
+    assert.strictEqual(await page.zoomReadout(), '2×');
+    await triggerEvent(shutter, 'pointerup', { pointerId: 1, clientY: 370 });
+    assert.strictEqual(await page.zoomStop(), '2×');
+    assert.strictEqual(await page.previewScale(), 'scale(2)');
+    assert.deepEqual(sent, [], 'a drag is not a photo');
+    assert
+      .dom('[data-testid="zoom-wheel"]')
+      .doesNotHaveAttribute('data-on', 'the wheel goes away');
+  });
+
+  test('a zoom button sets the zoom in one tap, and a pinch on the preview changes it', async function (assert) {
+    const { page } = await liveCamera();
+    await page.zoomTo('2×');
+    assert.strictEqual(await page.zoomStop(), '2×');
+    const preview = find('[data-testid="viewfinder"]')!;
+    // Real pointer events: a pinch needs the id of each finger.
+    const finger = (type: string, pointerId: number, clientX: number) =>
+      preview.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerId, clientX }),
+      );
+    finger('pointerdown', 1, 100);
+    finger('pointerdown', 2, 300);
+    // The fingers go from 200 px to 100 px: the zoom halves.
+    finger('pointermove', 2, 200);
+    finger('pointerup', 2, 200);
+    finger('pointerup', 1, 100);
+    await settled();
+    assert.strictEqual(await page.zoomStop(), '1×');
+    assert.strictEqual(await page.previewScale(), 'scale(1)');
+  });
+
+  test('a hold on the shutter records a clip until the release', async function (assert) {
+    const { sent } = await liveCamera();
+    const shutter = find('[data-testid="shutter"]')!;
+    void triggerEvent(shutter, 'pointerdown', { pointerId: 1, clientY: 500 });
+    await waitFor('[data-testid="camera-recording"]', { timeout: 3000 });
+    await triggerEvent(shutter, 'pointerup', { pointerId: 1, clientY: 500 });
+    await waitUntil(() => sent.length > 0, { timeout: 5000 });
+    assert.deepEqual(sent, ['video']);
+  });
+
   test('a voice take is uploaded and transcribed with no other tap, and shows with the fillers out', async function (assert) {
     const steps: string[] = [];
     const take = {
@@ -1199,6 +1288,71 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.cancelLater();
     await settled();
     assert.strictEqual(current.publish_at, null);
+  });
+
+  test('a drag of a slide in the Post step changes the order of the photos; a refused order goes back', async function (assert) {
+    const p = post({
+      caption: 'On point',
+      rating: '4',
+      title: 'Pace Coffee',
+      needs: [],
+      photos: [
+        media('a', 'image/jpeg'),
+        media('b', 'video/webm'),
+        media('c', 'image/jpeg'),
+        media('d', 'image/jpeg'),
+      ],
+    });
+    const orders: string[][] = [];
+    const refuse = { now: false };
+    const order = (ids: string[]) => {
+      orders.push(ids);
+      return Promise.resolve<PostResult>(
+        refuse.now
+          ? { ok: false, message: 'A publish to Instagram is under way.' }
+          : {
+              ok: true,
+              post: {
+                ...p,
+                photos: ids.map((id) => p.photos.find((m) => m.id === id)!),
+              },
+            },
+      );
+    };
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onOrder={{order}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Post');
+    await page.wait();
+    await page.slides.should.deep.equal(['a.jpeg', 'c.jpeg', 'd.jpeg']);
+    // Slide 3 is photo `d`. It goes to the place of slide 1, and the clip (site only) stays.
+    await dragSlide(3, 1);
+    assert.deepEqual(orders, [['d', 'a', 'b', 'c']]);
+    await page.slides.should.deep.equal(['d.jpeg', 'a.jpeg', 'c.jpeg']);
+    await page.slideSaid.should.equal('Slide 3 moved to 1.');
+    refuse.now = true;
+    await dragSlide(1, 2);
+    await page.slides.should.deep.equal(['d.jpeg', 'a.jpeg', 'c.jpeg']);
+    await page.errorToast.should.contain('under way');
   });
 
   test('the Post step shows the post as Instagram will show it', async function (assert) {
@@ -1351,6 +1505,27 @@ module('Integration | Studio | capture page', function (hooks) {
       await waitUntil(() => did.media.length > 0, { timeout: 3000 });
       assert.deepEqual(did.media, ['photo'], 'the shutter takes a photo');
       assert.true(await page.railChoosesFiles(), 'the file input opens');
+    });
+
+    test('a hold on the shutter of the rail records a clip, and a drag on it zooms', async function (assert) {
+      const did = await renderInShell(this.owner, post());
+      const page = capture();
+      await waitFor('[data-testid="shutter"]:not([disabled])', {
+        timeout: 3000,
+      });
+      // The touches are in the system strip: the phone gives them to the document.
+      touchInStrip('Take photo', 'pointerdown');
+      touchInStrip('Take photo', 'pointermove', -130);
+      await waitFor('[data-testid="zoom-wheel"][data-on]', { timeout: 2000 });
+      touchInStrip('Take photo', 'pointerup', -130);
+      await settled();
+      assert.strictEqual(await page.zoomStop(), '2×');
+      assert.deepEqual(did.media, [], 'a drag is not a photo');
+      touchInStrip('Take photo', 'pointerdown');
+      await waitFor('[data-testid="camera-recording"]', { timeout: 3000 });
+      touchInStrip('Take photo', 'pointerup');
+      await waitUntil(() => did.media.length > 0, { timeout: 5000 });
+      assert.deepEqual(did.media, ['video']);
     });
 
     test('Back closes the capture: it goes to the posts', async function (assert) {

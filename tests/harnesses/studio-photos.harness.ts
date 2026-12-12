@@ -1,3 +1,4 @@
+import { find, triggerEvent } from '@ember/test-helpers';
 import {
   ComponentHarness,
   createQuery,
@@ -24,6 +25,18 @@ export const PhotosPanelHarness = host(
           ((await images.nth(i).attribute('src')) ?? '').split('/').pop()!,
         );
       return names;
+    }
+
+    /** The place tag of each photo: "Cover · 1", then the numbers. */
+    async places(): Promise<string[]> {
+      return (await this.#q(testId('photo-place')).texts()).map((t) =>
+        t.trim(),
+      );
+    }
+
+    /** What the panel said last to a screen reader. */
+    async said(): Promise<string> {
+      return (await this.#q(testId('photo-said')).text()).trim();
     }
 
     async caption(n: number): Promise<string> {
@@ -63,3 +76,29 @@ export const PhotosPanelHarness = host(
   },
 );
 export type PhotosPanelHarness = InstanceType<typeof PhotosPanelHarness>;
+
+/**
+ * Drags the handle of photo `from` to the place of photo `to`, with pointer events. Ember only:
+ * a harness query has no pointer drag.
+ */
+export const dragPhoto = (from: number, to: number): Promise<void> =>
+  dragItem(`Drag photo ${from}`, to);
+
+/** Drags the handle with this label to the place `to` (1 is the first) of its list. */
+export async function dragItem(label: string, to: number): Promise<void> {
+  const handle = find(`[aria-label="${label}"]`)!;
+  const item = handle
+    .closest('ol')!
+    .querySelector<HTMLElement>(`[data-reorder-index="${to - 1}"]`)!;
+  // elementFromPoint finds only what is in the window.
+  item.scrollIntoView({ block: 'center' });
+  const target = item.getBoundingClientRect();
+  const at = {
+    pointerId: 1,
+    clientX: target.left + target.width / 2,
+    clientY: target.top + target.height / 2,
+  };
+  await triggerEvent(handle, 'pointerdown', { pointerId: 1 });
+  await triggerEvent(handle, 'pointermove', at);
+  await triggerEvent(handle, 'pointerup', at);
+}

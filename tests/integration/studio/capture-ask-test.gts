@@ -249,13 +249,19 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
       c.type === 'message' ? [(c as unknown as { text: string }).text] : [],
     );
 
-  test('with the mic open, a transcribed take opens Ask with question 1', async function (assert) {
+  test('with the mic open, a transcribed take stays in Talk (dictation); "Ask me" then opens Ask with question 1', async function (assert) {
     const { page, connection, mic, takes } = await setup();
     await page.phases.should.deep.equal(['Talk', 'Ask', 'Suggest', 'Direct']);
     await page.talk();
     await page.listening.should.equal(true);
     await mic.pause();
     assert.strictEqual(takes.length, 1, 'the clip is a take');
+    await page.phase.should.equal('Talk');
+    await page.listening.should.equal(true);
+    assert.deepEqual(messages(connection), [], 'Claude does not cut in');
+    await mic.pause();
+    assert.strictEqual(takes.length, 2, 'the next clip is a take too');
+    await page.askMe();
     await page.phase.should.equal('Ask');
     assert.deepEqual(messages(connection), ['Ask me.']);
     await connection.agentTurn(question(1, 'And the cortado itself?'));
@@ -393,6 +399,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     });
     await page.talk();
     await mic.pause();
+    await page.askMe();
     await mic.pause();
     await page.listening.should.equal(true);
     await mic.pause();
@@ -566,8 +573,9 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     await page.stopListening();
     await settled();
     assert.strictEqual(takes.length, 1, 'the clip is a take');
-    await page.phase.should.equal('Ask');
+    await page.phase.should.equal('Talk');
     await page.listening.should.equal(false);
+    await page.askMe();
     await page.talk();
     await page.stopListening();
     await settled();

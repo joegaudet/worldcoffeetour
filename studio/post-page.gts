@@ -20,6 +20,8 @@ import type {
 import CafePicker from './cafe-picker';
 import PhotosPanel, { photoProblem } from './photos-panel';
 import StoryEditor from './story-editor';
+import Dictate from './dictate';
+import type { DirectAnswer } from './capture-page';
 import { STATUS_LABEL } from './posts-page';
 import type { PostResult, StudioPostDetail } from './types';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
@@ -28,6 +30,7 @@ import {
   ChevronLeft,
   ExternalLink,
   ImagePlus,
+  Mic,
   Pencil,
   Send,
   Trash2,
@@ -64,6 +67,10 @@ interface Signature {
     editing?: string;
     /** Called with `form` or `photos` to show the form, and with nothing to show the review. */
     onEdit?: (what: string) => void;
+    /** Opens the Talk step of the capture of this post: dictation, and the interview. */
+    onInterview?: () => void;
+    /** Turns a recording into text. With it, each long text field has a microphone. */
+    onSpeech?: (take: Blob) => Promise<DirectAnswer>;
   };
 }
 
@@ -209,6 +216,18 @@ export default class PostPage extends Component<Signature> {
 
   edit = () => this.args.onEdit?.('form');
   editPhotos = () => this.args.onEdit?.('photos');
+  interview = () => this.args.onInterview?.();
+  get canInterview(): boolean {
+    return Boolean(this.args.onInterview) && this.post.can.update;
+  }
+
+  speech = (take: Blob): Promise<DirectAnswer> =>
+    this.args.onSpeech?.(take) ??
+    Promise.resolve({
+      ok: false,
+      message: 'The narration is not set up on this server.',
+    });
+
   toReview = () => {
     if (this.dirty && !window.confirm(LEAVE)) return;
     this.args.onEdit?.('');
@@ -443,6 +462,14 @@ export default class PostPage extends Component<Signature> {
               class="studio-review-action"
               {{on "click" this.editPhotos}}
             ><Icon @icon={{ImagePlus}} />Photos</Button>
+            {{#if @onInterview}}
+              <Button
+                @variant="outline"
+                type="button"
+                class="studio-review-action"
+                {{on "click" this.interview}}
+              ><Icon @icon={{Mic}} />Interview</Button>
+            {{/if}}
           </div>
         {{/if}}
       </article>
@@ -497,6 +524,14 @@ export default class PostPage extends Component<Signature> {
                 }}</Button>
             {{/if}}
           </div>
+          {{#if this.canInterview}}
+            <Button
+              @variant="outline"
+              type="button"
+              class="studio-post-interview"
+              {{on "click" this.interview}}
+            ><Icon @icon={{Mic}} />Dictate, or let Claude interview you</Button>
+          {{/if}}
           {{#unless this.post.can.update}}
             <p class="muted studio-hint" data-testid="post-read-only">You can
               read this post. Only its author or an owner can change it.</p>
@@ -509,20 +544,22 @@ export default class PostPage extends Component<Signature> {
         </header>
 
         <div class="studio-post-body">
-          <SchemaForm
-            @schema={{postSchema}}
-            @model={{this.model}}
-            @submitText="Save"
-            @onSubmit={{this.submit}}
-            @disabled={{this.busy}}
-            @readonly={{if this.post.can.update false true}}
-            @noSubmit={{if this.post.can.update false true}}
-            class="studio-form"
-            as |s form|
-          >
-            <s.Field @for="story" @label="Story" @control={{StoryEditor}} />
-            <span hidden {{this.keepForm form}}></span>
-          </SchemaForm>
+          <Dictate @onSpeech={{this.speech}}>
+            <SchemaForm
+              @schema={{postSchema}}
+              @model={{this.model}}
+              @submitText="Save"
+              @onSubmit={{this.submit}}
+              @disabled={{this.busy}}
+              @readonly={{if this.post.can.update false true}}
+              @noSubmit={{if this.post.can.update false true}}
+              class="studio-form"
+              as |s form|
+            >
+              <s.Field @for="story" @label="Story" @control={{StoryEditor}} />
+              <span hidden {{this.keepForm form}}></span>
+            </SchemaForm>
+          </Dictate>
 
           {{#if this.post.can.update}}
             <aside class="studio-post-side" {{this.atPhotos @editing}}>

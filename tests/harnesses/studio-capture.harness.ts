@@ -124,6 +124,35 @@ export const StudioCaptureHarness = host(
       await this.#q(testId('shutter')).click();
     }
 
+    /** The one-tap zoom buttons of the camera. */
+    async zoomStops(): Promise<string[]> {
+      return (await this.#q(testId('zoom-stop')).texts()).map((t) => t.trim());
+    }
+
+    /** The zoom button that is on, or '' when the zoom is between two. */
+    async zoomStop(): Promise<string> {
+      const stops = this.#q(testId('zoom-stop'));
+      for (let i = 0; i < (await stops.count()); i++)
+        if ((await stops.nth(i).attribute('aria-pressed')) === 'true')
+          return (await stops.nth(i).text()).trim();
+      return '';
+    }
+
+    async zoomTo(stop: string): Promise<void> {
+      await this.#q(role('button', { name: `Zoom ${stop}` })).click();
+    }
+
+    /** The zoom that the wheel shows. */
+    async zoomReadout(): Promise<string> {
+      return (await this.#q(testId('zoom-readout')).text()).trim();
+    }
+
+    /** The digital zoom of the preview, for a camera with no zoom of its own. */
+    async previewScale(): Promise<string> {
+      const style = await this.#q(label('Camera preview')).attribute('style');
+      return /scale\([^)]*\)/.exec(style ?? '')?.[0] ?? '';
+    }
+
     /** "Post later", then the time, then "Post later" again. */
     async postLater(at: string): Promise<void> {
       await this.#q(role('button', { name: 'Post later' })).click();
@@ -479,6 +508,22 @@ export const StudioCaptureHarness = host(
     }
 
     /** The error toast of the page. */
+    /** The file names of the slides of the Instagram preview, in order. */
+    async slides(): Promise<string[]> {
+      const images = this.#q(testId('ig-slide-image'));
+      const names: string[] = [];
+      for (let i = 0; i < (await images.count()); i++)
+        names.push(
+          ((await images.nth(i).attribute('src')) ?? '').split('/').pop()!,
+        );
+      return names;
+    }
+
+    /** What the Post step said last to a screen reader about the order. */
+    async slideSaid(): Promise<string> {
+      return (await this.#q(testId('slide-said')).text()).trim();
+    }
+
     async errorToast(): Promise<string> {
       return (await this.#q(testId('capture-error')).text()).trim();
     }

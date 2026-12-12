@@ -41,6 +41,25 @@ export const pressRail = (name: string) =>
 export const pressRailTab = (name: string) => click(find('[role="tab"]', name));
 
 /**
+ * One pointer event in the system strip, as the phone sends it, at a button of the rail (`dy`
+ * px under its middle): for a hold or a drag. The target of the touch is the document.
+ */
+export function touchInStrip(name: string, type: string, dy = 0): void {
+  const control = find('button', name);
+  const { left, top, width, height } = control.getBoundingClientRect();
+  document.documentElement.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerType: 'touch',
+      pointerId: 7,
+      clientX: left + width / 2,
+      clientY: top + height / 2 + dy,
+    }),
+  );
+}
+
+/**
  * A tap in the system strip, as the phone sends it: the target of the touch is the document,
  * not the control, and the shell finds the control by its place.
  */

@@ -27,6 +27,7 @@ const Capture: TOC<{
     {{#each (array @model) key="post.id" as |m|}}
       <m.ui.CapturePage
         @post={{m.post}}
+        @step={{@controller.step}}
         @onSearchCafes={{m.searchCafes}}
         @onCafe={{m.setCafe}}
         @onNewCafe={{m.newCafe}}
@@ -37,6 +38,7 @@ const Capture: TOC<{
         @onPolish={{m.polish}}
         @onDirect={{m.direct}}
         @onRemoveMedia={{m.removeMedia}}
+        @onOrder={{m.order}}
         @onDelete={{m.remove}}
         @onSave={{m.save}}
         @onPublish={{m.publish}}
