@@ -56,6 +56,13 @@ export const StudioPostHarness = host(
       await this.#q(role('button', { name: 'Edit' })).click();
     }
 
+    /** Presses Interview of the review, or the dictation button of the form. */
+    async interview(): Promise<void> {
+      await this.#q(
+        role('button', { name: /Interview|interview you/ }),
+      ).click();
+    }
+
     /** Presses Photos of the review. */
     async photos(): Promise<void> {
       await this.#q(role('button', { name: 'Photos' })).click();

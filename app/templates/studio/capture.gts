@@ -27,6 +27,7 @@ const Capture: TOC<{
     {{#each (array @model) key="post.id" as |m|}}
       <m.ui.CapturePage
         @post={{m.post}}
+        @step={{@controller.step}}
         @onSearchCafes={{m.searchCafes}}
         @onCafe={{m.setCafe}}
         @onNewCafe={{m.newCafe}}

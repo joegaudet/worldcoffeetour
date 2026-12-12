@@ -228,6 +228,40 @@ module('Integration | Studio | capture page', function (hooks) {
     ]);
   });
 
+  test('with the step `tell` (the Interview of a post), the capture opens at Talk', async function () {
+    const p = post({
+      photos: [
+        media('a', 'image/jpeg'),
+        media('b', 'video/webm'),
+        media('c', 'video/mp4', blob('c-poster.jpg')),
+        media('d', 'image/png'),
+      ],
+    });
+    const noPolish = () =>
+      Promise.resolve<PolishAnswer>({ ok: false, message: 'no' });
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @step="tell"
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onPolish={{noPolish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.currentStep.should.equal('Rate and tell');
+  });
+
   test('a take shows its state, and a failed take can be transcribed again', async function (assert) {
     const asked: string[] = [];
     const p = post({

@@ -214,6 +214,8 @@ interface Signature {
     speech?: (transcriber: Transcriber) => SpeechToText;
     /** How long Ask waits for the Interviewer, in ms. Default: 45 s. */
     patience?: number;
+    /** The step that shows first. `tell` is the Interview of a post that exists. Default: Shoot. */
+    step?: string;
     /** Deletes a photo or a clip of the post. Without it, no remove. */
     onRemoveMedia?: (id: string) => Promise<PostResult>;
     /** How long Undo shows before a removed shot is deleted. Default 5 s. */
@@ -590,6 +592,14 @@ export default class CapturePage extends Component<Signature> {
   #section: HTMLElement | null = null;
   section = modifier((element: HTMLElement) => {
     this.#section = element;
+    // After the render: a change of step in it is a change of a value that the render read.
+    if (this.args.step === 'tell') {
+      const token = waiter.beginAsync();
+      queueMicrotask(() => {
+        waiter.endAsync(token);
+        if (this.#section) this.goTo('tell');
+      });
+    }
     return () => {
       if (this.#section === element) this.#section = null;
     };

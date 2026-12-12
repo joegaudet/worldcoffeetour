@@ -3774,3 +3774,18 @@ button.capture-phase {
 .studio[data-chrome="rail"] .studio-post-swipe .studio-row-action.is-danger {
   background: #c81e1e;
 }
+
+/* The Interview of a post (studio/post-page.gts): three actions in one row, and one in the form. */
+.studio[data-chrome="rail"] .studio-review-actions .studio-review-action {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding-inline: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.studio-post-head .studio-post-interview {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  justify-content: center;
+  border-radius: 999px;
+}

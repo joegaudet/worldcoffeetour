@@ -87,6 +87,8 @@ module('Integration | Studio | post page', function (hooks) {
     });
 
     test('it shows the post for review, with Edit and Photos, and no form', async function (assert) {
+      let interviews = 0;
+      const interview = () => interviews++;
       const asked: string[] = [];
       const edit = (what: string) => asked.push(what);
       await render(
@@ -104,10 +106,17 @@ module('Integration | Studio | post page', function (hooks) {
             @onStatus={{noSave}}
             @layout="review"
             @onEdit={{edit}}
+            @onInterview={{interview}}
           />
         </template>,
       );
       const page = new StudioPostHarness(ember());
+      await page.interview();
+      assert.strictEqual(
+        interviews,
+        1,
+        'Interview opens the Talk step of the post',
+      );
       assert.strictEqual(await page.heading(), 'Sam James');
       assert.strictEqual(await page.status(), 'Draft');
       assert.strictEqual(

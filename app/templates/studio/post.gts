@@ -1,5 +1,5 @@
 import { pageTitle } from 'ember-page-title';
-import { array } from '@ember/helper';
+import { array, fn } from '@ember/helper';
 import type { TOC } from '@ember/component/template-only';
 import type StudioPostController from 'worldcoffeetour/controllers/studio/post';
 import type StudioPostRoute from 'worldcoffeetour/routes/studio/post';
@@ -34,6 +34,7 @@ const Post: TOC<{
             @onRemovePhoto={{m.removePhoto}}
             @editing={{@controller.edit}}
             @onEdit={{@controller.setEdit}}
+            @onInterview={{fn @controller.interview m.post.id}}
             @layout="review"
             @pane={{true}}
           />
@@ -57,6 +58,7 @@ const Post: TOC<{
         @onRemovePhoto={{m.removePhoto}}
         @editing={{@controller.edit}}
         @onEdit={{@controller.setEdit}}
+        @onInterview={{fn @controller.interview m.post.id}}
       />
     {{/each}}
   {{/if}}
