@@ -425,6 +425,21 @@ export const StudioCaptureHarness = host(
       return (await this.#q(testId('capture-lock')).text()).trim();
     }
 
+    /** Whether the toast of a locked step shows. */
+    async lockNoteShows(): Promise<boolean> {
+      return (await this.#q(testId('capture-lock')).count()) > 0;
+    }
+
+    /** The error toast of the page. */
+    async errorToast(): Promise<string> {
+      return (await this.#q(testId('capture-error')).text()).trim();
+    }
+
+    /** Presses the close button of the toast that shows. */
+    async closeToast(): Promise<void> {
+      await this.#q(role('button', { name: 'Close toast' })).click();
+    }
+
     /** Presses "Write it yourself": the caption and the story with no polish. */
     async writeIt(): Promise<void> {
       await this.#q(role('button', { name: 'Write it yourself' })).click();
