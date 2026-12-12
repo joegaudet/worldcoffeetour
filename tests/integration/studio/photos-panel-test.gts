@@ -4,7 +4,10 @@ import { render, settled } from '@ember/test-helpers';
 import { ember } from '@harnessed-ts/ember';
 import PhotosPanel, { photoProblem } from '../../../studio/photos-panel';
 import type { PhotoDetail } from '../../../server/posts-store';
-import { PhotosPanelHarness } from 'worldcoffeetour/tests/harnesses/studio-photos.harness';
+import {
+  PhotosPanelHarness,
+  dragPhoto,
+} from 'worldcoffeetour/tests/harnesses/studio-photos.harness';
 
 const photo = (id: string, caption: string | null = null): PhotoDetail => ({
   id,
@@ -49,6 +52,33 @@ module('Integration | Studio | photos panel', function (hooks) {
       ['b', 'a', 'c'],
       ['a', 'c', 'b'],
     ]);
+  });
+
+  test('a drag of the handle moves a photo; the first photo is the cover, and the move is said', async function (assert) {
+    const orders: string[][] = [];
+    const order = (ids: string[]) => {
+      orders.push(ids);
+      return Promise.resolve();
+    };
+    const none = () => Promise.resolve();
+    await render(
+      <template>
+        <PhotosPanel
+          @photos={{three}}
+          @onOrder={{order}}
+          @onCaption={{none}}
+          @onRemove={{none}}
+          @onUpload={{none}}
+        />
+      </template>,
+    );
+    const panel = new PhotosPanelHarness(ember());
+    await panel.places.should.deep.equal(['Cover · 1', '2', '3']);
+    await dragPhoto(3, 1);
+    assert.deepEqual(orders, [['c', 'a', 'b']]);
+    await panel.said.should.equal('Photo 3 moved to 1.');
+    await dragPhoto(2, 2);
+    assert.strictEqual(orders.length, 1, 'a drop at the same place is no move');
   });
 
   test('it saves a caption, and deletes a photo only after a second click', async function (assert) {
