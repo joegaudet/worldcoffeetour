@@ -748,6 +748,18 @@ export default class CapturePage extends Component<Signature> {
     }
   }
 
+  /** The wave of the open mic: `--level` (0 to 1) from the voice session, on each frame. */
+  micWave = modifier((element: HTMLElement) => {
+    let frame = 0;
+    const tick = () => {
+      const level = Math.min(1, (this.mic?.amplitude.level() ?? 0) * 4);
+      element.style.setProperty('--level', level.toFixed(3));
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  });
+
   wave = modifier((element: HTMLElement) => {
     this.#waveEl = element;
     return () => {
@@ -1866,16 +1878,25 @@ export default class CapturePage extends Component<Signature> {
 
             {{#if this.hasOpenMic}}
               {{#if this.mic}}
-                <div class="capture-talk {{if this.listening 'is-on'}}">
+                <div
+                  class="capture-talk {{if this.listening 'is-on'}}"
+                  data-testid="open-mic"
+                  data-size={{if this.isAskPhase "compact"}}
+                >
                   <VoiceButton
                     @session={{this.mic}}
                     @mode="toggle"
                     @labels={{this.micLabels}}
                     class="capture-voice"
                   />
-                  <div class="capture-wave" aria-hidden="true">{{#each
-                      this.bars
-                    }}<span class="wave-bar"></span>{{/each}}</div>
+                  <div
+                    class="capture-wave"
+                    aria-hidden="true"
+                    data-testid="open-mic-wave"
+                    {{this.micWave}}
+                  >{{#each this.bars}}<span
+                        class="wave-bar"
+                      ></span>{{/each}}</div>
                   <p class="capture-talk-text">{{this.micText}}</p>
                 </div>
               {{/if}}
@@ -1987,7 +2008,11 @@ export default class CapturePage extends Component<Signature> {
                   data-testid="capture-ask-count"
                 >{{this.askCount}}</p>
               {{/if}}
-              <div class="capture-actions">
+              <div
+                class="capture-actions"
+                data-testid="ask-actions"
+                data-pinned
+              >
                 <button
                   type="button"
                   class="pill-button is-quiet"
@@ -2002,7 +2027,7 @@ export default class CapturePage extends Component<Signature> {
                 ><Icon @icon={{ArrowRight}} />{{this.nextLabel}}</button>
               </div>
             {{else if this.isLikedView}}
-              <div class="capture-actions">
+              <div class="capture-actions" data-pinned>
                 <button
                   type="button"
                   class="pill-button is-quiet"

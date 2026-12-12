@@ -2048,6 +2048,16 @@ button.capture-phase {
   white-space: nowrap;
 }
 
+/* Ask: Skip and Next stay at the bottom of the screen while the question scrolls. */
+.capture-actions[data-pinned] {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  margin-inline: -1.25rem;
+  padding: 0.75rem 1.25rem calc(env(safe-area-inset-bottom) + 0.75rem);
+  background: linear-gradient(to bottom, transparent, var(--cap-bg) 0.75rem);
+}
+
 .capture-quick {
   display: flex;
   flex-wrap: wrap;
@@ -3042,4 +3052,27 @@ button.capture-phase {
   .studio:not([data-chrome="bar"]) .studio-body > .studio-post {
     animation: none;
   }
+}
+
+/* Ask: the open mic is one row, so the question has the room. */
+.capture-talk[data-size="compact"] {
+  flex-direction: row;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  text-align: start;
+}
+
+.capture .capture-talk[data-size="compact"] .capture-voice > button {
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+.capture .capture-talk[data-size="compact"] .capture-voice > button::before {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.capture-talk[data-size="compact"] .capture-talk-text {
+  flex: 1;
+  font-size: 0.75rem;
 }

@@ -242,6 +242,23 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: 'Ask me' })).click();
     }
 
+    /** The style of the wave of the open mic: it has `--level` while the mic follows the voice. */
+    async openMicWave(): Promise<string> {
+      return (await this.#q(testId('open-mic-wave')).attribute('style')) ?? '';
+    }
+
+    /** The size of the open mic: "compact" in Ask, else "". */
+    async openMicSize(): Promise<string> {
+      return (await this.#q(testId('open-mic')).attribute('data-size')) ?? '';
+    }
+
+    /** True when the Skip and Next buttons of Ask stay at the bottom of the screen. */
+    async askActionsPinned(): Promise<boolean> {
+      return (
+        (await this.#q(testId('ask-actions')).attribute('data-pinned')) !== null
+      );
+    }
+
     /** Why Ask failed, as the page shows it. */
     async askProblem(): Promise<string> {
       return (await this.#q(testId('ask-problem')).text())
