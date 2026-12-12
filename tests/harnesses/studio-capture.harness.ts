@@ -493,6 +493,11 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: 'Write it yourself' })).click();
     }
 
+    /** The text of the Story field. */
+    async story(): Promise<string> {
+      return await this.#q(role('textbox', { name: 'Story' })).inputValue();
+    }
+
     async typeCaption(text: string): Promise<void> {
       await this.#q(role('textbox', { name: 'Caption' })).fill(text);
     }

@@ -2043,8 +2043,14 @@ button.capture-phase {
 }
 
 .capture-talk.is-small .capture-mic {
+  flex: none;
   inline-size: 4rem;
   block-size: 4rem;
+}
+
+.capture-talk.is-small .capture-talk-text {
+  max-inline-size: none;
+  text-align: start;
 }
 
 .capture-talk.is-small .capture-wave {
@@ -3129,6 +3135,62 @@ button.capture-phase {
   padding: 0;
   border: 0;
   background: none;
+}
+
+/* Ask: Claude works. A cup with steam that goes up, in the place of the next line of Claude. */
+.ask-thinking {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.75rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--cap-accent);
+}
+
+.ask-brew {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ask-steam {
+  animation: ask-steam 1.4s ease-in-out infinite;
+}
+
+.ask-steam:nth-of-type(4) {
+  animation-delay: 0.25s;
+}
+
+.ask-steam:nth-of-type(5) {
+  animation-delay: 0.5s;
+}
+
+@keyframes ask-steam {
+  0% {
+    transform: translateY(2px);
+    opacity: 0;
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-steam {
+    animation: none;
+  }
 }
 
 /* Ask: the answer field. Joe types in it, or taps the mic and answers out loud. */

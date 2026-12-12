@@ -732,7 +732,9 @@ export default class CapturePage extends Component<Signature> {
       const take = new Blob(chunks, {
         type: recorder.mimeType || type || 'audio/webm',
       });
-      void (this.phase === 'direct' ? this.#directed(take) : this.#spoke(take));
+      if (this.phase === 'direct') void this.#directed(take);
+      else if (this.phase === 'suggest') void this.#dictated(take);
+      else void this.#spoke(take);
     });
     recorder.start();
     this.#meter = this.#startMeter(stream);
@@ -845,6 +847,7 @@ export default class CapturePage extends Component<Signature> {
         interview: Boolean(this.session),
         questions: this.questions.length,
         answered: this.interviewerAnswered,
+        replies: this.replies,
         versions: this.versions.length,
       }),
       this.args.patience,
@@ -947,6 +950,20 @@ export default class CapturePage extends Component<Signature> {
 
   dropLike = (id: string) => (this.dropped = [...this.dropped, id]);
 
+  /** The count of answers of the Interviewer that ended. */
+  get replies(): number {
+    return (this.session?.turns ?? []).filter(
+      (turn) => turn.author === 'agent' && turn.state === 'done',
+    ).length;
+  }
+
+  /** What the line of Claude says while Claude works. */
+  get thinkingText(): string {
+    return this.tell.matches(AskView.Thinking)
+      ? 'Taking a sip…'
+      : 'Brewing a question…';
+  }
+
   /** The Interviewer answered with no new question: it has no more to ask. */
   get interviewerDone(): boolean {
     return this.questions.length > 0 && this.interviewerAnswered;
@@ -1002,7 +1019,10 @@ export default class CapturePage extends Component<Signature> {
   /** An answer of Joe: a line of the log, then the message to the Interviewer. */
   #answer = async (text: string, how: AnswerHow, message = text) => {
     this.answers = [...this.answers, { text, how, at: this.questions.length }];
+    if (this.tell.can.answer) this.tell.answer();
     await this.session?.send(message);
+    if (this.session?.commandError && this.tell.can.refused)
+      this.tell.refused();
   };
 
   type = (event: Event) =>
@@ -1113,6 +1133,26 @@ export default class CapturePage extends Component<Signature> {
         return;
       }
       if (answer.text.trim()) await this.direct(answer.text.trim());
+    } finally {
+      waiter.endAsync(token);
+    }
+  }
+
+  /** A take in Suggest ("Write it yourself"): its words go to the end of the story. */
+  async #dictated(take: Blob) {
+    const token = waiter.beginAsync();
+    try {
+      if (!this.args.onDirect) return;
+      this.message = 'Writing down what you said…';
+      const answer = await this.args.onDirect(take);
+      this.message = '';
+      if (!answer.ok) {
+        this.#fail(answer.message);
+        return;
+      }
+      this.story = [this.story.trim(), answer.text.trim()]
+        .filter(Boolean)
+        .join(' ');
     } finally {
       waiter.endAsync(token);
     }
@@ -1235,7 +1275,16 @@ export default class CapturePage extends Component<Signature> {
 
   /** The hold mic: Talk with no interview, and Direct. Ask has the open mic only. */
   get hasMic() {
-    return this.phase !== 'suggest' && this.phase !== 'ask';
+    return this.phase !== 'ask';
+  }
+
+  /** What the mic that Joe holds says, for the phase. */
+  get holdHint(): string {
+    if (this.isDirectPhase)
+      return 'Hold and say what to change, or tap a direction.';
+    if (this.isSuggestPhase)
+      return 'Hold and talk. Your words go to the end of the story.';
+    return 'Hold to talk, or tap to start and stop.';
   }
 
   get micOff() {
@@ -1928,6 +1977,28 @@ export default class CapturePage extends Component<Signature> {
                       <p class="capture-note">The first question comes in a
                         moment. Keep talking if you like.</p>
                     {{/if}}
+                    {{#if this.tell.thinking}}
+                      <p
+                        class="ask-line ask-thinking"
+                        role="status"
+                        data-testid="ask-thinking"
+                      >
+                        <svg
+                          class="ask-brew"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        ><path
+                            d="M4 10h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"
+                          /><path d="M17 12h1.5a2.5 2.5 0 0 1 0 5H17" /><path
+                            class="ask-steam"
+                            d="M7 7V4"
+                          /><path class="ask-steam" d="M10.5 7V4" /><path
+                            class="ask-steam"
+                            d="M14 7V4"
+                          /></svg>
+                        {{this.thinkingText}}
+                      </p>
+                    {{/if}}
                     {{#if chat.commandError}}
                       <p
                         class="capture-note"
@@ -2008,7 +2079,7 @@ export default class CapturePage extends Component<Signature> {
               <div
                 class="capture-talk
                   {{if this.talking 'is-on'}}
-                  {{if this.isDirectPhase 'is-small'}}"
+                  {{if this.isTalkPhase '' 'is-small'}}"
               >
                 <button
                   type="button"
@@ -2048,11 +2119,7 @@ export default class CapturePage extends Component<Signature> {
                     Listening ·
                     {{this.talkTime}}</p>
                 {{else}}
-                  <p class="capture-talk-text">{{if
-                      this.isDirectPhase
-                      "Hold and say what to change, or tap a direction."
-                      "Hold to talk, or tap to start and stop."
-                    }}</p>
+                  <p class="capture-talk-text">{{this.holdHint}}</p>
                 {{/if}}
               </div>
               {{#if this.micMessage}}

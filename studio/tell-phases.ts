@@ -7,6 +7,8 @@ export class AskView extends State {
   static Waiting = AskView.of('waiting');
   /** The last question shows. */
   static Question = AskView.of('question');
+  /** Joe gave an answer, and the Interviewer reads it. The question stays on the screen. */
+  static Thinking = AskView.of('thinking');
   /** The Interviewer did not answer, or the server refused the message. */
   static Failed = AskView.of('failed');
   /** "What you liked": the likes, before the copy. */
@@ -30,6 +32,8 @@ export interface TellFacts {
   questions: number;
   /** The last turn is an answer of the Interviewer that ended. */
   answered: boolean;
+  /** The count of answers of the Interviewer that ended. */
+  replies: number;
   /** The count of versions of the copy. */
   versions: number;
 }
@@ -71,6 +75,8 @@ export class TellPhases extends Machine<TellPhase> {
   readonly #patience: number;
   /** The count of questions that ends the wait. */
   #awaiting = 0;
+  /** The count of replies of the Interviewer when Joe gave his last answer. */
+  #replied = 0;
   /** Why Ask failed, in the words that the page shows. */
   problem = '';
 
@@ -121,7 +127,7 @@ export class TellPhases extends Machine<TellPhase> {
 
   /** The page asked the Interviewer for a question. */
   @transition({
-    from: [AskView.Waiting, AskView.Question, AskView.Liked],
+    from: [AskView.Waiting, AskView.Question, AskView.Thinking, AskView.Liked],
     to: AskView.Waiting,
   })
   request() {
@@ -129,7 +135,29 @@ export class TellPhases extends Machine<TellPhase> {
     this.problem = '';
   }
 
+  /** Joe gave an answer: a chip, his voice or the answer field. */
+  @transition({
+    from: [AskView.Question, AskView.Thinking],
+    to: AskView.Thinking,
+  })
+  answer() {
+    this.#replied = this.#facts().replies;
+  }
+
+  /** The server refused the answer: Claude does not read it. */
+  @transition({ from: AskView.Thinking, to: AskView.Question })
+  refused() {}
+
+  /** No reply came to an answer. That is not a failure: the question shows as before. */
+  @after('patience', { from: AskView.Thinking, to: AskView.Question })
+  quiet() {}
+
   /** The feed of the interview changed. */
+  @transition({
+    from: AskView.Thinking,
+    to: AskView.Question,
+    guard: (m: TellPhases) => m.hasReply,
+  })
   @transition({
     from: [AskView.Waiting, AskView.Failed],
     to: AskView.Question,
@@ -157,10 +185,20 @@ export class TellPhases extends Machine<TellPhase> {
   }
 
   @transition({
-    from: [AskView.Waiting, AskView.Question, AskView.Failed],
+    from: [AskView.Waiting, AskView.Question, AskView.Thinking, AskView.Failed],
     to: AskView.Liked,
   })
   liked() {}
+
+  /** A reply of the Interviewer ended after the last answer of Joe. */
+  get hasReply(): boolean {
+    return this.#facts().replies > this.#replied;
+  }
+
+  /** The Interviewer works: on a question, or on an answer of Joe. */
+  get thinking(): boolean {
+    return this.matches(AskView.Waiting) || this.matches(AskView.Thinking);
+  }
 
   get id(): TellPhaseId {
     return this.state.value as TellPhaseId;

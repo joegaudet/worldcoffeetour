@@ -45,6 +45,21 @@ test.describe('the Ask phase on the closed iPhone Duo', () => {
     await expect.poll(() => rail.names()).toContain('Talk');
     await rail.tap('Talk');
 
+    // Records what the line of Claude says while Claude works.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(globalThis, { thinkingSeen: seen });
+      new MutationObserver(() => {
+        const text = document
+          .querySelector('.capture-surface [data-testid="ask-thinking"]')
+          ?.textContent?.trim();
+        if (text && seen.at(-1) !== text) seen.push(text);
+      }).observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
     const talk = page.getByRole('button', { name: 'Ask me' });
     await expect(talk).toBeVisible();
     const talkGap = await talk.evaluate((b) =>
@@ -80,6 +95,22 @@ test.describe('the Ask phase on the closed iPhone Duo', () => {
     const top = await footer(page);
     expect(top.bottom).toBe(top.screen);
     expect(top.gap).toBe(talkGap);
+
+    // An answer of Joe: Claude takes a sip, then the line goes away.
+    const field = page.locator('.capture-surface').getByLabel('Type an answer');
+    await field.fill('My own room.');
+    await field.press('Enter');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (globalThis as unknown as { thinkingSeen: string[] }).thinkingSeen,
+        ),
+      )
+      .toEqual(['Brewing a question…', 'Taking a sip…']);
+    await expect(
+      page.locator('.capture-surface [data-testid="ask-thinking"]'),
+    ).toHaveCount(0);
 
     await page.mouse.move(200, 200);
     await page.mouse.wheel(0, 3000);
