@@ -84,7 +84,7 @@ function setup(store: Partial<PhotoFiles> = {}) {
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  return { app, call, loadTour, files };
+  return { app, call, loadTour, files, posts };
 }
 
 type Photo = {
@@ -200,6 +200,28 @@ describe('the photos of a post', () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it('refuses a new order while a publish to Instagram is under way', async () => {
+    const { call, posts } = setup();
+    const order = (await photosOf(await call('GET', '/posts/ready')))
+      .map((p) => p.id)
+      .reverse();
+    const under = {
+      children: ['c1'],
+      container: null,
+      media: null,
+      permalink: null,
+    };
+    await posts.setInstagram('ready', under);
+    const res = await call('PATCH', '/posts/ready/photos', { order });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toMatch(/publish/);
+    // A finished publish does not stop a new order: the site uses it.
+    await posts.setInstagram('ready', { ...under, media: 'm1' });
+    expect((await call('PATCH', '/posts/ready/photos', { order })).status).toBe(
+      200,
+    );
   });
 
   it('changes the caption of a photo, and clears it with an empty one', async () => {

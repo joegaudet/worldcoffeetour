@@ -664,6 +664,16 @@ export function createStudioApi({
     const order = (await body(c))?.['order'];
     const post = await posts.get(c.req.param('id'));
     if (!post) return notFound(c);
+    // Instagram has part of the old order: a new one gives a carousel with slides in the wrong place.
+    const ig = post.instagram;
+    if ((ig.children.length || ig.container) && !ig.media)
+      return c.json(
+        {
+          error:
+            'A publish to Instagram is under way. Change the order after it.',
+        },
+        409,
+      );
     const ids = post.photos.map((p) => p.id);
     if (
       !Array.isArray(order) ||
