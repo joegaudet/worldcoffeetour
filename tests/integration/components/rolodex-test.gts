@@ -43,12 +43,16 @@ async function setup(index: number) {
   return { state, deck: new RolodexHarness(ember()) };
 }
 
-/** A touch swipe on the front card, `dy` pixels down (negative: up). */
-async function swipe(dy: number) {
+/**
+ * A touch drag on the front card, `dy` pixels down (negative: up). With `pause`, the finger
+ * stays before it goes up: a slow drag. With no pause it is a flick, and the drum spins on.
+ */
+async function swipe(dy: number, { pause = true } = {}) {
   const card = '.rolodex-card[data-front]';
   const at = { pointerType: 'touch', pointerId: 1, clientX: 100 };
   await triggerEvent(card, 'pointerdown', { ...at, clientY: 300 });
   await triggerEvent(card, 'pointermove', { ...at, clientY: 300 + dy });
+  if (pause) await new Promise((done) => setTimeout(done, 150));
   await triggerEvent(card, 'pointerup', { ...at, clientY: 300 + dy });
 }
 
@@ -85,6 +89,20 @@ module('Integration | Component | rolodex', function (hooks) {
     await rerender();
     await deck.open();
     assert.deepEqual(state.opened, ['wip-coffee']);
+  });
+
+  test('a flick spins the drum past more than one stop, and the map gets only the stop where it rests', async function (assert) {
+    const { state, deck } = await setup(0);
+    await swipe(-80, { pause: false });
+    assert.deepEqual(state.moves, [2], 'one move, to the last stop');
+    await deck.position.should.equal('3 / 3');
+  });
+
+  test('wheel notches that come fast are one move for the map', async function (assert) {
+    const { state } = await setup(0);
+    void triggerEvent('.rolodex', 'wheel', { deltaY: 120 });
+    await triggerEvent('.rolodex', 'wheel', { deltaY: 120 });
+    assert.deepEqual(state.moves, [2]);
   });
 
   test('before the tour starts, the front card starts it at the first stop', async function (assert) {

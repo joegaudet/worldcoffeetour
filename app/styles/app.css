@@ -626,6 +626,11 @@ kbd {
   filter: brightness(0.7);
 }
 
+/* While the drum turns, each frame sets the place of a card: no motion of its own. */
+.rolodex[data-spinning] .rolodex-card {
+  transition: none;
+}
+
 .rolodex-photo {
   width: 5.75rem;
   aspect-ratio: 1;
@@ -1644,6 +1649,11 @@ body.has-sheet .dock {
   /* Only the front card shows; two thin edges under it show the stack (.rolodex-drum). */
   .rolodex-card:not([data-front]) {
     visibility: hidden;
+  }
+
+  /* The cards that go by show while the drum turns. */
+  .rolodex[data-spinning] .rolodex-card:not([data-front]) {
+    visibility: visible;
   }
 
   .rolodex-photo {
