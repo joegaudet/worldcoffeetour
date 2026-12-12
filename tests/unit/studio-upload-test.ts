@@ -59,6 +59,42 @@ module('Unit | Studio | upload', function (hooks) {
     assert.notStrictEqual(sent.credentials, 'include');
   });
 
+  test('the bucket says "slow down" (503): the upload tries again, and the file goes in', async function (assert) {
+    let posts = 0;
+    answer = (url) =>
+      url.endsWith('/photos/upload')
+        ? Response.json({
+            url: 'https://bucket.example/',
+            fields: { key: 'k' },
+            file: 'https://worldcoffeetour.com/photos/k',
+          })
+        : new Response(null, { status: ++posts === 1 ? 503 : 204 });
+    const file = new File(['x'], 'cup.jpg', { type: 'image/jpeg' });
+
+    const url = await uploadFile(store, 'p1', file, file.name, 'photo');
+
+    assert.strictEqual(url, 'https://worldcoffeetour.com/photos/k');
+    assert.strictEqual(posts, 2);
+  });
+
+  test('a bucket that refuses the file for a different cause gets one try, and the error has the status', async function (assert) {
+    let posts = 0;
+    answer = (url) =>
+      url.endsWith('/photos/upload')
+        ? Response.json({
+            url: 'https://bucket.example/',
+            fields: {},
+            file: 'f',
+          })
+        : new Response(null, { status: (++posts, 403) });
+    const file = new File(['x'], 'cup.jpg', { type: 'image/jpeg' });
+    await assert.rejects(
+      uploadFile(store, 'p1', file, file.name, 'photo'),
+      /The bucket refused the file \(403\)\./,
+    );
+    assert.strictEqual(posts, 1);
+  });
+
   test('a refused upload gives the error of the server', async function (assert) {
     answer = () => Response.json({ error: 'Too big.' }, { status: 400 });
     const file = new File(['x'], 'cup.jpg', { type: 'image/jpeg' });

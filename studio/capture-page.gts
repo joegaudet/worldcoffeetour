@@ -306,7 +306,6 @@ export default class CapturePage extends Component<Signature> {
   @tracked published: boolean;
   /** The steps as a chart: a step opens only when the capture has what the step needs. */
   flow = machine(this, new CaptureSteps(() => this.facts));
-  /** What a locked step still needs, after a tap on it. Empty when no tap was refused. */
   /** One toast at a time: a hint (a locked step) for 4 s, an error for 8 s. */
   toastOptions = {
     closeButtonAriaLabel: 'Close toast',
