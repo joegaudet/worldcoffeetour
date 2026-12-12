@@ -62,18 +62,24 @@ export async function uploadFile(
     body.append(key, value);
   // The file is the last field of the form: the bucket reads no field after it.
   body.append('file', new Blob([file], { type }));
-  try {
-    await store.requestManager.request({
-      url: form.url,
-      method: 'POST',
-      body,
-      cacheOptions: { [SkipCache]: true },
-    });
-  } catch (error) {
-    const status = (error as { status?: number }).status ?? 0;
-    throw new Error(`The bucket refused the file (${status}).`);
+  // The bucket answers 503 "SlowDown" (or 429) when some files go up at the same time: wait, then
+  // try again. The signed form stays valid for 10 minutes.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await store.requestManager.request({
+        url: form.url,
+        method: 'POST',
+        body,
+        cacheOptions: { [SkipCache]: true },
+      });
+      return form.file;
+    } catch (error) {
+      const status = (error as { status?: number }).status ?? 0;
+      if ((status !== 503 && status !== 429) || attempt === 3)
+        throw new Error(`The bucket refused the file (${status}).`);
+      await new Promise((done) => setTimeout(done, 500 * 2 ** attempt));
+    }
   }
-  return form.file;
 }
 
 /** Uploads a photo of a post to the store. The studio API records it after. */
