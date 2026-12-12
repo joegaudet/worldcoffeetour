@@ -841,9 +841,8 @@ export default class CapturePage extends Component<Signature> {
     },
   };
 
-  /** The words of a clip: the first take starts Ask; in Ask they go to the Interviewer. */
+  /** The words of a clip. In Talk the take is all (dictation); in Ask they go to the Interviewer. */
   #clip = async (text: string) => {
-    if (this.phase === 'talk') return this.startAsk();
     if (this.phase !== 'ask' || !this.session) return;
     await this.#answer(text, 'said');
   };
@@ -1118,8 +1117,8 @@ export default class CapturePage extends Component<Signature> {
         ? 'Listening. Answer out loud, or tap what is true.'
         : 'Tap to answer out loud, or tap what is true.';
     return this.listening
-      ? 'Listening. Claude asks when you pause.'
-      : 'Tap to talk. Keep talking; Claude asks when you pause.';
+      ? 'Listening. Tap to stop. Your words stay as you say them.'
+      : 'Tap to talk. Then let Claude ask, or write it yourself.';
   }
 
   get nextLabel(): string {
