@@ -234,8 +234,16 @@ test.describe('the studio on the open iPhone Duo', () => {
     studio,
   }) => {
     await openStudio(page, OPEN_DUO);
-    await expect(page.getByTestId('studio-split-empty')).toBeVisible();
+    // With no post chosen, the list has the full width: there is no empty pane.
+    await expect(page.getByTestId('studio-split-empty')).toHaveCount(0);
+    const list = page.locator('.studio-split-list');
+    const full = (await list.boundingBox())!.width;
+    expect(full).toBeGreaterThan(700);
     await studio.posts.open('Cafe 26');
+    // The list moves to a column, and the post has the other side.
+    await expect
+      .poll(async () => (await list.boundingBox())!.width)
+      .toBeLessThan(full / 2);
 
     await expect.poll(() => studio.post.isReview()).toBe(true);
     expect(await studio.post.heading()).toBe('Cafe 26');

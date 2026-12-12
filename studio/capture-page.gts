@@ -20,7 +20,9 @@ import {
   RailButton,
   RailTabs,
   ShellModalItems,
+  Toaster,
   ToggleGroup,
+  toastsFor,
 } from '@ember-joinery/ember';
 import { Render, type ActionHandler } from '@ember-marquetry/ember';
 import type { Spec } from '@ember-marquetry/core';
@@ -305,7 +307,25 @@ export default class CapturePage extends Component<Signature> {
   /** The steps as a chart: a step opens only when the capture has what the step needs. */
   flow = machine(this, new CaptureSteps(() => this.facts));
   /** What a locked step still needs, after a tap on it. Empty when no tap was refused. */
-  @tracked lockNote = '';
+  /** One toast at a time: a hint (a locked step) for 4 s, an error for 8 s. */
+  toastOptions = {
+    closeButtonAriaLabel: 'Close toast',
+    classNames: { toast: 'capture-toast' },
+  };
+
+  #hint(text: string) {
+    const toasts = toastsFor(this);
+    toasts.dismiss();
+    toasts.message(text, { duration: 4000, testId: 'capture-lock' });
+  }
+
+  /** An error: a toast that goes away, and the line in the step that stays. */
+  #fail(text: string) {
+    this.message = text;
+    const toasts = toastsFor(this);
+    toasts.dismiss();
+    toasts.error(text, { duration: 8000, testId: 'capture-error' });
+  }
 
   get step(): Step {
     return this.flow.state.value as Step;
@@ -379,6 +399,7 @@ export default class CapturePage extends Component<Signature> {
   }
 
   willDestroy() {
+    toastsFor(this).dismiss();
     super.willDestroy();
     clearTimeout(this.#timer);
     clearInterval(this.#polishTimer);
@@ -493,13 +514,14 @@ export default class CapturePage extends Component<Signature> {
     // A step that is locked does not open: the page says what it still needs.
     if (step !== this.step && !this.flow.go(step)) {
       const needs = this.flow.missingFor(step);
-      this.lockNote =
+      this.#hint(
         step === 'tell'
           ? 'Take a photo or a clip first.'
-          : `To post, add ${needs.join(', ')}.`;
+          : `To post, add ${needs.join(', ')}.`,
+      );
       return;
     }
-    this.lockNote = '';
+    toastsFor(this).dismiss();
     this.stopCountdown();
     this.pickingCafe = false;
     if (step !== 'tell' && !this.talking) this.#closeMic();
@@ -771,7 +793,7 @@ export default class CapturePage extends Component<Signature> {
     transcribe: async (clip) => {
       if (this.phase === 'talk') return this.#spoke(clip);
       const answer = await this.args.onDirect?.(clip);
-      if (answer && !answer.ok) this.message = answer.message;
+      if (answer && !answer.ok) this.#fail(answer.message);
       return answer?.ok ? answer.text : '';
     },
   };
@@ -946,7 +968,7 @@ export default class CapturePage extends Component<Signature> {
       const answer = await this.args.onDirect(take);
       this.message = '';
       if (!answer.ok) {
-        this.message = answer.message;
+        this.#fail(answer.message);
         return;
       }
       if (answer.text.trim()) await this.direct(answer.text.trim());
@@ -1125,7 +1147,7 @@ export default class CapturePage extends Component<Signature> {
   deletePost = async () => {
     this.confirmingDelete = false;
     const answer = await this.args.onDelete?.();
-    if (answer && !answer.ok) this.message = answer.message;
+    if (answer && !answer.ok) this.#fail(answer.message);
   };
 
   goPhase = (phase: Phase) => {
@@ -1231,7 +1253,7 @@ export default class CapturePage extends Component<Signature> {
       this.post = result.post;
       return true;
     }
-    this.message = result.message;
+    this.#fail(result.message);
     return false;
   }
 
@@ -1335,7 +1357,7 @@ export default class CapturePage extends Component<Signature> {
     });
     this.message = '';
     if (!answer.ok) {
-      this.message = answer.message;
+      this.#fail(answer.message);
       return;
     }
     this.polish = answer;
@@ -1418,7 +1440,7 @@ export default class CapturePage extends Component<Signature> {
     for (;;) {
       const answer = await this.args.onPublish();
       if (!answer.ok) {
-        this.message = answer.message;
+        this.#fail(answer.message);
         break;
       }
       if ('post' in answer) {
@@ -1531,11 +1553,13 @@ export default class CapturePage extends Component<Signature> {
           {{/each}}
         </RailTabs>
       </ShellModalItems>
-      <p
-        class="capture-lock"
-        role="status"
-        data-testid="capture-lock"
-      >{{this.lockNote}}</p>
+      <Toaster
+        @position="top-center"
+        @theme="dark"
+        @visibleToasts={{1}}
+        @closeButton={{true}}
+        @toastOptions={{this.toastOptions}}
+      />
       <p class="sr-only" data-testid="capture-step">{{this.stepLabel}}
         ·
         {{this.stepName}}</p>

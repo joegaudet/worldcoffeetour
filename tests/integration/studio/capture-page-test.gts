@@ -1383,6 +1383,50 @@ module('Integration | Studio | capture page', function (hooks) {
       assert.strictEqual(await page.lockNote(), 'To post, add a caption.');
     });
 
+    /** True when the toast of a locked step goes away in the time given. */
+    async function lockNoteGoes(
+      page: { lockNoteShows(): Promise<boolean> },
+      ms: number,
+    ): Promise<boolean> {
+      for (const end = Date.now() + ms; Date.now() < end;) {
+        if (!(await page.lockNoteShows())) return true;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return false;
+    }
+
+    test('the note of a locked step is a toast: its close button closes it, and a step change closes it', async function (assert) {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Talk');
+      await page.railTab('Post');
+      assert.true(await page.lockNoteShows());
+      await page.closeToast();
+      assert.true(await lockNoteGoes(page, 1500), 'the close button closes it');
+      await page.railTab('Post');
+      assert.true(await page.lockNoteShows());
+      await page.railTab('Shoot');
+      assert.true(await lockNoteGoes(page, 1500), 'a step change closes it');
+    });
+
+    test('the note of a locked step goes away after 4 seconds', async function (assert) {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Talk');
+      await page.railTab('Post');
+      assert.false(await lockNoteGoes(page, 2500), 'it stays at first');
+      assert.true(await lockNoteGoes(page, 3000), 'then it goes');
+    });
+
+    test('an error is a toast, and the line in the step stays', async function (assert) {
+      await renderInShell(this.owner, post());
+      const page = capture();
+      await page.railTab('Talk');
+      await page.suggest();
+      assert.strictEqual(await page.errorToast(), 'no');
+      assert.strictEqual(await page.note(), 'no');
+    });
+
     test('a step with no camera and no microphone leaves no room for the island', async function (assert) {
       await renderInShell(this.owner, post({ caption: 'On point' }));
       const page = capture();

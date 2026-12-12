@@ -11,8 +11,8 @@ const Posts: TOC<{
 }> = <template>
   {{pageTitle "Posts · Studio"}}
   {{#if @controller.crumbs.split}}
-    {{! The open iPhone Duo: the list, and the post that the user chooses, side by side. }}
-    <div class="studio-split">
+    {{! The open iPhone Duo with no post chosen: the list has the full width. }}
+    <div class="studio-split" data-solo>
       <div class="studio-split-list">
         <@model.ui.PostsPage
           @list={{@model.list}}
@@ -24,10 +24,6 @@ const Posts: TOC<{
           @onDelete={{@model.remove}}
           @layout="cards"
         />
-      </div>
-      <div class="studio-split-detail">
-        <p class="studio-split-empty" data-testid="studio-split-empty">Choose a
-          post to see it here.</p>
       </div>
     </div>
   {{else}}
