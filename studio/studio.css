@@ -3789,3 +3789,81 @@ button.capture-phase {
   justify-content: center;
   border-radius: 999px;
 }
+
+/*
+ * Dictation into a text field (studio/dictate.gts): the microphone is in the corner of the field,
+ * and the line of the field that listens is under it.
+ */
+.dictate {
+  display: contents;
+}
+
+.dictate-host {
+  position: relative;
+  display: block;
+}
+
+.dictate-host > :is(textarea, [contenteditable]) {
+  padding-inline-end: 3.25rem;
+}
+
+.dictate-button {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+}
+
+/* The target of a finger is 44 px, and the circle stays 36 px. */
+.dictate-button::before {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+}
+
+.dictate-button > :not(.dictate-stop) {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}
+
+.dictate-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.dictate-button.is-on {
+  background: var(--destructive, #ef4444);
+  color: #fff;
+}
+
+.dictate-stop {
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  border-radius: 0.15rem;
+  background: currentcolor;
+}
+
+.dictate-status {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+.dictate-status.is-on {
+  color: var(--destructive, #f87171);
+}
+
+.dictate-host:has(.dictate-button.is-on) > :is(textarea, [contenteditable]) {
+  border-color: var(--destructive, #ef4444);
+}

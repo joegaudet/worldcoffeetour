@@ -13,6 +13,7 @@ import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
 import { shellCapture } from '@ember-joinery/primitives/shell';
 import { machine } from '@switchyard-ts/ember';
+import Dictate from './dictate';
 import { AskView, TellPhases, type TellPhaseId } from './tell-phases';
 import { CaptureSteps, type CaptureFacts } from './capture-steps';
 import {
@@ -752,7 +753,6 @@ export default class CapturePage extends Component<Signature> {
         type: recorder.mimeType || type || 'audio/webm',
       });
       if (this.phase === 'direct') void this.#directed(take);
-      else if (this.phase === 'suggest') void this.#dictated(take);
       else void this.#spoke(take);
     });
     recorder.start();
@@ -1165,26 +1165,6 @@ export default class CapturePage extends Component<Signature> {
     }
   }
 
-  /** A take in Suggest ("Write it yourself"): its words go to the end of the story. */
-  async #dictated(take: Blob) {
-    const token = waiter.beginAsync();
-    try {
-      if (!this.args.onDirect) return;
-      this.message = 'Writing down what you said…';
-      const answer = await this.args.onDirect(take);
-      this.message = '';
-      if (!answer.ok) {
-        this.#fail(answer.message);
-        return;
-      }
-      this.story = [this.story.trim(), answer.text.trim()]
-        .filter(Boolean)
-        .join(' ');
-    } finally {
-      waiter.endAsync(token);
-    }
-  }
-
   /** The items of the strip, with what Instagram takes (10 at most). A removed shot is gone. */
   get items() {
     let onIg = 0;
@@ -1305,12 +1285,23 @@ export default class CapturePage extends Component<Signature> {
     return this.phase !== 'ask';
   }
 
+  /** Suggest has no card: each text field has its own microphone (studio/dictate.gts). */
+  get hasMicCard() {
+    return this.hasMic && !this.isSuggestPhase;
+  }
+
+  /** The words of a recording, for the microphone of a text field. */
+  speech = (take: Blob): Promise<DirectAnswer> =>
+    this.args.onDirect?.(take) ??
+    Promise.resolve({
+      ok: false,
+      message: 'The narration is not set up on this server.',
+    });
+
   /** What the mic that Joe holds says, for the phase. */
   get holdHint(): string {
     if (this.isDirectPhase)
       return 'Hold and say what to change, or tap a direction.';
-    if (this.isSuggestPhase)
-      return 'Hold and talk. Your words go to the end of the story.';
     return 'Hold to talk, or tap to start and stop.';
   }
 
@@ -2107,7 +2098,7 @@ export default class CapturePage extends Component<Signature> {
                   <p class="capture-talk-text">{{this.micText}}</p>
                 </div>
               {{/if}}
-            {{else if this.hasMic}}
+            {{else if this.hasMicCard}}
               <div
                 class="capture-talk
                   {{if this.talking 'is-on'}}
@@ -2398,20 +2389,24 @@ export default class CapturePage extends Component<Signature> {
                 {{#if this.isDirectPhase}}
                   <span class="capture-version">{{this.versionLabel}}</span>
                 {{/if}}
-                <label class="capture-field">Caption
-                  <textarea
-                    rows="4"
-                    value={{this.caption}}
-                    {{on "input" this.setCaption}}
-                  ></textarea>
-                </label>
-                <label class="capture-field">Story
-                  <textarea
-                    rows="6"
-                    value={{this.story}}
-                    {{on "input" this.setStory}}
-                  ></textarea>
-                </label>
+                <Dictate @onSpeech={{this.speech}}>
+                  <div class="capture-field">Caption
+                    <span class="dictate-box"><textarea
+                        rows="4"
+                        aria-label="Caption"
+                        value={{this.caption}}
+                        {{on "input" this.setCaption}}
+                      ></textarea></span>
+                  </div>
+                  <div class="capture-field">Story
+                    <span class="dictate-box"><textarea
+                        rows="6"
+                        aria-label="Story"
+                        value={{this.story}}
+                        {{on "input" this.setStory}}
+                      ></textarea></span>
+                  </div>
+                </Dictate>
                 {{#if this.canGoBack}}
                   <button
                     type="button"
@@ -2551,20 +2546,23 @@ export default class CapturePage extends Component<Signature> {
 
             <div class="capture-edit">
               <p class="capture-rated">{{this.rated}}</p>
-              <textarea
-                class="capture-caption"
-                aria-label="Caption"
-                rows="4"
-                value={{this.caption}}
-                {{on "input" this.setCaption}}
-              ></textarea>
-              <label class="capture-story">The story for the site
-                <textarea
-                  rows="5"
-                  value={{this.story}}
-                  {{on "input" this.setStory}}
-                ></textarea>
-              </label>
+              <Dictate @onSpeech={{this.speech}}>
+                <span class="dictate-box"><textarea
+                    class="capture-caption"
+                    aria-label="Caption"
+                    rows="4"
+                    value={{this.caption}}
+                    {{on "input" this.setCaption}}
+                  ></textarea></span>
+                <div class="capture-story">The story for the site
+                  <span class="dictate-box"><textarea
+                      rows="5"
+                      aria-label="The story for the site"
+                      value={{this.story}}
+                      {{on "input" this.setStory}}
+                    ></textarea></span>
+                </div>
+              </Dictate>
             </div>
 
             <div class="capture-go">

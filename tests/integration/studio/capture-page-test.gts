@@ -18,6 +18,7 @@ import type { PostFields } from '../../../server/posts-store';
 // The rules that hide the controls of the page when the rail has them.
 import '../../../studio/studio.css';
 import { fakeDevices } from 'worldcoffeetour/tests/helpers/fake-devices';
+import { StudioDictateHarness } from 'worldcoffeetour/tests/harnesses/studio-dictate.harness';
 import { StudioCaptureHarness } from 'worldcoffeetour/tests/harnesses/studio-capture.harness';
 import { tapInStrip } from 'worldcoffeetour/tests/harnesses/rail';
 
@@ -481,9 +482,10 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.step('Rate and tell');
     await page.writeIt();
     const before = await page.story();
-    await page.talk();
-    await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
-    await page.stopTalking();
+    const fields = new StudioDictateHarness(ember());
+    await fields.tap('Story');
+    await fields.status.should.contain('Listening');
+    await fields.tap('Story');
     await waitUntil(async () => (await page.story()) !== before, {
       timeout: 5000,
     });
