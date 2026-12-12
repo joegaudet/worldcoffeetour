@@ -53,7 +53,7 @@ import {
   type Interview,
   type Like,
 } from './interview-types';
-import CaptureCamera from './capture-camera';
+import CaptureCamera, { bindShutter } from './capture-camera';
 import CafePicker from './cafe-picker';
 import { hold } from './hold';
 import { igTakes } from '../server/ig-publish';
@@ -659,9 +659,18 @@ export default class CapturePage extends Component<Signature> {
     };
   });
 
-  // shortcut: the rail presses the camera's own shutter and file input, so a press in the rail
-  // is a tap (a photo, or the stop of a clip) and not a hold. Give the camera an API of its own
-  // when the rail must start a clip.
+  /** The camera of the Shoot step, for the shutter of the rail. Not tracked: events read it. */
+  #camera: CaptureCamera | null = null;
+  keepCamera = (camera: CaptureCamera | null) => {
+    this.#camera = camera;
+  };
+
+  /** The shutter of the rail is a shutter of the camera: tap, hold and drag. */
+  railShutter = modifier((element: HTMLElement) =>
+    bindShutter(element, () => this.#camera, { inStrip: true }),
+  );
+
+  /** A click of the rail with no press before it: the keyboard. */
   shoot = () => this.#section?.querySelector<HTMLElement>('.shutter')?.click();
 
   chooseFiles = () =>
@@ -1763,6 +1772,7 @@ export default class CapturePage extends Component<Signature> {
             @icon={{Circle}}
             @label="Take photo"
             @push={{false}}
+            {{this.railShutter}}
             {{on "click" this.shoot}}
           />
           <RailButton
@@ -1812,6 +1822,7 @@ export default class CapturePage extends Component<Signature> {
 
       {{#if this.isShoot}}
         <CaptureCamera
+          @onCamera={{this.keepCamera}}
           @onPhoto={{this.photo}}
           @onClip={{this.clip}}
           @onFiles={{this.files}}
