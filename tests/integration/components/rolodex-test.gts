@@ -1,6 +1,11 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
-import { render, rerender, triggerEvent } from '@ember/test-helpers';
+import {
+  clearRender,
+  render,
+  rerender,
+  triggerEvent,
+} from '@ember/test-helpers';
 import { tracked } from '@glimmer/tracking';
 import { ember } from '@harnessed-ts/ember';
 import Rolodex from 'worldcoffeetour/components/rolodex';
@@ -63,6 +68,19 @@ module('Integration | Component | rolodex', function (hooks) {
     const { deck } = await setup(1);
     await deck.front.should.equal('Open Glitch Coffee, Tokyo');
     await deck.position.should.equal('2 / 3');
+  });
+
+  test('a drum at rest goes away with no call to the frames of the browser (the server has none)', async function (assert) {
+    await setup(1);
+    const real = globalThis.cancelAnimationFrame;
+    const calls: number[] = [];
+    globalThis.cancelAnimationFrame = (id) => calls.push(id);
+    try {
+      await clearRender();
+    } finally {
+      globalThis.cancelAnimationFrame = real;
+    }
+    assert.deepEqual(calls, []);
   });
 
   test('the buttons flip one stop and stop at the ends', async function (assert) {
