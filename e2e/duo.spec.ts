@@ -177,6 +177,22 @@ test.describe('the studio on the closed iPhone Duo', () => {
     expect(await placeholderSeen(page)).toBe(false);
   });
 
+  test('Given the review of a post, When I press Interview, Then the capture of the post opens at Talk', async ({
+    page,
+    studio,
+  }) => {
+    // Cafe 1 has a photo: Talk opens only for a post with a shot.
+    await page.goto('/studio/posts/p1');
+    await expect.poll(() => studio.post.isReview()).toBe(true);
+    await page.getByRole('button', { name: 'Interview' }).click();
+    await expect(page).toHaveURL(/\/studio\/capture\/p1\?step=tell$/);
+    await expect(
+      page
+        .locator('.capture-surface')
+        .getByRole('heading', { name: 'How was it?' }),
+    ).toBeVisible();
+  });
+
   test('Given the review of a post, When I press Edit, Then the form shows, and Back goes to the review', async ({
     studio,
   }) => {
