@@ -17,6 +17,7 @@ import type { PostResult, StudioPostDetail } from '../../../studio/types';
 import type { PostFields } from '../../../server/posts-store';
 // The rules that hide the controls of the page when the rail has them.
 import '../../../studio/studio.css';
+import { fakeDevices } from 'worldcoffeetour/tests/helpers/fake-devices';
 import { StudioCaptureHarness } from 'worldcoffeetour/tests/harnesses/studio-capture.harness';
 import { tapInStrip } from 'worldcoffeetour/tests/harnesses/rail';
 
@@ -130,47 +131,6 @@ const polished: PolishAnswer = {
 const fail = () =>
   Promise.resolve<PostResult>({ ok: false, message: 'Not in this test.' });
 const none = () => Promise.resolve([]);
-
-/**
- * A camera and a microphone for the tests: a canvas that changes each frame, and a tone. The
- * camera opens with the Shoot step, and the microphone with the Rate and tell step.
- */
-function fakeDevices() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 48;
-  const paint = canvas.getContext('2d')!;
-  let frame = 0;
-  const timer = setInterval(() => {
-    paint.fillStyle = frame++ % 2 ? '#d4a574' : '#3a2c1f';
-    paint.fillRect(0, 0, 64, 48);
-  }, 30);
-  const audio = new AudioContext();
-  const tone = audio.createOscillator();
-  const out = audio.createMediaStreamDestination();
-  tone.connect(out);
-  tone.start();
-  const fake = {
-    getUserMedia: ({ video }: MediaStreamConstraints) =>
-      Promise.resolve(
-        new MediaStream([
-          ...(video ? canvas.captureStream(30).getVideoTracks() : []),
-          ...out.stream.getAudioTracks().map((t) => t.clone()),
-        ]),
-      ),
-    enumerateDevices: () => Promise.resolve([]),
-  };
-  Object.defineProperty(navigator, 'mediaDevices', {
-    value: fake,
-    configurable: true,
-  });
-  return async () => {
-    clearInterval(timer);
-    delete (navigator as { mediaDevices?: unknown }).mediaDevices;
-    tone.stop();
-    await audio.close();
-  };
-}
 
 /** The room that the shell leaves for the larger island of the phone, as the shell has it. */
 const islandRoom = () =>
