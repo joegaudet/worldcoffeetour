@@ -283,6 +283,22 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     assert.deepEqual(messages(connection), ['Ask me.']);
   });
 
+  test('the wave of the open mic follows the level of the voice', async function (assert) {
+    const { page } = await setup();
+    await page.talk();
+    await new Promise((done) => requestAnimationFrame(done));
+    assert.true((await page.openMicWave()).includes('--level'));
+  });
+
+  test('in Ask the open mic is compact, and Skip and Next stay at the bottom', async function (assert) {
+    const { page, connection } = await setup();
+    assert.strictEqual(await page.openMicSize(), '', 'full size in Talk');
+    await page.askMe();
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    assert.strictEqual(await page.openMicSize(), 'compact');
+    assert.true(await page.askActionsPinned());
+  });
+
   test('when the Interviewer does not answer, Ask says so; Try again asks again', async function (assert) {
     const { page, connection } = await setup();
     await page.askMe();
