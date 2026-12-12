@@ -9,6 +9,8 @@ import { registerButtonIcons } from '@ember-formwright/ember';
 import { STUDIO_FORM_ICONS } from '../../../studio/form-icons';
 import type { PostResult, StudioPostDetail } from '../../../studio/types';
 import type { PostFields, PostStatus } from '../../../server/posts-store';
+import { StudioDictateHarness } from 'worldcoffeetour/tests/harnesses/studio-dictate.harness';
+import { fakeDevices } from 'worldcoffeetour/tests/helpers/fake-devices';
 import { StudioPostHarness } from 'worldcoffeetour/tests/harnesses/studio-post.harness';
 
 const draft = (over: Partial<StudioPostDetail> = {}): StudioPostDetail => ({
@@ -64,7 +66,12 @@ const noCafe = () =>
 
 module('Integration | Studio | post page', function (hooks) {
   setupRenderingTest(hooks);
+  let restore: () => Promise<void>;
+  hooks.afterEach(async function () {
+    await restore();
+  });
   hooks.beforeEach(function () {
+    restore = fakeDevices();
     // The cafe panel links to the cafe page.
     (this.owner as ApplicationInstance).setupRouter();
   });
@@ -163,6 +170,40 @@ module('Integration | Studio | post page', function (hooks) {
       await settled();
       assert.false(await page.hasForm(), 'Back shows the review again');
       assert.strictEqual(crumbs.back?.label, 'Back to Posts');
+    });
+
+    test('the form has a microphone in Caption, Story and Notes; the words go into the field', async function (assert) {
+      const speech = () =>
+        Promise.resolve({ ok: true as const, text: 'Um, four cups.' });
+      await render(
+        <template>
+          <PostPage
+            @onSearchCafes={{noCafes}}
+            @onCafe={{noCafe}}
+            @onNewCafe={{noCafe}}
+            @onUploadPhoto={{noCafe}}
+            @onPhotoCaption={{noCafe}}
+            @onPhotoOrder={{noCafe}}
+            @onRemovePhoto={{noCafe}}
+            @post={{story}}
+            @onSave={{noSave}}
+            @onStatus={{noSave}}
+            @onSpeech={{speech}}
+            @layout="form"
+          />
+        </template>,
+      );
+      const fields = new StudioDictateHarness(ember());
+      await fields.buttons.should.deep.equal([
+        'Dictate into Caption',
+        'Dictate into Story',
+        'Dictate into Notes',
+      ]);
+      const before = await fields.value('Caption');
+      await fields.tap('Caption');
+      await fields.tap('Caption');
+      await settled();
+      assert.strictEqual(await fields.value('Caption'), `${before} Four cups.`);
     });
 
     test('on a desktop the page is the form, and the rail has no Back', async function (assert) {

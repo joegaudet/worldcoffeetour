@@ -35,6 +35,7 @@ const Post: TOC<{
             @editing={{@controller.edit}}
             @onEdit={{@controller.setEdit}}
             @onInterview={{fn @controller.interview m.post.id}}
+            @onSpeech={{m.speech}}
             @layout="review"
             @pane={{true}}
           />
@@ -59,6 +60,7 @@ const Post: TOC<{
         @editing={{@controller.edit}}
         @onEdit={{@controller.setEdit}}
         @onInterview={{fn @controller.interview m.post.id}}
+        @onSpeech={{m.speech}}
       />
     {{/each}}
   {{/if}}

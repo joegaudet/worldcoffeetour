@@ -75,6 +75,7 @@ export default class Dictate extends Component<Signature> {
           host,
           name:
             element.getAttribute('aria-label') ??
+            (element as HTMLTextAreaElement).labels?.[0]?.textContent?.trim() ??
             element.getAttribute('name') ??
             `field ${i + 1}`,
         };

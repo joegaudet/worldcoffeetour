@@ -20,6 +20,8 @@ import type {
 import CafePicker from './cafe-picker';
 import PhotosPanel, { photoProblem } from './photos-panel';
 import StoryEditor from './story-editor';
+import Dictate from './dictate';
+import type { DirectAnswer } from './capture-page';
 import { STATUS_LABEL } from './posts-page';
 import type { PostResult, StudioPostDetail } from './types';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
@@ -67,6 +69,8 @@ interface Signature {
     onEdit?: (what: string) => void;
     /** Opens the Talk step of the capture of this post: dictation, and the interview. */
     onInterview?: () => void;
+    /** Turns a recording into text. With it, each long text field has a microphone. */
+    onSpeech?: (take: Blob) => Promise<DirectAnswer>;
   };
 }
 
@@ -216,6 +220,13 @@ export default class PostPage extends Component<Signature> {
   get canInterview(): boolean {
     return Boolean(this.args.onInterview) && this.post.can.update;
   }
+
+  speech = (take: Blob): Promise<DirectAnswer> =>
+    this.args.onSpeech?.(take) ??
+    Promise.resolve({
+      ok: false,
+      message: 'The narration is not set up on this server.',
+    });
 
   toReview = () => {
     if (this.dirty && !window.confirm(LEAVE)) return;
@@ -533,20 +544,22 @@ export default class PostPage extends Component<Signature> {
         </header>
 
         <div class="studio-post-body">
-          <SchemaForm
-            @schema={{postSchema}}
-            @model={{this.model}}
-            @submitText="Save"
-            @onSubmit={{this.submit}}
-            @disabled={{this.busy}}
-            @readonly={{if this.post.can.update false true}}
-            @noSubmit={{if this.post.can.update false true}}
-            class="studio-form"
-            as |s form|
-          >
-            <s.Field @for="story" @label="Story" @control={{StoryEditor}} />
-            <span hidden {{this.keepForm form}}></span>
-          </SchemaForm>
+          <Dictate @onSpeech={{this.speech}}>
+            <SchemaForm
+              @schema={{postSchema}}
+              @model={{this.model}}
+              @submitText="Save"
+              @onSubmit={{this.submit}}
+              @disabled={{this.busy}}
+              @readonly={{if this.post.can.update false true}}
+              @noSubmit={{if this.post.can.update false true}}
+              class="studio-form"
+              as |s form|
+            >
+              <s.Field @for="story" @label="Story" @control={{StoryEditor}} />
+              <span hidden {{this.keepForm form}}></span>
+            </SchemaForm>
+          </Dictate>
 
           {{#if this.post.can.update}}
             <aside class="studio-post-side" {{this.atPhotos @editing}}>
