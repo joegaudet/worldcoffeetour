@@ -36,7 +36,11 @@ import {
 import { can } from './authz';
 import PassportStamp from '../app/components/passport-stamp';
 import { tracked } from '@glimmer/tracking';
+import { registerDestructor } from '@ember/destroyable';
+import type Owner from '@ember/owner';
 import { syncMessage } from './instagram-check';
+import { machine } from '@switchyard-ts/ember';
+import { StudioMotion, studioMotion } from './motion';
 import type StudioInstagramService from '../app/services/studio-instagram';
 import type StudioCaptureService from '../app/services/studio-capture';
 import type StudioCrumbsService from '../app/services/studio-crumbs';
@@ -103,6 +107,15 @@ export default class StudioShell extends Component<Signature> {
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
   @service('studio-capture') declare capture: StudioCaptureService;
   @service('studio-instagram') declare instagram: StudioInstagramService;
+
+  /** The motion between a list and its item, from its start to its end. */
+  motion = machine(this, new StudioMotion());
+
+  constructor(owner: Owner, args: Signature['Args']) {
+    super(owner, args);
+    // A list and its item change inside a view transition (studio/motion.ts).
+    registerDestructor(this, studioMotion(this.router, this.motion));
+  }
 
   /** What "Check Instagram" of the menu says. */
   @tracked menuMessage = '';

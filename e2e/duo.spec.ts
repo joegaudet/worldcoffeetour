@@ -1,8 +1,42 @@
+import type { Page } from '@playwright/test';
 import { CLOSED_DUO, OPEN_DUO, PHONE, expect, openStudio, test } from './duo';
 
 // The test user signs in with the API token: it cannot read the comments, so it has no Comments tab.
 // It cannot read the users, so its menu has no Users row.
 const SECTIONS = ['Posts', 'Calendar', 'Cafes'];
+
+/** Records each motion of the studio (`data-nav` of the document), and a placeholder page. */
+const watchMotion = (page: Page) =>
+  page.evaluate(() => {
+    const seen = {
+      nav: [] as string[],
+      now: undefined as string | undefined,
+      placeholder: false,
+    };
+    Object.assign(globalThis, { motionSeen: seen });
+    new MutationObserver(() => {
+      const nav = document.documentElement.dataset['nav'];
+      if (nav !== seen.now) {
+        seen.now = nav;
+        if (nav) seen.nav.push(nav);
+      }
+      // During a motion the screen shows the picture of the old page, not the document.
+      if (!nav && document.querySelector('[data-testid="studio-loading"]'))
+        seen.placeholder = true;
+    }).observe(document.documentElement, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+
+type Seen = { nav: string[]; placeholder: boolean };
+const seenOf = (page: Page) =>
+  page.evaluate(
+    () => (globalThis as unknown as { motionSeen: Seen }).motionSeen,
+  );
+const motionSeen = async (page: Page) => (await seenOf(page)).nav;
+const placeholderSeen = async (page: Page) => (await seenOf(page)).placeholder;
 
 test.describe('the studio on the closed iPhone Duo', () => {
   test.beforeEach(async ({ page }) => {
@@ -54,7 +88,11 @@ test.describe('the studio on the closed iPhone Duo', () => {
     studio,
   }) => {
     const box = page.locator('main');
-    await box.evaluate((main) => (main.scrollTop = 600));
+    // The list gets its full height a moment after it shows: set the place until it stays.
+    await expect
+      .poll(() => box.evaluate((main) => (main.scrollTop = 600)))
+      .toBe(600);
+    await expect.poll(() => box.evaluate((main) => main.scrollTop)).toBe(600);
     // A card that is in view, so the tap does not scroll the list.
     const title = await page.locator('.studio-post-card-title').evaluateAll(
       (titles) =>
@@ -98,6 +136,19 @@ test.describe('the studio on the closed iPhone Duo', () => {
         }),
       )
       .toBe(0);
+  });
+
+  test('Given the Posts page, When I open a post and go back, Then the post is pushed and popped, and no placeholder page shows between', async ({
+    page,
+    studio,
+  }) => {
+    await watchMotion(page);
+    await studio.posts.open('Cafe 20');
+    await expect.poll(() => studio.post.isReview()).toBe(true);
+    await studio.rail.tap('Back to Posts');
+    await expect.poll(() => studio.posts.shows()).toBe(true);
+    await expect.poll(() => motionSeen(page)).toEqual(['push', 'pop']);
+    expect(await placeholderSeen(page)).toBe(false);
   });
 
   test('Given the review of a post, When I press Edit, Then the form shows, and Back goes to the review', async ({
@@ -261,7 +312,8 @@ test.describe('the studio on the open iPhone Duo', () => {
     await studio.posts.open('Cafe 26');
     // The list moves to a column, and the post has the other side.
     await expect
-      .poll(async () => (await list.boundingBox())!.width)
+      // While the page changes, the list is not in the document for a moment.
+      .poll(async () => (await list.boundingBox())?.width ?? full)
       .toBeLessThan(full / 2);
 
     await expect.poll(() => studio.post.isReview()).toBe(true);
@@ -269,6 +321,20 @@ test.describe('the studio on the open iPhone Duo', () => {
     expect(await studio.posts.shows(), 'the list stays').toBe(true);
     expect(await studio.posts.chosen()).toMatch(/^Cafe 26 /);
     expect((await studio.rail.names())[0]).toBe('Menu');
+  });
+
+  test('Given the full list, When I choose a post and then a different post, Then the first is a push and the second is a swap, and no placeholder page shows', async ({
+    page,
+    studio,
+  }) => {
+    await openStudio(page, OPEN_DUO);
+    await watchMotion(page);
+    await studio.posts.open('Cafe 26');
+    await expect.poll(() => studio.post.heading()).toBe('Cafe 26');
+    await studio.posts.open('Cafe 25');
+    await expect.poll(() => studio.post.heading()).toBe('Cafe 25');
+    await expect.poll(() => motionSeen(page)).toEqual(['push', 'swap']);
+    expect(await placeholderSeen(page)).toBe(false);
   });
 
   test('Given a post beside the list, When I press Edit, Then the form shows in its place, with a way back to the review', async ({

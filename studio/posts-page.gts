@@ -79,7 +79,11 @@ export default class PostsPage extends Component<Signature> {
       element.closest('.studio-split-list, main') ?? document.scrollingElement;
     if (!box) return;
     box.scrollTop = this.lists.postsScroll;
-    const save = () => (this.lists.postsScroll = box.scrollTop);
+    // Only while the list is in the document: when a different page takes its place, the box
+    // gets short and scrolls, and that scroll can come before this listener goes away.
+    const save = () => {
+      if (element.isConnected) this.lists.postsScroll = box.scrollTop;
+    };
     box.addEventListener('scroll', save, { passive: true });
     return () => box.removeEventListener('scroll', save);
   });
