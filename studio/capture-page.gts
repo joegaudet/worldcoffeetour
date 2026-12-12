@@ -12,6 +12,7 @@ import { isDestroying } from '@ember/destroyable';
 import { modifier } from 'ember-modifier';
 import { shellCapture } from '@ember-joinery/primitives/shell';
 import { machine } from '@switchyard-ts/ember';
+import { AskView, TellPhases, type TellPhaseId } from './tell-phases';
 import { CaptureSteps, type CaptureFacts } from './capture-steps';
 import {
   ButtonGroup,
@@ -111,13 +112,6 @@ export interface InterviewLink {
 export type DirectAnswer =
   { ok: true; text: string } | { ok: false; message: string };
 
-type Phase = 'talk' | 'ask' | 'suggest' | 'direct';
-const PHASES: { id: Phase; label: string }[] = [
-  { id: 'talk', label: 'Talk' },
-  { id: 'ask', label: 'Ask' },
-  { id: 'suggest', label: 'Suggest' },
-  { id: 'direct', label: 'Direct' },
-];
 /** The most questions of the Interviewer for one draft. */
 const MAX_QUESTIONS = 3;
 /** The labels of the open mic, for each state of the voice machine. */
@@ -192,6 +186,8 @@ interface Signature {
     interview?: InterviewLink;
     /** Makes the speech to text of the open mic from a transcriber. Default: `openMicSpeech`. */
     speech?: (transcriber: Transcriber) => SpeechToText;
+    /** How long Ask waits for the Interviewer, in ms. Default: 45 s. */
+    patience?: number;
     /** Deletes a photo or a clip of the post. Without it, no remove. */
     onRemoveMedia?: (id: string) => Promise<PostResult>;
     /** How long Undo shows before a removed shot is deleted. Default 5 s. */
@@ -288,7 +284,6 @@ export default class CapturePage extends Component<Signature> {
   /** The level meter of the microphone while Joe talks: it moves the bars. */
   #meter: { stop: () => void } | null = null;
   #waveEl: HTMLElement | null = null;
-  @tracked phase: Phase = 'talk';
   /** The takes that show as they were said, with their fillers. */
   @tracked putBack: string[] = [];
   /** Each version of the caption and the story, and the direction that made it. */
@@ -371,7 +366,6 @@ export default class CapturePage extends Component<Signature> {
   /** What Joe said last in the Ask phase. */
   @tracked said = '';
   /** "What you liked" shows in place of the question. */
-  @tracked showLiked = false;
   /** The ids of the likes that Joe dropped: the polish does not use them. */
   @tracked dropped: string[] = [];
 
@@ -387,7 +381,7 @@ export default class CapturePage extends Component<Signature> {
       this.session = ChatSession.for(this, {
         id: interviewRoom(args.post.id),
         user: { id: args.interview.user, name: 'Joe' },
-        connection: args.interview.connection,
+        connection: this.#heard(args.interview.connection),
         agents: [{ id: INTERVIEWER, name: 'Claude' }],
       });
       this.mic = openMic(
@@ -805,12 +799,64 @@ export default class CapturePage extends Component<Signature> {
     await this.session.send(text);
   };
 
+  /** The phases of the Talk step, with the interview inside Ask. The phase bar shows its tabs. */
+  tell = machine(
+    this,
+    new TellPhases(
+      () => ({
+        interview: Boolean(this.session),
+        questions: this.questions.length,
+        answered: this.interviewerAnswered,
+        versions: this.versions.length,
+      }),
+      this.args.patience,
+    ),
+  );
+
+  get phase(): TellPhaseId {
+    return this.tell.id;
+  }
+
+  /** Each change of the feed of the interview is an event of the phases. */
+  #heard(inner: ChatConnection): ChatConnection {
+    const heard = () => {
+      if (this.tell.can.heard) this.tell.heard();
+    };
+    return {
+      send: (command) => inner.send(command),
+      connect: (sink) =>
+        inner.connect({
+          ...sink,
+          event: (raw) => (sink.event(raw), heard()),
+          resource: (raw) => (sink.resource(raw), heard()),
+        }),
+    };
+  }
+
+  /** Asks the Interviewer for a question. A refusal of the server shows in Ask. */
+  #ask = async (text: string) => {
+    this.tell.request();
+    await this.session?.send(text);
+    const refused = this.session?.commandError;
+    if (refused && this.tell.can.fail) this.tell.fail(refused);
+  };
+
   /** Ask starts: the Interviewer reads the takes and the photos, and asks its first question. */
   startAsk = () => {
-    if (!this.session || this.phase === 'ask') return;
-    this.phase = 'ask';
-    if (!this.questions.length) void this.session.send('Ask me.');
+    if (!this.session || this.isAskPhase || !this.tell.go('ask')) return;
+    if (this.questions.length) this.tell.heard();
+    else void this.#ask('Ask me.');
   };
+
+  /** Try again, after the Interviewer did not answer. */
+  retryAsk = () => {
+    this.tell.retry();
+    void this.#ask(this.questions.length ? 'Next question.' : 'Ask me.');
+  };
+
+  get askFailed(): boolean {
+    return this.tell.matches(AskView.Failed);
+  }
 
   /** The questions of the Interviewer, the first one first. */
   get questions(): Spec[] {
@@ -865,9 +911,13 @@ export default class CapturePage extends Component<Signature> {
 
   /** The Interviewer answered with no new question: it has no more to ask. */
   get interviewerDone(): boolean {
+    return this.questions.length > 0 && this.interviewerAnswered;
+  }
+
+  /** The last turn is an answer of the Interviewer that ended, with no question in it. */
+  get interviewerAnswered(): boolean {
     const last = this.session?.turns.at(-1);
     return (
-      this.questions.length > 0 &&
       last?.author === 'agent' &&
       last.state === 'done' &&
       !last.messages.some((m) =>
@@ -881,18 +931,15 @@ export default class CapturePage extends Component<Signature> {
   }
 
   get isLikedView(): boolean {
-    return this.phase === 'ask' && this.showLiked;
+    return this.tell.matches(AskView.Liked);
   }
 
   get isQuestionView(): boolean {
-    return this.phase === 'ask' && !this.showLiked;
+    return this.isAskPhase && !this.isLikedView;
   }
 
   /** One more question, after "What you liked". */
-  oneMore = () => {
-    this.showLiked = false;
-    void this.session?.send('One more question.');
-  };
+  oneMore = () => void this.#ask('One more question.');
 
   /** What the polish gets from the interview. */
   get interview(): Interview {
@@ -954,8 +1001,8 @@ export default class CapturePage extends Component<Signature> {
 
   nextQuestion = () => {
     if (this.nextLabel === 'Next question')
-      return void this.session?.send('Next question.');
-    this.showLiked = true;
+      return void this.#ask('Next question.');
+    this.tell.liked();
     this.mic?.cancel();
   };
 
@@ -1077,22 +1124,7 @@ export default class CapturePage extends Component<Signature> {
   put = (id: string) => (this.putBack = [...this.putBack, id]);
 
   get phases() {
-    // Ask is a phase only when the draft has an interview.
-    const phases = PHASES.filter((p) => p.id !== 'ask' || this.session);
-    const at = phases.findIndex((p) => p.id === this.phase);
-    return phases.map((p, i) => ({
-      ...p,
-      n: i + 1,
-      current: p.id === this.phase,
-      done: i < at,
-      // Ask opens when it has a question. Suggest is always open: the user can write the caption
-      // there with no polish. Direct opens when there is a version to change.
-      open:
-        i === 0 ||
-        p.id === 'suggest' ||
-        (p.id === 'ask' && this.questions.length > 0) ||
-        this.versions.length > 0,
-    }));
+    return this.tell.tabs;
   }
 
   get isTalkPhase() {
@@ -1150,11 +1182,11 @@ export default class CapturePage extends Component<Signature> {
     if (answer && !answer.ok) this.#fail(answer.message);
   };
 
-  goPhase = (phase: Phase) => {
+  goPhase = (phase: TellPhaseId) => {
     if (phase === 'ask') return this.startAsk();
     // The open mic is for Talk and Ask only.
     if (phase !== 'talk') this.mic?.cancel();
-    this.phase = phase;
+    this.tell.go(phase);
   };
 
   /** The caption and the story with no polish: the user writes them. */
@@ -1780,6 +1812,20 @@ export default class CapturePage extends Component<Signature> {
                         class="capture-note"
                         role="alert"
                       >{{chat.commandError}}</p>
+                    {{else if this.askFailed}}
+                      <p
+                        class="capture-note"
+                        role="alert"
+                        data-testid="ask-problem"
+                      >{{this.tell.problem}}</p>
+                    {{/if}}
+                    {{#if this.askFailed}}
+                      <button
+                        type="button"
+                        class="pill-button is-quiet"
+                        data-testid="ask-retry"
+                        {{on "click" this.retryAsk}}
+                      >Try again</button>
                     {{/if}}
                   </Chat>
                 </Livery>

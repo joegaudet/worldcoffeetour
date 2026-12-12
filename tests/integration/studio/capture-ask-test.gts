@@ -234,6 +234,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
           @onPublish={{noPublish}}
           @interview={{interview}}
           @speech={{speech}}
+          @patience={{5}}
         />
       </template>,
     );
@@ -280,6 +281,16 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     });
     await page.question.should.equal('And the cortado itself?');
     assert.deepEqual(messages(connection), ['Ask me.']);
+  });
+
+  test('when the Interviewer does not answer, Ask says so; Try again asks again', async function (assert) {
+    const { page, connection } = await setup();
+    await page.askMe();
+    await page.askProblem.should.equal('Claude did not answer.');
+    await page.retryAsk();
+    assert.deepEqual(messages(connection), ['Ask me.', 'Ask me.']);
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await page.question.should.equal('And the cortado itself?');
   });
 
   test('a chip tap goes to the Interviewer as the answer; the like it records goes to the polish', async function (assert) {

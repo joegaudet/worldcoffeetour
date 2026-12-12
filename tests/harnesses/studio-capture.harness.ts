@@ -242,6 +242,18 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: 'Ask me' })).click();
     }
 
+    /** Why Ask failed, as the page shows it. */
+    async askProblem(): Promise<string> {
+      return (await this.#q(testId('ask-problem')).text())
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    /** Taps "Try again" of a failed Ask. */
+    async retryAsk(): Promise<void> {
+      await this.#q(role('button', { name: 'Try again' })).click();
+    }
+
     /** The question of the Interviewer that shows now. */
     async question(): Promise<string> {
       return (
