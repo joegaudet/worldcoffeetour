@@ -459,6 +459,46 @@ module('Integration | Studio | capture page', function (hooks) {
     assert.strictEqual(asked[1]!.direction, 'Make it shorter');
   });
 
+  test('in Write it yourself, a spoken take goes to the end of the story', async function (assert) {
+    const p = spoken();
+    const direct = () =>
+      Promise.resolve({ ok: true as const, text: 'The crema was thick.' });
+    const polish = () => Promise.resolve(polished);
+    const noPublish = () =>
+      Promise.resolve<PublishAnswer>({ ok: false, message: 'no' });
+    await render(
+      <template>
+        <CapturePage
+          @post={{p}}
+          @onSearchCafes={{none}}
+          @onCafe={{fail}}
+          @onNewCafe={{fail}}
+          @onMedia={{fail}}
+          @onVoice={{fail}}
+          @onTranscribe={{fail}}
+          @onDirect={{direct}}
+          @onPolish={{polish}}
+          @onSave={{fail}}
+          @onPublish={{noPublish}}
+        />
+      </template>,
+    );
+    const page = new StudioCaptureHarness(ember());
+    await page.step('Rate and tell');
+    await page.writeIt();
+    const before = await page.story();
+    await page.talk();
+    await waitFor('[data-testid="capture-talking"]', { timeout: 3000 });
+    await page.stopTalking();
+    await waitUntil(async () => (await page.story()) !== before, {
+      timeout: 5000,
+    });
+    assert.strictEqual(
+      await page.story(),
+      [before, 'The crema was thick.'].filter(Boolean).join(' '),
+    );
+  });
+
   test('a removed shot can come back with Undo; else it is deleted', async function (assert) {
     const removed: string[] = [];
     const p = post({
