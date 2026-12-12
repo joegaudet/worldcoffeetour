@@ -29,12 +29,12 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { browserName: 'webkit' },
-      testIgnore: '**/capture.spec.ts',
+      testIgnore: '**/capture*.spec.ts',
     },
     // The capture needs a microphone: Chromium has one for tests.
     {
       name: 'chromium-capture',
-      testMatch: '**/capture.spec.ts',
+      testMatch: '**/capture*.spec.ts',
       use: {
         browserName: 'chromium',
         launchOptions: {

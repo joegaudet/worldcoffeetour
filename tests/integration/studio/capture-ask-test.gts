@@ -299,6 +299,38 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     assert.true(await page.askActionsPinned());
   });
 
+  test('a typed answer goes to the Interviewer and shows in the log as typed', async function (assert) {
+    const { page, connection } = await setup();
+    await page.askMe();
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await page.typeAnswer('It came in a paper cup.');
+    assert.deepEqual(messages(connection), [
+      'Ask me.',
+      'It came in a paper cup.',
+    ]);
+    assert.deepEqual(await page.askLog(), [
+      'Claude: And the cortado itself?',
+      'You · typed: It came in a paper cup.',
+    ]);
+  });
+
+  test('the log has the lines of Claude and of Joe apart, and says how Joe gave each answer', async function (assert) {
+    const { page, connection } = await setup();
+    await page.askMe();
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await page.tapChip('Silky milk');
+    await page.nextQuestion();
+    await connection.agentTurn(question(2, 'And the room?'));
+    await page.typeAnswer('Loud, but warm.');
+    assert.deepEqual(await page.askLog(), [
+      'Claude: And the cortado itself?',
+      'You · tapped: Silky milk',
+      'Claude: And the room?',
+      'You · typed: Loud, but warm.',
+    ]);
+    await page.question.should.equal('And the room?');
+  });
+
   test('when the Interviewer does not answer, Ask says so; Try again asks again', async function (assert) {
     const { page, connection } = await setup();
     await page.askMe();
@@ -341,7 +373,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
       'Ask me.',
       'The milk was really silky.',
     ]);
-    await page.said.should.equal('“The milk was really silky.”');
+    await page.said.should.equal('The milk was really silky.');
     const like: Like = {
       id: 'l2',
       kind: 'like',

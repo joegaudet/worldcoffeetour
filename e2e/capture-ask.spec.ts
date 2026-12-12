@@ -1,0 +1,72 @@
+import type { Page } from '@playwright/test';
+import { CLOSED_DUO, expect, test } from './duo';
+import { RailHarness } from './harnesses/rail.harness';
+
+/** The box of the Skip and Next buttons of Ask, and the bottom of the screen of the capture. */
+const footer = (page: Page) =>
+  page.evaluate(() => {
+    const actions = document.querySelector('[data-testid="ask-actions"]')!;
+    const button = actions.querySelector('.capture-actions button')!;
+    const screen = Math.round(
+      document.querySelector('.capture')!.getBoundingClientRect().bottom,
+    );
+    return {
+      screen,
+      bottom: Math.round(actions.getBoundingClientRect().bottom),
+      gap: Math.round(screen - button.getBoundingClientRect().bottom),
+    };
+  });
+
+test.describe('the Ask phase on the closed iPhone Duo', () => {
+  test('Given a long question, When I scroll it, Then Skip and Next stay at the bottom with the margin of the Talk buttons', async ({
+    browser,
+  }) => {
+    // A sign-in with the cookie: the token of the test config would replace the Foreman token.
+    const context = await browser.newContext({
+      extraHTTPHeaders: {},
+      baseURL: 'http://localhost:8798',
+      permissions: ['camera', 'microphone'],
+      viewport: {
+        width: CLOSED_DUO.outerWidth,
+        height: CLOSED_DUO.outerHeight,
+      },
+    });
+    const page = await context.newPage();
+    await page.addInitScript(
+      (value) => Object.assign(globalThis, { JOINERY_DEVICE_POSTURE: value }),
+      CLOSED_DUO,
+    );
+    await page.goto('/studio/login');
+    await page.fill('[name=username]', 'joe');
+    await page.fill('[name=password]', 'pw');
+    await page.click('button[type=submit]');
+    await page.goto('/studio/capture/p4');
+    const rail = new RailHarness(page);
+    await expect.poll(() => rail.names()).toContain('Talk');
+    await rail.tap('Talk');
+
+    const talk = page.getByRole('button', { name: 'Ask me' });
+    await expect(talk).toBeVisible();
+    const talkGap = await talk.evaluate((b) =>
+      Math.round(innerHeight - b.getBoundingClientRect().bottom),
+    );
+    await talk.click();
+    await expect(
+      page.getByRole('heading', { name: 'Is this stop a cafe?' }),
+    ).toBeVisible();
+
+    const top = await footer(page);
+    expect(top.bottom).toBe(top.screen);
+    expect(top.gap).toBe(talkGap);
+
+    await page.mouse.move(200, 200);
+    await page.mouse.wheel(0, 3000);
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.querySelector('.capture')!.scrollTop),
+      )
+      .toBeGreaterThan(0);
+    expect(await footer(page)).toEqual(top);
+    await context.close();
+  });
+});

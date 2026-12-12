@@ -60,6 +60,7 @@ import type { CafeSummary, PostFields } from '../server/posts-store';
 import type { PostResult, StudioPostDetail } from './types';
 import {
   ArrowRight,
+  ArrowUp,
   Camera,
   Check as CheckMark,
   ChevronLeft,
@@ -130,6 +131,30 @@ const isLike = (value: unknown): value is Like =>
   value !== null &&
   typeof (value as Like).id === 'string' &&
   typeof (value as Like).text === 'string';
+
+/** How Joe gave an answer in the Ask phase. */
+type AnswerHow = 'tapped' | 'said' | 'typed';
+
+/** A line of the interview: a question of Claude, or an answer of Joe. */
+interface AskLine {
+  mine: boolean;
+  who: string;
+  text: string;
+  /** "Claude: …" or "You · typed: …", for the harness. */
+  label: string;
+  /** The spec of the question that Joe answers now. Null for the lines before it. */
+  question: Spec | null;
+}
+
+/** The text of a question. */
+function questionText(spec: Spec): string {
+  for (const element of Object.values(spec.elements))
+    if (element.type === 'PhotoQuestion') {
+      const { question } = element.props as { question?: unknown };
+      return typeof question === 'string' ? question : '';
+    }
+  return '';
+}
 
 /** The questions of the server, made once for each part: a chip tap starts `like`. */
 const questionOf = new WeakMap<object, Spec | null>();
@@ -363,8 +388,10 @@ export default class CapturePage extends Component<Signature> {
   livery = ASK_LIVERY;
   interviewer = INTERVIEWER;
   micLabels = MIC_LABELS;
-  /** What Joe said last in the Ask phase. */
-  @tracked said = '';
+  /** The answers of Joe in the Ask phase: `at` is the count of questions when he gave it. */
+  @tracked answers: { text: string; how: AnswerHow; at: number }[] = [];
+  /** The text in the answer field. */
+  @tracked typed = '';
   /** "What you liked" shows in place of the question. */
   /** The ids of the likes that Joe dropped: the polish does not use them. */
   @tracked dropped: string[] = [];
@@ -807,8 +834,7 @@ export default class CapturePage extends Component<Signature> {
   #clip = async (text: string) => {
     if (this.phase === 'talk') return this.startAsk();
     if (this.phase !== 'ask' || !this.session) return;
-    this.said = text;
-    await this.session.send(text);
+    await this.#answer(text, 'said');
   };
 
   /** The phases of the Talk step, with the interview inside Ask. The phase bar shows its tabs. */
@@ -965,11 +991,67 @@ export default class CapturePage extends Component<Signature> {
   askActions: Record<string, ActionHandler> = {
     like: (_params, { detail }) => {
       const { text, kind } = detail as LikeDetail;
-      void this.session?.send(
+      void this.#answer(
+        text,
+        'tapped',
         `${kind === 'dislike' ? 'Dislike' : 'Like'}: ${text}`,
       );
     },
   };
+
+  /** An answer of Joe: a line of the log, then the message to the Interviewer. */
+  #answer = async (text: string, how: AnswerHow, message = text) => {
+    this.answers = [...this.answers, { text, how, at: this.questions.length }];
+    await this.session?.send(message);
+  };
+
+  type = (event: Event) =>
+    (this.typed = (event.target as HTMLInputElement).value);
+
+  /** The typed answer goes to the Interviewer. */
+  sendTyped = (event: Event) => {
+    event.preventDefault();
+    const text = this.typed.trim();
+    if (!text) return;
+    this.typed = '';
+    void this.#answer(text, 'typed');
+  };
+
+  /** The interview in order: each question of Claude, then the answers that Joe gave to it. */
+  get askLog(): AskLine[] {
+    const mine = (at: number): AskLine[] =>
+      this.answers
+        .filter((answer) => answer.at === at)
+        .map(({ text, how }) => ({
+          mine: true,
+          who: `You · ${how}`,
+          text,
+          label: `You · ${how}: ${text}`,
+          question: null,
+        }));
+    const questions = this.questions;
+    return [
+      ...mine(0),
+      ...questions.flatMap((spec, i) => {
+        const text = questionText(spec);
+        return [
+          {
+            mine: false,
+            who: 'Claude',
+            text,
+            label: `Claude: ${text}`,
+            question: i === questions.length - 1 ? spec : null,
+          },
+          ...mine(i + 1),
+        ];
+      }),
+    ];
+  }
+
+  /** A new line of the log comes into view above the answer field. */
+  showNewest = modifier((element: HTMLElement, [count]: [number]) => {
+    if (count) element.lastElementChild?.scrollIntoView({ block: 'end' });
+  });
 
   /** The bars of the wave of the open mic. */
   bars = Array.from({ length: 12 });
@@ -1808,12 +1890,39 @@ export default class CapturePage extends Component<Signature> {
                     as |chat|
                   >
                     {{#if this.question}}
-                      <Render
-                        @spec={{this.question}}
-                        @catalog={{this.askCatalog}}
-                        @registry={{this.registry}}
-                        @actions={{this.askActions}}
-                      />
+                      <ol
+                        class="ask-log"
+                        aria-label="The interview"
+                        data-testid="ask-log"
+                        {{this.showNewest this.askLog.length}}
+                      >
+                        {{#each this.askLog as |line|}}
+                          <li
+                            class="ask-line {{if line.mine 'is-mine'}}"
+                            data-line={{line.label}}
+                          >
+                            <span class="ask-who">{{#unless line.mine}}<Icon
+                                  @icon={{Sparkles}}
+                                />{{/unless}}{{line.who}}{{#if line.question}}
+                                ·
+                                <span
+                                  data-testid="capture-ask-count"
+                                >{{this.askCount}}</span>{{/if}}</span>
+                            {{#if line.question}}
+                              <div class="ask-bubble is-question">
+                                <Render
+                                  @spec={{line.question}}
+                                  @catalog={{this.askCatalog}}
+                                  @registry={{this.registry}}
+                                  @actions={{this.askActions}}
+                                />
+                              </div>
+                            {{else}}
+                              <p class="ask-bubble">{{line.text}}</p>
+                            {{/if}}
+                          </li>
+                        {{/each}}
+                      </ol>
                     {{else}}
                       <h2 class="capture-title">Claude looks at your shots</h2>
                       <p class="capture-note">The first question comes in a
@@ -1841,12 +1950,6 @@ export default class CapturePage extends Component<Signature> {
                     {{/if}}
                   </Chat>
                 </Livery>
-              {{/if}}
-              {{#if this.said}}
-                <p
-                  class="capture-direction"
-                  data-testid="capture-said"
-                >“{{this.said}}”</p>
               {{/if}}
             {{else if this.isLikedView}}
               <h2 class="capture-title">What you liked</h2>
@@ -1876,12 +1979,13 @@ export default class CapturePage extends Component<Signature> {
               </ul>
             {{/if}}
 
-            {{#if this.hasOpenMic}}
+            {{#if this.isQuestionView}}
+              {{! The mic of Ask is in the answer field, at the bottom. }}
+            {{else if this.hasOpenMic}}
               {{#if this.mic}}
                 <div
                   class="capture-talk {{if this.listening 'is-on'}}"
                   data-testid="open-mic"
-                  data-size={{if this.isAskPhase "compact"}}
                 >
                   <VoiceButton
                     @session={{this.mic}}
@@ -2002,29 +2106,64 @@ export default class CapturePage extends Component<Signature> {
             {{/if}}
 
             {{#if this.isQuestionView}}
-              {{#if this.question}}
-                <p
-                  class="capture-eyebrow capture-ask-count"
-                  data-testid="capture-ask-count"
-                >{{this.askCount}}</p>
-              {{/if}}
-              <div
-                class="capture-actions"
-                data-testid="ask-actions"
-                data-pinned
-              >
-                <button
-                  type="button"
-                  class="pill-button is-quiet"
-                  disabled={{this.polishing}}
-                  {{on "click" this.skip}}
-                ><Icon @icon={{ArrowRight}} />Skip</button>
-                <button
-                  type="button"
-                  class="pill-button"
-                  disabled={{this.polishing}}
-                  {{on "click" this.nextQuestion}}
-                ><Icon @icon={{ArrowRight}} />{{this.nextLabel}}</button>
+              <div class="ask-foot" data-testid="ask-actions" data-pinned>
+                <form
+                  class="ask-composer {{if this.listening 'is-on'}}"
+                  data-testid="open-mic"
+                  data-size="compact"
+                  {{on "submit" this.sendTyped}}
+                >
+                  <input
+                    class="ask-input"
+                    type="text"
+                    aria-label="Type an answer"
+                    placeholder={{if
+                      this.listening
+                      "Listening…"
+                      "Type an answer…"
+                    }}
+                    enterkeyhint="send"
+                    autocomplete="off"
+                    value={{this.typed}}
+                    {{on "input" this.type}}
+                  />
+                  <div
+                    class="ask-wave"
+                    aria-hidden="true"
+                    data-testid="open-mic-wave"
+                    {{this.micWave}}
+                  >{{#each this.bars}}<span
+                        class="ask-bar"
+                      ></span>{{/each}}</div>
+                  {{#if this.typed}}
+                    <button
+                      type="submit"
+                      class="ask-send"
+                      aria-label="Send"
+                    ><Icon @icon={{ArrowUp}} /></button>
+                  {{else if this.mic}}
+                    <VoiceButton
+                      @session={{this.mic}}
+                      @mode="toggle"
+                      @labels={{this.micLabels}}
+                      class="capture-voice"
+                    />
+                  {{/if}}
+                </form>
+                <div class="capture-actions">
+                  <button
+                    type="button"
+                    class="pill-button is-quiet"
+                    disabled={{this.polishing}}
+                    {{on "click" this.skip}}
+                  ><Icon @icon={{ArrowRight}} />Skip</button>
+                  <button
+                    type="button"
+                    class="pill-button"
+                    disabled={{this.polishing}}
+                    {{on "click" this.nextQuestion}}
+                  ><Icon @icon={{ArrowRight}} />{{this.nextLabel}}</button>
+                </div>
               </div>
             {{else if this.isLikedView}}
               <div class="capture-actions" data-pinned>

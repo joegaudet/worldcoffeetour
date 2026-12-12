@@ -16,7 +16,8 @@ test.describe('the studio on the closed iPhone Duo', () => {
       .poll(() => studio.rail.names())
       .toEqual(['Menu', 'New at a cafe', ...SECTIONS]);
     await expect.poll(() => studio.rail.chosen()).toBe('Posts');
-    expect(await studio.rail.inStripAndOnTop()).toBe(true);
+    // The layout of the first page settles after the rail shows.
+    await expect.poll(() => studio.rail.inStripAndOnTop()).toBe(true);
     await expect.poll(() => studio.rail.readout()).toContain('main*:5');
   });
 

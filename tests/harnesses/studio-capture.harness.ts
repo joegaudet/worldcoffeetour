@@ -292,9 +292,28 @@ export const StudioCaptureHarness = host(
       ]).click();
     }
 
-    /** What Joe said last in the Ask phase, as the bubble shows it. */
+    /** The lines of the interview, in order: "Claude: …", "You · tapped: …". */
+    async askLog(): Promise<string[]> {
+      const lines = this.#q(role('listitem'), [testId('ask-log')]);
+      const texts: string[] = [];
+      for (let i = 0; i < (await lines.count()); i++)
+        texts.push((await lines.nth(i).attribute('data-line')) ?? '');
+      return texts;
+    }
+
+    /** What Joe said last in the Ask phase, as the log shows it. */
     async said(): Promise<string> {
-      return (await this.#q(testId('capture-said')).text()).trim();
+      const said = (await this.askLog()).filter((line) =>
+        line.startsWith('You · said: '),
+      );
+      return (said.at(-1) ?? '').replace('You · said: ', '');
+    }
+
+    /** Types an answer in Ask and sends it with Enter. */
+    async typeAnswer(text: string): Promise<void> {
+      const field = this.#q(label('Type an answer'));
+      await field.fill(text);
+      await field.press('Enter');
     }
 
     async skip(): Promise<void> {
