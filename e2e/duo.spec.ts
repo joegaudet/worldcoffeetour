@@ -422,8 +422,13 @@ test.describe('the studio on the open iPhone Duo', () => {
     await openStudio(page, OPEN_DUO);
     const trigger = page.locator('[data-sidebar="trigger"]:visible').first();
     const arrow = () => trigger.locator('svg path').last().getAttribute('d');
-    expect(await arrow()).toBe('m14 9 3 3-3 3');
+    // The menu can be open from a visit before: the icon says which, and a tap changes it.
+    const icons = { opens: 'm14 9 3 3-3 3', closes: 'm16 15-3-3 3-3' };
+    const before = await arrow();
+    expect(Object.values(icons)).toContain(before);
     await trigger.click();
-    await expect.poll(arrow).toBe('m16 15-3-3 3-3');
+    await expect
+      .poll(arrow)
+      .toBe(before === icons.opens ? icons.closes : icons.opens);
   });
 });
