@@ -392,4 +392,67 @@ test.describe('the studio on the open iPhone Duo', () => {
     await studio.post.toReview();
     await expect.poll(() => studio.post.isReview()).toBe(true);
   });
+  test('Given the Posts page, When the list is at rest and then scrolls, Then the title stays at the top with full contrast, and the list fades under it only after the scroll', async ({
+    page,
+  }) => {
+    await openStudio(page, OPEN_DUO);
+    const read = () =>
+      page.evaluate(() => {
+        const list = document.querySelector('.studio-split-list')!;
+        const head = list.querySelector('[data-jn-page-header]')!;
+        return {
+          fade: getComputedStyle(list).getPropertyValue('--studio-top-fade'),
+          top: Math.round(head.getBoundingClientRect().top),
+          shellMask: getComputedStyle(
+            document.querySelector('[data-jn-app-shell-main]')!,
+          ).maskImage,
+        };
+      });
+    expect(await read()).toEqual({ fade: '1', top: 0, shellMask: 'none' });
+    await page
+      .locator('.studio-split-list')
+      .evaluate((list) => list.scrollTo({ top: 400, behavior: 'instant' }));
+    await expect.poll(async () => (await read()).fade).toBe('0.1');
+    expect((await read()).top, 'the header stays').toBe(0);
+  });
+
+  test('Given the open phone, Then the menu button shows a side panel that opens, and in the menu one that closes', async ({
+    page,
+  }) => {
+    await openStudio(page, OPEN_DUO);
+    // The menu can be open from a visit before. The button that shows is in the page (the menu
+    // is closed) or in the menu (it is open): its icon says which, and a tap changes it.
+    const icons = { opens: 'm14 9 3 3-3 3', closes: 'm16 15-3-3 3-3' };
+    const shown = () =>
+      page.evaluate(() => {
+        const button = [
+          ...document.querySelectorAll<HTMLElement>('[data-sidebar="trigger"]'),
+        ].find((b) => {
+          const box = b.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.left >= 0 &&
+            document
+              .elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              )
+              ?.closest('button') === b
+          );
+        });
+        return {
+          d: button?.querySelector('svg path:last-of-type')?.getAttribute('d'),
+          x: button ? button.getBoundingClientRect().left + 8 : 0,
+          y: button ? button.getBoundingClientRect().top + 8 : 0,
+        };
+      });
+    await expect
+      .poll(async () => Object.values(icons).includes((await shown()).d ?? ''))
+      .toBe(true);
+    const before = await shown();
+    await page.mouse.click(before.x, before.y);
+    await expect
+      .poll(async () => (await shown()).d)
+      .toBe(before.d === icons.opens ? icons.closes : icons.opens);
+  });
 });

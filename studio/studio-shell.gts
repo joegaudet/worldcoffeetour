@@ -23,11 +23,13 @@ import {
   CalendarDays,
   ChevronLeft,
   Dock,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   FileText,
   Globe,
   KeyRound,
   LogOut,
-  Menu,
   MessageSquare,
   RefreshCw,
   Store,
@@ -80,6 +82,9 @@ const menuOpen = (mobile: boolean, sheet: boolean, column: boolean) =>
 const inStrip = (chrome: string) => chrome === 'rail';
 /** The phone is closed: the menu is then the whole page, and its button has the dock icon. */
 const isClosed = (posture: string) => posture.startsWith('closed');
+/** The icon of the menu button: the dock with the phone closed, a side panel with it open. */
+const menuIcon = (posture: string) =>
+  isClosed(posture) ? Dock : posture.startsWith('open') ? PanelLeftOpen : Menu;
 
 interface Signature {
   Args: {
@@ -252,10 +257,7 @@ export default class StudioShell extends Component<Signature> {
               {{on "click" this.crumbs.back.go}}
             />
           {{else}}
-            <s.Trigger
-              @icon={{if (isClosed shell.posture.posture) Dock Menu}}
-              @label="Menu"
-            />
+            <s.Trigger @icon={{menuIcon shell.posture.posture}} @label="Menu" />
           {{/if}}
         </shell.Toolbar>
         <shell.Sidebar>
@@ -277,7 +279,10 @@ export default class StudioShell extends Component<Signature> {
                   >World Coffee Tour</strong>
                   {{! With the phone closed, the rail has the button that closes the menu. }}
                   {{#unless (isClosed shell.posture.posture)}}
-                    <s.Trigger @icon={{Dock}} @label="Close the menu" />
+                    <s.Trigger
+                      @icon={{PanelLeftClose}}
+                      @label="Close the menu"
+                    />
                   {{/unless}}
                 </div>
               </s.Header>
