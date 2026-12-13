@@ -2818,7 +2818,7 @@ button.capture-phase {
   .studio-split-list
   .studio-page
   [data-jn-page-title] {
-  padding-inline-start: 3.25rem;
+  padding-inline-start: 3.75rem;
 }
 
 /* The page and its body each have a side padding: one is sufficient, so all parts share an edge. */
@@ -4105,4 +4105,85 @@ button.capture-phase {
   background: var(--background);
   color: var(--foreground);
   font-size: 1rem;
+}
+
+/*
+ * The iPhone Duo, open. The header of a page stays at the top of its scroll box with full
+ * contrast: it is never under the fade. The content fades under it only after a scroll starts
+ * (a scroll timeline of the box itself, so no script runs).
+ */
+@property --studio-top-fade {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes studio-top-fade {
+  to {
+    --studio-top-fade: 0.1;
+  }
+}
+
+/* Joinery's fade and blur at the top are there before a scroll: they go. */
+.studio[data-chrome="rail"][data-posture="openLandscape"]
+  > [data-jn-app-shell-main] {
+  mask-image: none;
+}
+
+.studio[data-chrome="rail"][data-posture="openLandscape"]
+  > [data-jn-shell-toolbar]::after {
+  content: none;
+}
+
+.studio[data-chrome="rail"][data-posture="openLandscape"]::before {
+  content: none;
+}
+
+.studio[data-posture="openLandscape"]
+  :is(.studio-split-list, .studio-split-detail) {
+  --studio-head: 5.5rem;
+
+  mask-image: linear-gradient(
+    #000 var(--studio-head),
+    rgb(0 0 0 / var(--studio-top-fade)) var(--studio-head),
+    #000 calc(var(--studio-head) + 3.5rem)
+  );
+  animation: studio-top-fade linear both;
+  animation-timeline: scroll(self);
+  animation-range: 0 3rem;
+}
+
+/* The detail has no header that stays. */
+.studio[data-posture="openLandscape"] .studio-split-detail {
+  --studio-head: 0rem;
+}
+
+.studio[data-posture="openLandscape"]
+  .studio-split-list
+  .studio-page
+  [data-jn-page-header] {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  block-size: var(--studio-head);
+  padding-block-start: 2.75rem;
+  background: var(--background);
+}
+
+/* The header has the top room of the page, so no content shows over it. */
+.studio[data-posture="openLandscape"] .studio-split-list .studio-page {
+  padding-block-start: 0;
+}
+
+/*
+ * The island of the phone is at the top of the rail, and the page cannot read its size: the
+ * first control of the rail starts lower.
+ */
+.studio[data-posture="openLandscape"]
+  [data-jn-shell-toolbar][data-chrome="rail"]
+  [data-jn-rail-set="main"]
+  > [data-jn-shell-toolbar-items]
+  > :first-child {
+  margin-block-start: 2rem;
 }

@@ -23,11 +23,12 @@ import {
   CalendarDays,
   ChevronLeft,
   Dock,
+  PanelLeftClose,
+  PanelLeftOpen,
   FileText,
   Globe,
   KeyRound,
   LogOut,
-  Menu,
   MessageSquare,
   RefreshCw,
   Store,
@@ -253,7 +254,7 @@ export default class StudioShell extends Component<Signature> {
             />
           {{else}}
             <s.Trigger
-              @icon={{if (isClosed shell.posture.posture) Dock Menu}}
+              @icon={{if (isClosed shell.posture.posture) Dock PanelLeftOpen}}
               @label="Menu"
             />
           {{/if}}
@@ -277,7 +278,10 @@ export default class StudioShell extends Component<Signature> {
                   >World Coffee Tour</strong>
                   {{! With the phone closed, the rail has the button that closes the menu. }}
                   {{#unless (isClosed shell.posture.posture)}}
-                    <s.Trigger @icon={{Dock}} @label="Close the menu" />
+                    <s.Trigger
+                      @icon={{PanelLeftClose}}
+                      @label="Close the menu"
+                    />
                   {{/unless}}
                 </div>
               </s.Header>

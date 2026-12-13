@@ -392,4 +392,38 @@ test.describe('the studio on the open iPhone Duo', () => {
     await studio.post.toReview();
     await expect.poll(() => studio.post.isReview()).toBe(true);
   });
+  test('Given the Posts page, When the list is at rest and then scrolls, Then the title stays at the top with full contrast, and the list fades under it only after the scroll', async ({
+    page,
+  }) => {
+    await openStudio(page, OPEN_DUO);
+    const read = () =>
+      page.evaluate(() => {
+        const list = document.querySelector('.studio-split-list')!;
+        const head = list.querySelector('[data-jn-page-header]')!;
+        return {
+          fade: getComputedStyle(list).getPropertyValue('--studio-top-fade'),
+          top: Math.round(head.getBoundingClientRect().top),
+          shellMask: getComputedStyle(
+            document.querySelector('[data-jn-app-shell-main]')!,
+          ).maskImage,
+        };
+      });
+    expect(await read()).toEqual({ fade: '1', top: 0, shellMask: 'none' });
+    await page
+      .locator('.studio-split-list')
+      .evaluate((list) => list.scrollTo({ top: 400, behavior: 'instant' }));
+    await expect.poll(async () => (await read()).fade).toBe('0.1');
+    expect((await read()).top, 'the header stays').toBe(0);
+  });
+
+  test('Given the open phone, Then the menu button shows a side panel that opens, and in the menu one that closes', async ({
+    page,
+  }) => {
+    await openStudio(page, OPEN_DUO);
+    const trigger = page.locator('[data-sidebar="trigger"]:visible').first();
+    const arrow = () => trigger.locator('svg path').last().getAttribute('d');
+    expect(await arrow()).toBe('m14 9 3 3-3 3');
+    await trigger.click();
+    await expect.poll(arrow).toBe('m16 15-3-3 3-3');
+  });
 });
