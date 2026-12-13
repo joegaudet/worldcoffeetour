@@ -420,15 +420,39 @@ test.describe('the studio on the open iPhone Duo', () => {
     page,
   }) => {
     await openStudio(page, OPEN_DUO);
-    const trigger = page.locator('[data-sidebar="trigger"]:visible').first();
-    const arrow = () => trigger.locator('svg path').last().getAttribute('d');
-    // The menu can be open from a visit before: the icon says which, and a tap changes it.
+    // The menu can be open from a visit before. The button that shows is in the page (the menu
+    // is closed) or in the menu (it is open): its icon says which, and a tap changes it.
     const icons = { opens: 'm14 9 3 3-3 3', closes: 'm16 15-3-3 3-3' };
-    const before = await arrow();
-    expect(Object.values(icons)).toContain(before);
-    await trigger.click();
+    const shown = () =>
+      page.evaluate(() => {
+        const button = [
+          ...document.querySelectorAll<HTMLElement>('[data-sidebar="trigger"]'),
+        ].find((b) => {
+          const box = b.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.left >= 0 &&
+            document
+              .elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              )
+              ?.closest('button') === b
+          );
+        });
+        return {
+          d: button?.querySelector('svg path:last-of-type')?.getAttribute('d'),
+          x: button ? button.getBoundingClientRect().left + 8 : 0,
+          y: button ? button.getBoundingClientRect().top + 8 : 0,
+        };
+      });
     await expect
-      .poll(arrow)
-      .toBe(before === icons.opens ? icons.closes : icons.opens);
+      .poll(async () => Object.values(icons).includes((await shown()).d ?? ''))
+      .toBe(true);
+    const before = await shown();
+    await page.mouse.click(before.x, before.y);
+    await expect
+      .poll(async () => (await shown()).d)
+      .toBe(before.d === icons.opens ? icons.closes : icons.opens);
   });
 });
