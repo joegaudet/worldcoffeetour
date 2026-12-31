@@ -424,6 +424,18 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: `Remove ${name}` })).click();
     }
 
+    /** Tries a failed upload again. */
+    async retryUpload(): Promise<void> {
+      await this.#q(role('button', { name: 'Retry' })).click();
+    }
+
+    /** Gives a failed upload up: "photo", "clip". */
+    async dropUpload(name: string): Promise<void> {
+      await this.#q(
+        role('button', { name: `Remove the failed ${name}` }),
+      ).click();
+    }
+
     async undo(): Promise<void> {
       await this.#q(role('button', { name: 'Undo' })).click();
     }
@@ -550,6 +562,11 @@ export const StudioCaptureHarness = host(
       await this.#q(role('textbox', { name: 'Caption' })).fill(text);
     }
 
+    /** Taps in the caption, and types nothing. */
+    async touchCaption(): Promise<void> {
+      await this.#q(role('textbox', { name: 'Caption' })).click();
+    }
+
     async saveText(): Promise<void> {
       await this.#q(role('button', { name: 'Save draft' })).click();
     }
@@ -573,6 +590,10 @@ export const StudioCaptureHarness = host(
       return this.#q(
         role('button', { name: 'Publish to Instagram and the site' }),
       ).isEnabled();
+    }
+
+    async canPostLater(): Promise<boolean> {
+      return this.#q(role('button', { name: 'Post later' })).isEnabled();
     }
 
     async publish(): Promise<void> {

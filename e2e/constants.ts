@@ -5,3 +5,5 @@ export const PASSWORD = 'e2e-password';
 export const ASKED = 'p4';
 /** The draft that has an Interviewer and a voice take: Claude can write its copy. */
 export const TOLD = 'p7';
+/** A draft that has all that a publish needs. */
+export const COMPLETE = 'p10';

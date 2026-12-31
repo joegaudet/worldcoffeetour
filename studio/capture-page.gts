@@ -295,6 +295,8 @@ const STATUS = {
   failed: 'Failed',
 };
 
+const SAVED = 'Saved.';
+
 /**
  * The cafe capture: the camera takes photos, clips and voice takes; the narration becomes a
  * caption and a story in Joe's voice; one button posts it to Instagram and to the site.
@@ -304,7 +306,13 @@ export default class CapturePage extends Component<Signature> {
   @service declare router: RouterService;
   @tracked post: StudioPostDetail;
   /** The uploads that are not done yet: one at a time, in order. */
-  @tracked uploads: { name: string; failed: boolean; retry: () => void }[] = [];
+  @tracked uploads: {
+    name: string;
+    failed: boolean;
+    retry: () => void;
+    drop: () => void;
+    dropLabel: string;
+  }[] = [];
   @tracked message = '';
   @tracked polish: Extract<PolishAnswer, { ok: true }> | null = null;
   @tracked rejected: number[] = [];
@@ -484,16 +492,21 @@ export default class CapturePage extends Component<Signature> {
   }
 
   get cover(): string | null {
-    const first = this.post.photos[0];
+    const first = this.kept[0];
     if (!first) return null;
     return (first.media_type ?? '').startsWith('video/')
       ? first.poster_url
       : first.url;
   }
 
+  /** The photos and clips of the post, with no shot that is removed. */
+  get kept() {
+    return this.post.photos.filter((m) => !this.hidden.includes(m.id));
+  }
+
   /** What Instagram gets: the items it takes, 10 at most (server/ig-publish.ts). */
   get igSlides() {
-    return this.post.photos
+    return this.kept
       .filter(igTakes)
       .slice(0, 10)
       .map((m, i) => {
@@ -524,6 +537,7 @@ export default class CapturePage extends Component<Signature> {
   isSlideTarget = (i: number) =>
     this.slideTarget === i && this.slideDrag.from !== i;
   slideDragged = () => {
+    this.holdOff();
     this.slideTarget = this.slideDrag.to;
   };
 
@@ -567,13 +581,13 @@ export default class CapturePage extends Component<Signature> {
 
   /** The shots that only the site shows: Instagram does not take their type, or 10 is full. */
   get siteOnly(): string {
-    const n = this.post.photos.length - this.igSlides.length;
+    const n = this.kept.length - this.igSlides.length;
     if (n <= 0) return '';
     return `${n} ${n === 1 ? 'shot goes' : 'shots go'} to the site only.`;
   }
 
   get shotCount(): number {
-    return this.post.photos.length + this.uploads.length;
+    return this.kept.length + this.uploads.length;
   }
 
   get recentShots(): (string | null)[] {
@@ -644,7 +658,10 @@ export default class CapturePage extends Component<Signature> {
   }
 
   /** Back in the rail: the same as the Close link of the page. */
-  close = () => this.capture.leave();
+  close = () => {
+    this.stopCountdown();
+    this.capture.leave();
+  };
 
   #section: HTMLElement | null = null;
   section = modifier((element: HTMLElement) => {
@@ -757,6 +774,17 @@ export default class CapturePage extends Component<Signature> {
     this.#waited = true;
     this.stopCountdown();
   };
+
+  /** The fields of the Post step: a touch in them is an edit. */
+  holdOffInside = modifier((element: HTMLElement) => {
+    // Safari gives no focus to a button, so the microphone of a field needs the click.
+    const events = ['focusin', 'click'] as const;
+    for (const type of events) element.addEventListener(type, this.holdOff);
+    return () => {
+      for (const type of events)
+        element.removeEventListener(type, this.holdOff);
+    };
+  });
 
   /** Starts a voice take from the microphone. A second tap ("Stop") ends it. */
   /** Hold to talk: the release ends the take. A short tap starts it, and the next tap ends it. */
@@ -1245,21 +1273,19 @@ export default class CapturePage extends Component<Signature> {
   /** The items of the strip, with what Instagram takes (10 at most). A removed shot is gone. */
   get items() {
     let onIg = 0;
-    return this.post.photos
-      .filter((m) => !this.hidden.includes(m.id))
-      .map((m, i) => {
-        const clip = (m.media_type ?? '').startsWith('video/');
-        const ig = igTakes(m) && ++onIg <= 10;
-        const name = `${clip ? 'Clip' : 'Photo'} ${i + 1}`;
-        return {
-          id: m.id,
-          name,
-          remove: `Remove ${name.toLowerCase()}`,
-          label: `${name}${ig ? '' : ', site only'}`,
-          src: clip ? m.poster_url : m.url,
-          clip,
-        };
-      });
+    return this.kept.map((m, i) => {
+      const clip = (m.media_type ?? '').startsWith('video/');
+      const ig = igTakes(m) && ++onIg <= 10;
+      const name = `${clip ? 'Clip' : 'Photo'} ${i + 1}`;
+      return {
+        id: m.id,
+        name,
+        remove: `Remove ${name.toLowerCase()}`,
+        label: `${name}${ig ? '' : ', site only'}`,
+        src: clip ? m.poster_url : m.url,
+        clip,
+      };
+    });
   }
 
   get canRemove(): boolean {
@@ -1284,27 +1310,53 @@ export default class CapturePage extends Component<Signature> {
     this.hidden = this.hidden.filter((h) => h !== id);
   };
 
-  async #commitRemove() {
+  /** The deletes that run now: false when the server refused one. */
+  #removal: Promise<boolean> | null = null;
+
+  /** Deletes the removed shot now, with no more Undo. A publish waits for it. */
+  #commitRemove(): Promise<boolean> {
     clearTimeout(this.#undoTimer);
     const pending = this.removing;
-    if (!pending || !this.args.onRemoveMedia) return;
-    this.removing = null;
+    if (pending && this.args.onRemoveMedia) {
+      this.removing = null;
+      const removal = Promise.all([
+        this.#removal,
+        this.#remove(pending, this.args.onRemoveMedia),
+      ])
+        .then((deleted) => !deleted.includes(false))
+        .finally(() => {
+          if (this.#removal === removal) this.#removal = null;
+        });
+      this.#removal = removal;
+    }
+    return this.#removal ?? Promise.resolve(true);
+  }
+
+  async #remove(
+    { id, name }: { id: string; name: string },
+    send: (id: string) => Promise<PostResult>,
+  ) {
     const token = waiter.beginAsync();
     try {
-      this.#took(await this.args.onRemoveMedia(pending.id));
+      const result = await send(id);
+      if (result.ok) return this.#took(result);
+      // The shot is back in the post: no countdown may send it.
+      this.holdOff();
+      this.#fail(`${name} is still in the post. ${result.message}`);
+      return false;
     } finally {
       // Deleted, or refused: then the shot shows again, with the reason.
       if (!isDestroying(this))
-        this.hidden = this.hidden.filter((h) => h !== pending.id);
+        this.hidden = this.hidden.filter((h) => h !== id);
       waiter.endAsync(token);
     }
   }
 
   get counts(): string {
-    const clips = this.post.photos.filter((m) =>
+    const clips = this.kept.filter((m) =>
       (m.media_type ?? '').startsWith('video/'),
     ).length;
-    const photos = this.post.photos.length - clips;
+    const photos = this.kept.length - clips;
     const takes = this.post.narrations.length;
     return `${photos} photos · ${clips} clips · ${takes} voice ${takes === 1 ? 'take' : 'takes'}`;
   }
@@ -1487,8 +1539,21 @@ export default class CapturePage extends Component<Signature> {
         .filter((n) => BLOCKERS.includes(n) && !(n === 'title' && cafe))
         .map((n) => `a ${n}`),
       ...(this.caption.trim() ? [] : ['a caption']),
-      ...(this.post.photos.length ? [] : ['a photo']),
+      ...(this.kept.length ? [] : ['a photo']),
     ];
+  }
+
+  /** Why Publish waits for the shots: a post must not go out without one of them. */
+  get uploadNote(): string {
+    const shots = (n: number) => `${n} ${n === 1 ? 'shot' : 'shots'}`;
+    const failed = this.uploads.filter((u) => u.failed).length;
+    const them = (n: number) => (n === 1 ? 'it' : 'them');
+    if (failed)
+      return `${shots(failed)} did not upload. Go back to Shoot to try ${them(failed)} again or remove ${them(failed)}.`;
+    const n = this.uploads.length;
+    return n
+      ? `${shots(n)} ${n === 1 ? 'is' : 'are'} still uploading. You can publish when ${n === 1 ? 'it finishes' : 'they finish'}.`
+      : '';
   }
 
   get canPublish(): boolean {
@@ -1496,11 +1561,17 @@ export default class CapturePage extends Component<Signature> {
       this.post.can.publish &&
       !this.busy &&
       !this.published &&
+      !this.polishing &&
+      this.uploads.length === 0 &&
       this.missing.length === 0
     );
   }
 
   get status(): string {
+    if (this.uploadNote && !this.busy && !this.published)
+      return this.message === SAVED
+        ? `${SAVED} ${this.uploadNote}`
+        : this.uploadNote;
     if (this.message) return this.message;
     if (this.countdown !== null)
       return `Posts to Instagram and the site in ${this.countdown} s.`;
@@ -1533,11 +1604,18 @@ export default class CapturePage extends Component<Signature> {
       name,
       failed: false,
       retry: () => {
-        this.uploads = this.uploads.filter((u) => u !== item);
+        item.drop();
         this.#enqueue(name, send);
       },
+      drop: () => {
+        this.uploads = this.uploads.filter((u) => u.drop !== item.drop);
+        this.message = '';
+      },
+      dropLabel: `Remove the failed ${name.toLowerCase()}`,
     };
     this.uploads = [...this.uploads, item];
+    // A shot that comes in during the countdown: Joe must see it before the post goes out.
+    if (this.countdown !== null) this.holdOff();
     this.#queue = this.#queue.then(async () => {
       const result = await send().catch((error: unknown): PostResult => ({
         ok: false,
@@ -1684,7 +1762,7 @@ export default class CapturePage extends Component<Signature> {
   saveText = async () => {
     this.message = '';
     if (this.#took(await this.args.onSave(this.#textFields())))
-      this.message = 'Saved.';
+      this.message = SAVED;
   };
 
   publish = async () => {
@@ -1696,13 +1774,28 @@ export default class CapturePage extends Component<Signature> {
     }
   };
 
-  async #publish() {
-    this.stopCountdown();
-    this.busy = true;
-    this.message = 'Saving…';
+  /** Saves the text and the deletes. True when the post on the server is the one that shows here. */
+  async #saveAll(): Promise<boolean> {
     const fields = this.#textFields();
     this.caption = fields.caption ?? this.caption;
-    if (!this.#took(await this.args.onSave(fields))) {
+    const seen = this.kept.map((m) => m.id);
+    if (!(await this.#commitRemove())) return false;
+    if (!this.#took(await this.args.onSave(fields))) return false;
+    // An upload can reach the server when its answer does not reach the page.
+    if (this.kept.every((m) => seen.includes(m.id)) && !this.uploads.length)
+      return true;
+    this.#fail(
+      'The post has a shot that did not show here. Look at it, then publish.',
+    );
+    return false;
+  }
+
+  async #publish() {
+    this.stopCountdown();
+    if (!this.canPublish) return;
+    this.busy = true;
+    this.message = 'Saving…';
+    if (!(await this.#saveAll())) {
       this.busy = false;
       return;
     }
@@ -1742,9 +1835,7 @@ export default class CapturePage extends Component<Signature> {
     const at = new Date(this.laterAt);
     if (!this.args.onSchedule || Number.isNaN(at.getTime())) return;
     this.message = '';
-    const fields = this.#textFields();
-    this.caption = fields.caption ?? this.caption;
-    if (!this.#took(await this.args.onSave(fields))) return;
+    if (!(await this.#saveAll())) return;
     if (this.#took(await this.args.onSchedule(at.toISOString())))
       this.choosingTime = false;
   };
@@ -1912,7 +2003,7 @@ export default class CapturePage extends Component<Signature> {
               {{/each}}
               {{#each this.uploads as |u|}}
                 <li
-                  class="capture-pending"
+                  class="capture-pending {{if u.failed 'has-failed'}}"
                   aria-label="{{u.name}}, {{if
                     u.failed
                     'upload failed'
@@ -1925,6 +2016,16 @@ export default class CapturePage extends Component<Signature> {
                       class="capture-retry"
                       {{on "click" u.retry}}
                     ><Icon @icon={{RefreshCw}} />Retry</button>
+                    <button
+                      type="button"
+                      class="capture-remove"
+                      aria-label={{u.dropLabel}}
+                      {{on "click" u.drop}}
+                    ><svg
+                        class="capture-remove-mark"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      ><path d="M6 6l12 12M18 6 6 18" /></svg></button>
                   {{else}}
                     <span>…</span>
                   {{/if}}
@@ -2674,7 +2775,7 @@ export default class CapturePage extends Component<Signature> {
               {{/if}}
             </article>
 
-            <div class="capture-edit">
+            <div class="capture-edit" {{this.holdOffInside}}>
               <p class="capture-rated">{{this.rated}}</p>
               <Dictate @onSpeech={{this.speech}}>
                 <span class="dictate-box"><textarea

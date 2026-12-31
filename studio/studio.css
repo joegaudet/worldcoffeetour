@@ -1993,6 +1993,25 @@ html:has(.capture) body {
   cursor: pointer;
 }
 
+/* A failed upload has two buttons, side by side: Retry, and Remove. */
+.capture-strip li.has-failed {
+  inline-size: auto;
+}
+
+.has-failed .capture-retry {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  block-size: 100%;
+  padding-inline: 0.75rem 0.25rem;
+}
+
+.has-failed .capture-remove {
+  position: static;
+  align-items: center;
+  justify-content: center;
+}
+
 .capture-remove-mark {
   box-sizing: border-box;
   inline-size: 1.35rem;
@@ -2576,6 +2595,11 @@ button.capture-phase {
 /* A step that is locked: its tab is dim, and a tap shows what the step still needs. */
 [data-jn-rail-tab][data-locked] {
   opacity: 0.32;
+}
+
+/* The main action of the rail, when it is off: Publish waits for the shots. */
+[data-jn-rail-action]:disabled {
+  opacity: 0.45;
 }
 
 /* The toast of the capture: a hint (gold) or an error. The bar at its end shows the time left. */
@@ -4060,6 +4084,11 @@ button.capture-phase {
   background: rgb(0 0 0 / 55%);
   backdrop-filter: blur(8px);
   translate: -50% 0;
+}
+
+/* The tray opens over the zoom buttons: they must not cover "Add from the library". */
+.viewfinder-tray ~ .zoom-stops {
+  display: none;
 }
 
 .zoom-stop {

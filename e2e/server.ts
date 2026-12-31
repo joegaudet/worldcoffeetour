@@ -4,7 +4,7 @@
 // file with Vite, as the reader pages and the Markdown of the server need it.
 import type { Narrator } from '../server/narrate';
 import { memoryPosts, type PostRow } from '../server/posts-store';
-import { ASKED, TOLD } from './constants';
+import { ASKED, COMPLETE, TOLD } from './constants';
 import { scriptedInterviewer } from './interview';
 import { serveSite } from './site';
 import { COMMENTS, STOPS, SUGGESTIONS } from './tour-seed';
@@ -31,7 +31,7 @@ const rows: PostRow[] = Array.from({ length: 40 }, (_, i) => {
     city: CITIES[i % CITIES.length]!,
     country: 'Canada',
     // These posts have one photo: a capture of them can open the Talk step.
-    photos: ['p1', ASKED, TOLD].includes(`p${i + 1}`) ? 1 : 0,
+    photos: ['p1', ASKED, TOLD, COMPLETE].includes(`p${i + 1}`) ? 1 : 0,
     cover: null,
     hasStory: false,
     pinned: true,
@@ -39,18 +39,21 @@ const rows: PostRow[] = Array.from({ length: 40 }, (_, i) => {
 });
 
 const posts = memoryPosts(rows);
-// A voice take: the copy needs the words of Joe.
-const take = await posts.addNarration(TOLD, {
-  url: 'https://blob.example/take.m4a',
-  media_type: 'audio/mp4',
-  duration_seconds: 24,
-});
-await posts.setTranscript(
-  TOLD,
-  take!.narrations[0]!.id,
-  'I had the pour over and it was sweet.',
-  'transcribed',
-);
+// A voice take: the copy needs the words of Joe, and so does the Post step.
+for (const id of [TOLD, COMPLETE]) {
+  const take = await posts.addNarration(id, {
+    url: 'https://blob.example/take.m4a',
+    media_type: 'audio/mp4',
+    duration_seconds: 24,
+  });
+  await posts.setTranscript(
+    id,
+    take!.narrations[0]!.id,
+    'I had the pour over and it was sweet.',
+    'transcribed',
+  );
+}
+await posts.update(COMPLETE, { rating: '4' });
 
 const narrator: Narrator = {
   transcribe: () => Promise.resolve('I had the pour over and it was sweet.'),
