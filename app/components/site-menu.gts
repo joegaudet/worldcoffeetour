@@ -5,6 +5,7 @@ import { service } from '@ember/service';
 import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import { modifier } from 'ember-modifier';
+import Glyph from './glyph';
 import type PaletteService from 'worldcoffeetour/services/palette';
 import type ThemeService from 'worldcoffeetour/services/theme';
 
@@ -63,38 +64,37 @@ export default class SiteMenu extends Component {
         class="theme-btn menu-btn"
         type="button"
         aria-label="Menu"
-        aria-haspopup="menu"
         aria-expanded={{if this.open "true" "false"}}
         aria-controls="site-menu-list"
         {{on "click" this.toggle}}
-      ><span aria-hidden="true">☰</span></button>
+      ><Glyph @name="menu" /></button>
       {{#if this.open}}
-        <div class="site-menu-list" id="site-menu-list" role="menu">
+        <div class="site-menu-list" id="site-menu-list">
           <LinkTo
+            data-testid="site-menu-item"
             @route="index"
-            role="menuitem"
             {{on "click" this.close}}
           >Tour</LinkTo>
           <LinkTo
+            data-testid="site-menu-item"
             @route="about"
-            role="menuitem"
             {{on "click" this.close}}
           >About</LinkTo>
           <button
             type="button"
-            role="menuitem"
+            data-testid="site-menu-item"
             {{on "click" this.suggest}}
           >Suggest a cafe</button>
           <a
             href="https://www.instagram.com/joegaudet/"
             target="_blank"
             rel="noopener noreferrer"
-            role="menuitem"
+            data-testid="site-menu-item"
             {{on "click" this.close}}
           >Instagram ↗</a>
           <button
             type="button"
-            role="menuitem"
+            data-testid="site-menu-item"
             {{on "click" this.switchTheme}}
           >{{this.themeItem}}</button>
         </div>

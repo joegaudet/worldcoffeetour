@@ -479,7 +479,7 @@ export default class CaptureCamera extends Component<Signature> {
         <div class="viewfinder-off">
           <p>{{if
               this.isBlocked
-              "The camera is blocked. Allow it in the settings of the browser, or choose files."
+              "Allow the camera in your browser settings, or choose files."
               "The camera is off."
             }}</p>
           <button

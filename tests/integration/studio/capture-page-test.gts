@@ -627,8 +627,8 @@ module('Integration | Studio | capture page', function (hooks) {
     await page.polish();
     await settled();
     await page.edits.should.deep.equal([
-      'Um, so this place → This place Keep',
-      'Pace Coffee → @pacecoffeecl Keep',
+      'Um, so this place → This place Undo',
+      'Pace Coffee → @pacecoffeecl Undo',
     ]);
     await page.notes.should.deep.equal(['"right on the corner" is plain.']);
     await page.reject(2);
@@ -640,7 +640,7 @@ module('Integration | Studio | capture page', function (hooks) {
     );
   });
 
-  test('"Save the text" saves the caption, the story, the rating and a title from the cafe', async function (assert) {
+  test('"Save draft" saves the caption, the story, the rating and a title from the cafe', async function (assert) {
     const saved: Partial<PostFields>[] = [];
     // With no right to publish, the Post step starts no countdown.
     const p = {
@@ -783,7 +783,7 @@ module('Integration | Studio | capture page', function (hooks) {
     const page = new StudioCaptureHarness(ember());
     await page.step('Post');
     await page.canPublish.should.equal(false);
-    await page.status.should.equal('Before you publish, add: rating.');
+    await page.status.should.equal('Before you publish, add a rating.');
   });
 
   test('a user without the publish right cannot publish or post later', async function () {
@@ -886,7 +886,7 @@ module('Integration | Studio | capture page', function (hooks) {
       'publish',
     ]);
   });
-  test('the Post step has one group: Publish, Post later, Save the text and Delete', async function (assert) {
+  test('the Post step has one group: Publish, Post later, Save draft and Delete', async function (assert) {
     let deleted = 0;
     const remove = () => {
       deleted += 1;
@@ -919,9 +919,9 @@ module('Integration | Studio | capture page', function (hooks) {
     const page = new StudioCaptureHarness(ember());
     await page.step('Post');
     await page.postActions.should.deep.equal([
-      'Publish to both',
+      'Publish to Instagram and the site',
       'Post later',
-      'Save the text',
+      'Save draft',
       'Delete',
     ]);
     await page.deletePost();
@@ -1035,7 +1035,7 @@ module('Integration | Studio | capture page', function (hooks) {
     );
     const page = new StudioCaptureHarness(ember());
     await page.step('Post');
-    await page.status.should.equal('Posting to Instagram and WCT in 5 s.');
+    await page.status.should.equal('Posts to Instagram and the site in 5 s.');
     await page.wait();
     await page.status.should.equal(
       'Ready to publish. You cannot undo an Instagram post.',
@@ -1284,7 +1284,7 @@ module('Integration | Studio | capture page', function (hooks) {
       new Date('2030-06-01T09:00').toISOString(),
     );
     assert.strictEqual(published, 0, 'no post now');
-    await page.status.should.match(/^Goes out after /);
+    await page.status.should.match(/^Goes out within 15 minutes of /);
     await page.cancelLater();
     await settled();
     assert.strictEqual(current.publish_at, null);
@@ -1584,7 +1584,7 @@ module('Integration | Studio | capture page', function (hooks) {
       await page.currentStep.should.equal('Shoot');
       assert.strictEqual(
         await page.lockNote(),
-        'To post, add a photo or a clip, a rating, a voice take, a caption.',
+        'To post, add a photo or a clip, a rating, a voice take and a caption.',
       );
     });
 
@@ -1657,13 +1657,13 @@ module('Integration | Studio | capture page', function (hooks) {
       await page.currentStep.should.equal('Post');
       assert.deepEqual(await page.rail(), [
         'Back',
-        'Publish to both',
+        'Publish to Instagram and the site',
         'Shoot',
         'Talk',
         'Post',
       ]);
       assert.strictEqual(await page.railStep(), 'Post');
-      await page.pressRail('Publish to both');
+      await page.pressRail('Publish to Instagram and the site');
       assert.strictEqual(did.publish, 1);
     });
 
@@ -1671,7 +1671,7 @@ module('Integration | Studio | capture page', function (hooks) {
       await renderInShell(this.owner, post({ caption: 'On point' }));
       const page = capture();
       await page.railTab('Post');
-      assert.false(await page.railCan('Publish to both'));
+      assert.false(await page.railCan('Publish to Instagram and the site'));
     });
 
     test('a tab of the rail goes back to a step before', async function () {

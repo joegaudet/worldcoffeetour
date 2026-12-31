@@ -4,7 +4,7 @@
 import { upload } from '@vercel/blob/client';
 import { SkipCache } from '@warp-drive/core/types/request';
 import type Store from '../app/services/store';
-import { api } from '../app/utils/api';
+import { api, serverError } from '../app/utils/api';
 import { baseType, type UploadKind } from '../server/photo-rules';
 import { safeName, uploadOptions } from './upload-options';
 
@@ -56,7 +56,7 @@ export async function uploadFile(
   }
   const form = signed.data;
   if (signed.status !== 200 || !form?.fields)
-    throw new Error(form?.error ?? `The server answered ${signed.status}.`);
+    throw new Error(form?.error ?? serverError(signed.status));
   const body = new FormData();
   for (const [key, value] of Object.entries(form.fields))
     body.append(key, value);
@@ -80,7 +80,7 @@ export async function uploadFile(
       if (!failed.isRequestError) return form.file;
       const status = failed.status ?? 0;
       if ((status !== 503 && status !== 429) || attempt === 3)
-        throw new Error(`The bucket refused the file (${status}).`);
+        throw new Error(`The upload failed (${status}). Try again.`);
       await new Promise((done) => setTimeout(done, 500 * 2 ** attempt));
     }
   }

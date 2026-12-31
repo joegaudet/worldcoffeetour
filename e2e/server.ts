@@ -1,21 +1,15 @@
-// The studio for the Playwright tests: the real server and the built assets, with stores in
-// memory. No database, no Instagram, no AI: the Interviewer of one draft has a script. A bearer
-// token signs in.
-import './raw-md.cjs';
-import { serve } from '@hono/node-server';
-import { serveStatic } from '@hono/node-server/serve-static';
-import type { ProviderChunk } from '@foreman-ts/protocol';
-import { Hono } from 'hono';
-import { createServer } from '../server/app';
-import { memoryStore } from '../server/community-store';
-import { createInterviewer } from '../server/interviewer';
+// The site of the Playwright tests (site.ts), with forty posts in the studio and six stops on the
+// reader pages. The Interviewer of two drafts (`ASKED`, `TOLD`) has a script
+// (interview.ts). `pnpm test:e2e` bundles this
+// file with Vite, as the reader pages and the Markdown of the server need it.
+import type { Narrator } from '../server/narrate';
 import { memoryPosts, type PostRow } from '../server/posts-store';
+import { ASKED, TOLD } from './constants';
+import { scriptedInterviewer } from './interview';
+import { serveSite } from './site';
+import { COMMENTS, STOPS, SUGGESTIONS } from './tour-seed';
 
-export const TOKEN = 'e2e-token';
 const PORT = Number(process.env['E2E_PORT'] ?? 8798);
-
-/** The draft that has an Interviewer. The other drafts have none, as on a host with no model. */
-export const ASKED = 'p4';
 
 const CITIES = ['Toronto', 'Mexico City', 'Lisbon', 'Tokyo'];
 /** Forty posts: each third one is a draft that still needs something. The cafes come from them. */
@@ -36,8 +30,8 @@ const rows: PostRow[] = Array.from({ length: 40 }, (_, i) => {
         : `Cafe ${i + 1}`,
     city: CITIES[i % CITIES.length]!,
     country: 'Canada',
-    // The first post has one photo: a capture of it can open the Talk step.
-    photos: i === 0 || `p${i + 1}` === ASKED ? 1 : 0,
+    // These posts have one photo: a capture of them can open the Talk step.
+    photos: ['p1', ASKED, TOLD].includes(`p${i + 1}`) ? 1 : 0,
     cover: null,
     hasStory: false,
     pinned: true,
@@ -45,86 +39,83 @@ const rows: PostRow[] = Array.from({ length: 40 }, (_, i) => {
 });
 
 const posts = memoryPosts(rows);
+// A voice take: the copy needs the words of Joe.
+const take = await posts.addNarration(TOLD, {
+  url: 'https://blob.example/take.m4a',
+  media_type: 'audio/mp4',
+  duration_seconds: 24,
+});
+await posts.setTranscript(
+  TOLD,
+  take!.narrations[0]!.id,
+  'I had the pour over and it was sweet.',
+  'transcribed',
+);
 
-/** One long question: the Ask view must scroll on the closed Duo. */
-const QUESTION = {
-  photoId: `${ASKED}-photo-1`,
-  question: 'Is this stop a cafe?',
-  why: 'The photo shows closet doors and a bed, not a cafe. The narration says "not really a cafe" and talks only about button spacing. The record has no name, place or drink, so the reader cannot tell where this stop is.',
-  options: [
-    'A cafe, I just have not got to the coffee yet',
-    'This is a test capture, not a real stop',
-    'My own room, not a cafe',
-    'Somewhere else, I will say it in my own words',
-    'A hotel room, and the coffee comes from the lobby',
-    'I do not know yet, ask me again after the coffee',
-  ],
-  kind: 'like',
+const narrator: Narrator = {
+  transcribe: () => Promise.resolve('I had the pour over and it was sweet.'),
+  polish: ({ likes = [], direction }) =>
+    Promise.resolve({
+      caption: direction
+        ? 'Sweet pour over.'
+        : 'I had the pour over and it was sweet.',
+      story: likes.map((like) => like.text).join(' '),
+      edits: [],
+      tone: { sounds_like_joe: true, notes: [] },
+    }),
 };
 
-let calls = 0;
-const interviewer = createInterviewer({
+const interviewer = scriptedInterviewer({
   posts,
-  secret: 'secret',
-  readPhoto: () => Promise.resolve(null),
-  // The script: a question, then a short answer after the result of the tool.
-  provider: {
-    name: 'script',
-    stream(request) {
-      const asked = JSON.stringify(request.messages.at(-1) ?? '').includes(
-        'tool-result',
-      );
-      const chunks: ProviderChunk[] = asked
-        ? [
-            { type: 'text-delta', text: 'ok' },
-            { type: 'finish', reason: 'stop' },
-          ]
-        : [
-            {
-              type: 'tool-call',
-              id: `ask-${++calls}`,
-              name: 'ask',
-              arguments: QUESTION,
-            },
-            { type: 'finish', reason: 'tool-use' },
-          ];
-      return (async function* () {
-        await Promise.resolve();
-        yield* chunks;
-      })();
+  narrator,
+  // The turn of Claude goes on after its question shows, as with a model.
+  delay: 250,
+  questions: [
+    // Two long questions: the Ask view must scroll on the closed Duo.
+    {
+      question: 'Is this stop a cafe?',
+      why: 'The photo shows closet doors and a bed, not a cafe. The narration says "not really a cafe" and talks only about button spacing. The record has no name, place or drink, so the reader cannot tell where this stop is.',
+      options: [
+        'A cafe, I just have not got to the coffee yet',
+        'This is a test capture, not a real stop',
+        'My own room, not a cafe',
+        'Somewhere else, I will say it in my own words',
+        'A hotel room, and the coffee comes from the lobby',
+        'I do not know yet, ask me again after the coffee',
+      ],
     },
-  },
+    {
+      question: 'Who made the coffee?',
+      why: 'The photo shows a cup on a small table beside a lamp and a book, and the talk names nobody. A reader wants to know if a barista made it, or if it came from a machine in the lobby, as the two are not the same stop.',
+      options: [
+        'The barista',
+        'I made it with the kettle in the room',
+        'The machine in the lobby',
+        'A friend who lives here made it for me',
+        'I will say it in my own words',
+      ],
+    },
+    {
+      question: 'Would you go back?',
+      why: 'The talk does not say it.',
+      options: ['Yes', 'No'],
+    },
+  ],
 });
 
-const studio = createServer({
+await serveSite({
+  port: PORT,
+  stops: STOPS,
+  posts,
+  comments: COMMENTS,
+  suggestions: SUGGESTIONS,
+  narrator,
+  // The other drafts have no Interviewer, as on a host with no model.
   interviewer: {
     ...interviewer,
     open: (post, user) =>
-      post === ASKED
+      post === ASKED || post === TOLD
         ? interviewer.open(post, user)
         : Promise.reject(new Error('This draft has no Interviewer.')),
   },
-
-  render: () =>
-    Promise.reject(new Error('The test server has no reader pages.')),
-  env: {
-    STUDIO_PASSWORD: 'pw',
-    STUDIO_API_TOKEN: TOKEN,
-    IP_HASH_SALT: 'salt',
-    STUDIO_SESSION_SECRET: 'secret',
-  },
-  repo: { loadTour: () => Promise.resolve([]) },
-  store: memoryStore(),
-  posts,
-  assets: {
-    styles: ['/scribe-palette.css', '/app.css'],
-    scripts: ['/islands/client.js'],
-  },
 });
-
-const app = new Hono();
-app.use('/*', serveStatic({ root: '.vercel/output/static' }));
-app.route('/', studio);
-serve({ fetch: app.fetch, port: PORT }, () =>
-  console.log(`The test studio is on ${PORT}.`),
-);

@@ -92,7 +92,7 @@ const ACTIONS: Record<
   archived: [{ label: 'Restore as draft', to: 'draft', icon: Undo2 }],
 };
 const DONE: Record<PostStatus, string> = {
-  draft: 'Moved to the drafts.',
+  draft: 'Back in drafts.',
   published: 'Published.',
   archived: 'Archived.',
 };
@@ -103,7 +103,7 @@ type Model = Record<string, unknown>;
 
 const isPublish = (to: PostStatus) => to === 'published';
 const NARROW = '(max-width: 640px)';
-const LEAVE = 'This post has changes that are not saved. Leave the page?';
+const LEAVE = 'You have unsaved changes. Leave without saving?';
 
 /** The form model of a post: the fields of app/schema/post.json. */
 const modelOf = (post: StudioPostDetail): Model => ({
@@ -146,11 +146,11 @@ export function fieldsOf(model: Model): PostFields {
 export default class PostPage extends Component<Signature> {
   @service declare router: RouterService;
   @service('studio-crumbs') declare crumbs: StudioCrumbsService;
-  @tracked narrow =
-    typeof matchMedia !== 'undefined' && matchMedia(NARROW).matches;
+  readonly #width = matchMedia(NARROW);
+  @tracked narrow = this.#width.matches;
   @tracked post: StudioPostDetail;
   /** The state of the Formwright form: it knows if a field changed since the last save. */
-  form: { state: { isDirty: boolean } } | undefined;
+  form: { state: { isDirty: boolean; model: Model } } | undefined;
   @tracked model: Model;
   @tracked message = '';
   @tracked busy = false;
@@ -168,9 +168,16 @@ export default class PostPage extends Component<Signature> {
       if (this.dirty && !transition.isAborted && !window.confirm(LEAVE))
         transition.abort();
     };
+    // A fold or a turn of the phone changes the width. The review would close the form, so a form
+    // with changes stays.
+    const width = () => {
+      if (!this.dirty) this.narrow = this.#width.matches;
+    };
+    this.#width.addEventListener('change', width);
     window.addEventListener('beforeunload', unload);
     this.router.on('routeWillChange', routeChange);
     registerDestructor(this, () => {
+      this.#width.removeEventListener('change', width);
       window.removeEventListener('beforeunload', unload);
       this.router.off('routeWillChange', routeChange);
     });
@@ -225,7 +232,7 @@ export default class PostPage extends Component<Signature> {
     this.args.onSpeech?.(take) ??
     Promise.resolve({
       ok: false,
-      message: 'The narration is not set up on this server.',
+      message: 'Dictation is off on this server.',
     });
 
   toReview = () => {
@@ -328,10 +335,7 @@ export default class PostPage extends Component<Signature> {
   };
 
   pickCafe = (id: string | null) =>
-    this.#apply(
-      this.args.onCafe(id),
-      id ? 'The post has a new cafe.' : 'The post has no cafe now.',
-    );
+    this.#apply(this.args.onCafe(id), id ? 'Cafe saved.' : 'Cafe removed.');
 
   newCafe = (name: string) =>
     this.#apply(
@@ -340,7 +344,7 @@ export default class PostPage extends Component<Signature> {
     );
 
   orderPhotos = (ids: string[]) =>
-    this.#apply(this.args.onPhotoOrder(ids), 'The photos have a new order.');
+    this.#apply(this.args.onPhotoOrder(ids), 'New order saved.');
 
   captionPhoto = (id: string, caption: string) =>
     this.#apply(this.args.onPhotoCaption(id, caption), 'Caption saved.');
@@ -403,8 +407,14 @@ export default class PostPage extends Component<Signature> {
 
   change = async (to: PostStatus) => {
     this.confirming = false;
+    // The answer to a new status fills the form again, so the changes go to the server first.
+    const changes = this.dirty ? fieldsOf(this.form!.state.model) : null;
     this.busy = true;
     try {
+      if (changes) {
+        const saved = await this.args.onSave(changes);
+        if (!saved.ok) return this.#show(saved, '');
+      }
       this.#show(await this.args.onStatus(to), DONE[to]);
     } finally {
       this.busy = false;
@@ -432,7 +442,7 @@ export default class PostPage extends Component<Signature> {
               href={{this.siteUrl}}
               target="_blank"
               rel="noopener noreferrer"
-            >View on the site <Icon @icon={{ExternalLink}} /></a>
+            ><Icon @icon={{ExternalLink}} />View on the site</a>
           {{/if}}
         </p>
         <h1 class="display">{{this.post.title}}</h1>
@@ -496,7 +506,7 @@ export default class PostPage extends Component<Signature> {
                 href={{this.siteUrl}}
                 target="_blank"
                 rel="noopener noreferrer"
-              >View on the site <Icon @icon={{ExternalLink}} /></a>
+              ><Icon @icon={{ExternalLink}} />View on the site</a>
             {{/if}}
           </p>
           <ul class="studio-needs" data-testid="post-needs" aria-label="Needs">
@@ -537,8 +547,8 @@ export default class PostPage extends Component<Signature> {
               read this post. Only its author or an owner can change it.</p>
           {{/unless}}
           {{#if this.blocked}}
-            <p class="muted studio-hint">To publish, give the post a title, a
-              rating, and a cafe with a pin, a city, a country and a continent.</p>
+            <p class="muted studio-hint">To publish, add a title, a rating, and
+              a cafe with a pin, a city, a country and a continent.</p>
           {{/if}}
           <p role="status" class="studio-message">{{this.message}}</p>
         </header>

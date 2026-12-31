@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { CLOSED_DUO, OPEN_DUO, PHONE, expect, openStudio, test } from './duo';
+import {
+  CLOSED_DUO,
+  OPEN_DUO,
+  PHONE,
+  expect,
+  foldTo,
+  openStudio,
+  test,
+} from './duo';
 
 // The test user signs in with the API token: it cannot read the comments, so it has no Comments tab.
 // It cannot read the users, so its menu has no Users row.
@@ -216,7 +224,7 @@ test.describe('the studio on the closed iPhone Duo', () => {
     expect(await studio.menu.user()).toBe('studio Studio');
     expect(await studio.menu.rows()).toEqual([
       'Check Instagram',
-      'The tour',
+      'View the site',
       'Passkeys',
       'Sign out',
     ]);
@@ -392,6 +400,25 @@ test.describe('the studio on the open iPhone Duo', () => {
     await studio.post.toReview();
     await expect.poll(() => studio.post.isReview()).toBe(true);
   });
+
+  for (const { page: name, path, field } of [
+    { page: 'post', path: '/studio/posts/p26?edit=form', field: 'Caption' },
+    { page: 'cafe', path: '/studio/cafes/cafe-2', field: 'Name' },
+  ])
+    test(`Given a ${name} with a change that is not saved, When I fold the phone and open it, Then the change is still there`, async ({
+      page,
+    }) => {
+      await openStudio(page, OPEN_DUO, path);
+      const box = page.getByRole('textbox', { name: field, exact: true });
+      await box.fill('Not saved yet');
+      await foldTo(page, CLOSED_DUO);
+      await expect(page.locator('.studio-split')).toHaveCount(0);
+      await expect(box).toHaveValue('Not saved yet');
+      await foldTo(page, OPEN_DUO);
+      await expect(page.locator('.studio-split')).toHaveCount(1);
+      await expect(box).toHaveValue('Not saved yet');
+    });
+
   test('Given the Posts page, When the list is at rest and then scrolls, Then the title stays at the top with full contrast, and the list fades under it only after the scroll', async ({
     page,
   }) => {

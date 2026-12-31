@@ -70,6 +70,12 @@ function setup({
       Promise.resolve(
         new Set(ids.filter((id) => recorded.some((r) => r.id === id))),
       ),
+    posted: (postId) => {
+      const found = recorded.find((r) => r.postId === postId);
+      return Promise.resolve(
+        found ? { media: found.id, permalink: null } : null,
+      );
+    },
     record: (media, postId) => {
       if (recordFails-- > 0) return Promise.reject(new Error('Neon down'));
       recorded.push({ id: media.id, postId });
@@ -439,8 +445,10 @@ describe('publish to Instagram and the site', () => {
 
   async function publish(send: ReturnType<typeof setup>['send']) {
     let res = await send('POST', '/posts/p/publish');
-    for (let i = 0; i < 10 && res.status === 202; i++)
+    for (let i = 0; i < 50 && res.status === 202; i++) {
+      await new Promise((r) => setTimeout(r, 1));
       res = await send('POST', '/posts/p/publish');
+    }
     return res;
   }
 
@@ -460,6 +468,145 @@ describe('publish to Instagram and the site', () => {
     await publish(send);
     expect(recorded).toHaveLength(1);
     expect(recorded[0]!.postId).toBe('p');
+  });
+
+  it('does not post an imported post again: the sync ledger knows it, and its old caption is fine', async () => {
+    const call = vi.fn(finished);
+    const { send, posts, recorded } = await ready({}, call);
+    recorded.push({ id: 'from-instagram', postId: 'p' });
+    await posts.update('p', { caption: 'A hidden gem' });
+    const res = await send('POST', '/posts/p/publish');
+    expect(res.status).toBe(200);
+    expect(call).not.toHaveBeenCalled();
+    expect(await posts.get('p')).toMatchObject({
+      status: 'published',
+      instagram: { media: 'from-instagram' },
+    });
+  });
+
+  it('two publishes at the same time make one Instagram post', async () => {
+    const slow: IgCall = async (tool, args) => {
+      await new Promise((r) => setTimeout(r, 1));
+      return finished(tool, args);
+    };
+    const call = vi.fn(slow);
+    const { send } = await ready({}, call);
+    const answers = await Promise.all([publish(send), publish(send)]);
+    expect(answers.map((r) => r.status)).toEqual([200, 200]);
+    const count = (tool: string) =>
+      call.mock.calls.filter(([t]) => t === tool).length;
+    expect(count('INSTAGRAM_POST_IG_USER_MEDIA')).toBe(2);
+    expect(count('INSTAGRAM_CREATE_CAROUSEL_CONTAINER')).toBe(1);
+    expect(count('INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH')).toBe(1);
+  });
+
+  it('does not publish again after a lost answer: Instagram can still be at work', async () => {
+    const call = vi.fn<IgCall>((tool, args) =>
+      tool === 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH'
+        ? Promise.reject(new Error('The operation timed out.'))
+        : finished(tool, args),
+    );
+    const { send } = await ready({}, call);
+    const lost = await publish(send);
+    expect(lost.status).toBe(502);
+    expect(await lost.json()).toMatchObject({
+      error: expect.stringContaining('10 minutes') as string,
+    });
+    expect((await send('POST', '/posts/p/publish')).status).toBe(202);
+    expect(
+      call.mock.calls.filter(
+        ([t]) => t === 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the claim after a lost answer, also when the database fails then', async () => {
+    let lost = false;
+    const call = vi.fn<IgCall>((tool, args) => {
+      if (tool !== 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH')
+        return finished(tool, args);
+      lost = true;
+      return Promise.reject(new Error('The operation timed out.'));
+    });
+    const { send, posts } = await ready({}, call);
+    const save = posts.setInstagram.bind(posts);
+    posts.setInstagram = (id, ig) =>
+      lost ? Promise.reject(new Error('database down')) : save(id, ig);
+    await publish(send);
+    expect((await send('POST', '/posts/p/publish')).status).toBe(202);
+    expect(
+      call.mock.calls.filter(
+        ([t]) => t === 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('publishes the words of now: an edit after a failure makes the containers again', async () => {
+    let down = true;
+    const call = vi.fn<IgCall>((tool, args) =>
+      down && tool === 'INSTAGRAM_GET_POST_STATUS'
+        ? Promise.reject(new Error('down'))
+        : finished(tool, args),
+    );
+    const { send } = await ready({}, call);
+    await send('POST', '/posts/p/publish');
+    down = false;
+    await send('POST', '/posts/p/publish');
+    await send('PATCH', '/posts/p', { caption: 'New words #worldcoffeetour' });
+    expect((await publish(send)).status).toBe(200);
+    const parents = call.mock.calls.filter(
+      ([t]) => t === 'INSTAGRAM_CREATE_CAROUSEL_CONTAINER',
+    );
+    expect(parents.at(-1)![1]['caption']).toBe('New words #worldcoffeetour');
+  });
+
+  it('publishes the order of now: a new order after a failure makes the slides again', async () => {
+    let down = true;
+    const call = vi.fn<IgCall>((tool, args) =>
+      down && tool === 'INSTAGRAM_GET_POST_STATUS'
+        ? Promise.reject(new Error('down'))
+        : finished(tool, args),
+    );
+    const { send, posts } = await ready({}, call);
+    await send('POST', '/posts/p/publish');
+    await send('POST', '/posts/p/publish');
+    down = false;
+    const photos = (await posts.get('p'))!.photos.toReversed();
+    await send('PATCH', '/posts/p/photos', { order: photos.map((p) => p.id) });
+    expect((await publish(send)).status).toBe(200);
+    const slides = call.mock.calls
+      .filter(([t]) => t === 'INSTAGRAM_POST_IG_USER_MEDIA')
+      .map(([, args]) => args['image_url']);
+    expect(slides.slice(-photos.length)).toEqual(photos.map((p) => p.url));
+  });
+
+  it('an archive while Instagram works stops the publish', async () => {
+    const archive: { now?: () => Promise<unknown> } = {};
+    const call = vi.fn<IgCall>(async (tool, args) => {
+      if (
+        tool === 'INSTAGRAM_GET_POST_STATUS' &&
+        String(args['creation_id']).startsWith('c-35')
+      )
+        await archive.now?.();
+      return finished(tool, args);
+    });
+    const { send, posts } = await ready({}, call);
+    archive.now = () => posts.setStatus('p', 'archived');
+    expect((await publish(send)).status).toBe(409);
+    expect((await posts.get('p'))!.status).toBe('archived');
+    expect(call.mock.calls.map(([t]) => t)).not.toContain(
+      'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH',
+    );
+  });
+
+  it('gives the claim back after a failure, so the next try works at once', async () => {
+    let down = true;
+    const { send } = await ready({}, (tool, args) =>
+      down ? Promise.reject(new Error('down')) : finished(tool, args),
+    );
+    expect((await send('POST', '/posts/p/publish')).status).toBe(502);
+    down = false;
+    expect((await publish(send)).status).toBe(200);
   });
 
   it('checks the site blockers before any Instagram call', async () => {
@@ -565,6 +712,60 @@ describe('publish later', () => {
     expect(post.status).toBe('published');
     expect(post.publish_at).toBeNull();
     expect(post.instagram.permalink).toBe('https://www.instagram.com/p/abc/');
+  });
+
+  it('a change of the status takes the time off: an old time never publishes a draft again', async () => {
+    const { send, posts, publisher } = await ready();
+    await send('PUT', '/posts/p/schedule', { at });
+    for (const to of ['published', 'draft'])
+      expect((await send('POST', '/posts/p/status', { to })).status).toBe(200);
+    expect((await posts.get('p'))!.publish_at).toBeNull();
+    const result = await publishDue(
+      { posts, publisher },
+      { now: new Date('2026-12-10T18:05:00Z'), pause: noPause },
+    );
+    expect(result).toEqual({ published: [], failed: [], waiting: [] });
+    expect((await posts.get('p'))!.status).toBe('draft');
+  });
+
+  it('the runner stops when the time is taken off while Instagram works', async () => {
+    const call = vi.fn(finished);
+    const { send, posts, publisher } = await ready({}, call);
+    await send('PUT', '/posts/p/schedule', { at });
+    const result = await publishDue(
+      { posts, publisher },
+      {
+        now: new Date('2026-12-10T18:05:00Z'),
+        pause: async () => {
+          await send('PUT', '/posts/p/schedule', { at: null });
+        },
+      },
+    );
+    expect(result).toEqual({ published: [], failed: [], waiting: [] });
+    expect((await posts.get('p'))!.status).toBe('draft');
+    expect(call.mock.calls.map(([tool]) => tool)).not.toContain(
+      'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH',
+    );
+  });
+
+  it('the runner stops when the time is taken off in the middle of a step', async () => {
+    const cancel: { now?: () => Promise<unknown> } = {};
+    const call = vi.fn<IgCall>(async (tool, args) => {
+      if (tool === 'INSTAGRAM_GET_POST_STATUS') await cancel.now?.();
+      return finished(tool, args);
+    });
+    const { send, posts, publisher } = await ready({}, call);
+    await send('PUT', '/posts/p/schedule', { at });
+    cancel.now = () => posts.schedule('p', null);
+    const result = await publishDue(
+      { posts, publisher },
+      { now: new Date('2026-12-10T18:05:00Z'), pause: noPause },
+    );
+    expect(result).toEqual({ published: [], failed: [], waiting: [] });
+    expect((await posts.get('p'))!.status).toBe('draft');
+    expect(call.mock.calls.map(([t]) => t)).not.toContain(
+      'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH',
+    );
   });
 
   it('the runner keeps the reason of a failure on the post', async () => {

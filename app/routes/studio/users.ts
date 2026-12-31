@@ -1,7 +1,7 @@
 import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
-import { api } from 'worldcoffeetour/utils/api';
+import { api, serverError } from 'worldcoffeetour/utils/api';
 import type { StudioUser } from '../../../server/users-store';
 import type { Role } from '../../../server/studio-policy';
 import type { NewStudioUser, UserResult } from '../../../studio/types';
@@ -13,7 +13,7 @@ const resultOf = ({ status, data }: { status: number; data: Answer | null }) =>
     ? ({ ok: true, user: data.user } as const)
     : ({
         ok: false,
-        message: data?.error ?? `The server answered ${status}.`,
+        message: data?.error ?? serverError(status),
       } as const);
 
 /** The users of the studio and their roles: the owner only (server/studio-api.ts). */
@@ -51,8 +51,7 @@ export default class StudioUsersRoute extends Route {
           ? { ok: true, user: data.users.find((u) => u.id === id)! }
           : {
               ok: false,
-              message:
-                answer.data?.error ?? `The server answered ${answer.status}.`,
+              message: answer.data?.error ?? serverError(answer.status),
             };
       },
     };

@@ -8,7 +8,7 @@ const Loading: TOC<object> = <template>
   <div
     class="studio-page studio-skeleton"
     role="status"
-    aria-label="The page loads"
+    aria-label="Loading"
     data-testid="studio-loading"
   >
     <span class="studio-skeleton-title"></span>

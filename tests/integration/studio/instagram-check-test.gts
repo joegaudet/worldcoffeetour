@@ -39,7 +39,7 @@ module('Integration | Studio | instagram check', function (hooks) {
     assert.strictEqual(runs, 1);
     assert.strictEqual(
       status(),
-      'Added 2 drafts from Instagram: Cafe Ojo, Pilot. 1 photo did not copy. More posts wait: check again.',
+      'Added 2 drafts from Instagram: Cafe Ojo, Pilot. 1 photo failed to copy. There are more posts. Check again.',
     );
   });
 

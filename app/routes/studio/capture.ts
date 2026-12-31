@@ -2,7 +2,7 @@ import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import type RouterService from '@ember/routing/router-service';
-import { api } from 'worldcoffeetour/utils/api';
+import { api, serverError } from 'worldcoffeetour/utils/api';
 import { resultOf, speechToText, type Answer } from './post';
 import type {
   CafeDetail,
@@ -81,8 +81,7 @@ export default class StudioCaptureRoute extends Route {
           ? setCafe(made.data.cafe.id)
           : {
               ok: false,
-              message:
-                made.data?.error ?? `The server answered ${made.status}.`,
+              message: made.data?.error ?? serverError(made.status),
             };
       },
       media: async (
@@ -210,7 +209,7 @@ export default class StudioCaptureRoute extends Route {
         if (status !== 200 || !data?.deleted)
           return {
             ok: false,
-            message: data?.error ?? `The server answered ${status}.`,
+            message: data?.error ?? serverError(status),
           };
         void this.router.transitionTo('studio.index');
         return { ok: true };
@@ -223,7 +222,7 @@ export default class StudioCaptureRoute extends Route {
           ? { ok: true, ...data }
           : {
               ok: false,
-              message: data?.error ?? `The server answered ${status}.`,
+              message: data?.error ?? serverError(status),
             };
       },
       save: async (fields: Partial<PostFields>) =>

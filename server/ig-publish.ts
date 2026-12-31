@@ -1,7 +1,10 @@
 // The publish to Instagram, through Composio. One call of `igStep` does one step, and the
 // studio calls it again until the post is on Instagram: a video can take minutes to process,
 // and a Vercel function has a time limit. Each step keeps its ids on the post, so a retry reuses
-// the same container. Instagram publishes a container once at most, so a retry cannot post twice.
+// the same container. Instagram does not say what a second publish of a container does, so only
+// one step of a post runs at a time (`claimPublish` in server/posts-store.ts).
+
+import type { IgMedia } from './ig-sync';
 
 /** Runs one Composio tool and gives its `data`. */
 export type IgCall = (
@@ -18,6 +21,8 @@ export interface IgState {
   /** The Instagram media, after the publish. */
   media: string | null;
   permalink: string | null;
+  /** What the containers were made from (`version` of the post): an edit makes them old. */
+  made?: string | null;
   /** The time of the publish (Instagram's), for the sync ledger. */
   timestamp?: string;
 }
@@ -32,7 +37,9 @@ export const NO_IG =
 
 /** The media type of an item. A photo from before the capture has none: its name says. */
 const typeOf = (m: IgItem) =>
-  m.media_type ?? (/\.jpe?g$/i.test(m.url) ? 'image/jpeg' : '');
+  m.media_type ??
+  // A signed address has a query after the name.
+  (/^[^?#]+\.jpe?g(?:[?#]|$)/i.test(m.url) ? 'image/jpeg' : '');
 
 /** Instagram takes JPEG photos and MP4 or MOV clips. */
 export const igTakes = (m: IgItem) =>
@@ -58,15 +65,19 @@ export class IgError extends Error {
   constructor(
     message: string,
     readonly ig: IgState,
+    /** The answer of the publish was lost: Instagram can still be at work on it. */
+    readonly unsure = false,
   ) {
     super(message);
   }
 }
 
 export async function igStep(
-  post: { caption: string; media: IgItem[] },
+  post: { caption: string; media: IgItem[]; version?: string },
   ig: IgState,
   { call, igUserId }: { call: IgCall; igUserId: string },
+  /** Asked just before the publish, which nobody can undo: is the post still to go out? */
+  wanted: () => Promise<boolean> = () => Promise.resolve(true),
 ): Promise<{ ig: IgState; waiting?: boolean }> {
   if (ig.media) return { ig };
   const items = eligible(post.media);
@@ -77,6 +88,30 @@ export async function igStep(
     return typeof state === 'string' ? state : '';
   };
   const base = { ig_user_id: igUserId };
+  const made = post.version ?? null;
+  const isOld = (ig.made ?? null) !== made;
+  /** The media with this caption, the newest first: a container does not give its media. */
+  const findPosted = async (caption: string) => {
+    const { data } = await call('INSTAGRAM_GET_IG_USER_MEDIA', {
+      ...base,
+      limit: 25,
+      fields: 'id,caption,permalink,timestamp',
+    });
+    const words = (s = '') => s.replace(/\s+/g, ' ').trim();
+    const found = (Array.isArray(data) ? (data as IgMedia[]) : []).find(
+      (m) => words(m.caption) === words(caption),
+    );
+    if (!found)
+      throw new IgError(
+        'This post is on Instagram, but none of the last 25 posts there has this caption. Put the caption back as it is on Instagram, then try again.',
+        ig,
+      );
+    return {
+      media: found.id,
+      permalink: found.permalink ?? null,
+      timestamp: found.timestamp,
+    };
+  };
 
   if (!ig.container) {
     if (items.length === 1) {
@@ -95,9 +130,9 @@ export async function igStep(
             }
           : { ...base, image_url: m.url, caption },
       );
-      return { ig: { ...ig, container: idOf(data) }, waiting: true };
+      return { ig: { ...ig, made, container: idOf(data) }, waiting: true };
     }
-    if (!ig.children.length) {
+    if (!ig.children.length || isOld) {
       const children: string[] = [];
       for (const m of items)
         children.push(
@@ -115,7 +150,7 @@ export async function igStep(
             ),
           ),
         );
-      return { ig: { ...ig, children }, waiting: true };
+      return { ig: { ...ig, made, children }, waiting: true };
     }
     const states = await Promise.all(ig.children.map(status));
     if (states.includes('ERROR'))
@@ -123,6 +158,9 @@ export async function igStep(
         'Instagram could not process an item. The next try makes the items again.',
         { ...ig, children: [] },
       );
+    // A container expires after 24 hours: the next step makes the items again.
+    if (states.includes('EXPIRED'))
+      return { ig: { ...ig, children: [] }, waiting: true };
     if (states.some((s) => s !== 'FINISHED')) return { ig, waiting: true };
     const data = await call('INSTAGRAM_CREATE_CAROUSEL_CONTAINER', {
       ...base,
@@ -138,13 +176,28 @@ export async function igStep(
       'Instagram could not process the post. The next try makes it again.',
       { ...ig, children: [], container: null },
     );
-  if (state !== 'FINISHED') return { ig, waiting: true };
-  const media = idOf(
-    await call('INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH', {
-      ...base,
-      creation_id: ig.container,
-    }),
-  );
+  // An earlier publish worked, but its answer was lost: the post is there, so do not post again.
+  if (state === 'PUBLISHED')
+    return { ig: { ...ig, ...(await findPosted(post.caption)) } };
+  // A state that is not known can be a post that is there: keep its container.
+  if (
+    state === 'EXPIRED' ||
+    (isOld && ['FINISHED', 'IN_PROGRESS'].includes(state))
+  )
+    return { ig: { ...ig, children: [], container: null }, waiting: true };
+  if (state !== 'FINISHED' || !(await wanted())) return { ig, waiting: true };
+  const media = await call('INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH', {
+    ...base,
+    creation_id: ig.container,
+  })
+    .then(idOf)
+    .catch((error: Error) => {
+      throw new IgError(
+        `${error.message} The post can be on Instagram all the same. Wait 10 minutes, then try again.`,
+        ig,
+        true,
+      );
+    });
   const info = await call('INSTAGRAM_GET_IG_MEDIA', {
     ig_media_id: media,
     fields: 'id,permalink,timestamp',
@@ -161,6 +214,12 @@ export async function igStep(
     },
   };
 }
+
+/**
+ * The time limit of one call. The longest step makes 10 items, one after the other: it must end
+ * before the claim of the post does (PUBLISH_CLAIM in server/posts-store.ts).
+ */
+export const CALL_LIMIT_MS = 45_000;
 
 /** Composio's execute endpoint, as the sync uses it (server/ig-sync.ts). */
 export function composioCall({
@@ -185,6 +244,7 @@ export function composioCall({
           connected_account_id: accountId,
           arguments: args,
         }),
+        signal: AbortSignal.timeout(CALL_LIMIT_MS),
       },
     );
     const body = (await res.json().catch(() => null)) as {

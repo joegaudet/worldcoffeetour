@@ -163,6 +163,54 @@ describe('server', () => {
     expect(html).toMatch(/<meta property="og:description" content="[^"]+">/);
   });
 
+  it('gives the link preview of a stop its title, place, words and first photo', async () => {
+    const { app, loadTour } = setup();
+    loadTour.mockResolvedValue([
+      stop({
+        title: 'Le "K" & Co',
+        caption: `Beautiful cafe $& in an old building. ${'More words. '.repeat(30)}`,
+        photos: ['https://photos.example/k.jpg?a=1&b=2', '/two.jpg'],
+      }),
+    ]);
+    const html = await (await app.request('/coffee/le-k/')).text();
+    expect(html).toContain(
+      '<meta property="og:title" content="Le &quot;K&quot; &amp; Co, Montréal">',
+    );
+    expect(html).toContain(
+      '<meta property="og:image" content="https://photos.example/k.jpg?a=1&amp;b=2">',
+    );
+    // The size and the words of the stamp card are not those of the photo.
+    expect(html).not.toContain('og:image:width');
+    expect(html).not.toContain('passport stamp"');
+    const [, description] =
+      /<meta property="og:description" content="([^"]+)">/.exec(html)!;
+    expect(description).toMatch(/^Beautiful cafe \$&amp; in an old building\./);
+    expect(description!.length).toBeLessThanOrEqual(210);
+  });
+
+  it('keeps the stamp card for a stop with no photo', async () => {
+    const html = await (await setup().app.request('/coffee/le-k/')).text();
+    expect(html).toContain(
+      '<meta property="og:title" content="Le K, Montréal">',
+    );
+    expect(html).toContain('content="https://worldcoffeetour.com/og.png"');
+    expect(html).toContain('og:image:width');
+  });
+
+  it('sends an address that is not valid text to the page for a wrong address', async () => {
+    const { app } = setup();
+    const res = await app.request('/coffee/%E0%A4%A/');
+    expect(res.headers.get('location')).toBe('/not-found');
+    expect((await app.request('/not-found')).status).toBe(404);
+  });
+
+  it('loads the tour again after a load that failed', async () => {
+    const { app, loadTour } = setup();
+    loadTour.mockRejectedValueOnce(new Error('The database sleeps.'));
+    expect((await app.request('/')).status).toBe(500);
+    expect((await app.request('/')).status).toBe(200);
+  });
+
   it('links the stamp icons for the browser tab and the home screen', async () => {
     const html = await (await setup().app.request('/')).text();
     expect(html).toContain(

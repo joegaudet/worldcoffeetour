@@ -37,6 +37,10 @@ export interface IgLedger {
   newest(): Promise<string | null>;
   known(ids: string[]): Promise<Set<string>>;
   record(media: IgMedia, postId: string): Promise<void>;
+  /** The media of a post that is on Instagram, or null: an imported post is there already. */
+  posted(
+    postId: string,
+  ): Promise<{ media: string; permalink: string | null } | null>;
 }
 
 /** Copies a photo to Blob at this pathname, and gives its URL. */
@@ -210,7 +214,12 @@ async function createWithFreeSlug(
 
 /** The ledger in memory, for the tests. */
 export function memoryLedger(rows: { id: string; taken: string }[]): IgLedger {
-  const all = [...rows];
+  const all: {
+    id: string;
+    taken: string;
+    postId?: string;
+    permalink?: string | undefined;
+  }[] = [...rows];
   return {
     newest: () =>
       Promise.resolve(
@@ -223,9 +232,20 @@ export function memoryLedger(rows: { id: string; taken: string }[]): IgLedger {
       Promise.resolve(
         new Set(ids.filter((id) => all.some((r) => r.id === id))),
       ),
-    record: (m) => {
-      all.push({ id: m.id, taken: dateOf(m) });
+    record: (m, postId) => {
+      all.push({
+        id: m.id,
+        taken: dateOf(m),
+        postId,
+        permalink: m.permalink,
+      });
       return Promise.resolve();
+    },
+    posted: (postId) => {
+      const row = all.find((r) => r.postId === postId);
+      return Promise.resolve(
+        row ? { media: row.id, permalink: row.permalink ?? null } : null,
+      );
     },
   };
 }
@@ -248,6 +268,16 @@ export function neonLedger(databaseUrl: string): IgLedger {
       await sql`insert into ig_media (ig_media_id, permalink, caption, taken_at, post_id)
         values (${m.id}, ${m.permalink ?? null}, ${m.caption ?? null}, ${dateOf(m)}, ${postId})
         on conflict (ig_media_id) do nothing`;
+    },
+    async posted(postId) {
+      const [row] = await sql`select ig_media_id, permalink from ig_media
+        where post_id = ${postId} order by taken_at desc limit 1`;
+      return row
+        ? {
+            media: String(row['ig_media_id']),
+            permalink: (row['permalink'] as string | null) ?? null,
+          }
+        : null;
     },
   };
 }

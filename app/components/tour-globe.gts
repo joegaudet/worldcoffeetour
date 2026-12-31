@@ -9,6 +9,7 @@ import type TourService from 'worldcoffeetour/services/tour';
 import type StageService from 'worldcoffeetour/services/stage';
 import type ThemeService from 'worldcoffeetour/services/theme';
 import type { Stop } from 'worldcoffeetour/utils/tour';
+import Glyph from './glyph';
 import { loadMapLib } from 'worldcoffeetour/utils/map-lib';
 
 const lngLat = (s: Stop): [number, number] => [s.lng, s.lat];
@@ -91,7 +92,7 @@ export default class TourGlobe extends Component {
               @model={{stop.slug}}
               class={{this.pinClass stop.slug}}
               tabindex="-1"
-            ><span aria-hidden="true">☕</span></LinkTo>
+            ><Glyph @name="cup" /></LinkTo>
           </map.Marker>
         {{/each}}
       </MeridianMap>

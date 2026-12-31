@@ -29,7 +29,7 @@
     "lint:types": "ember-tsc --noEmit",
     "start": "vite",
     "test": "vite build --mode development && testem ci --port 0",
-    "test:e2e": "pnpm build && playwright test",
+    "test:e2e": "pnpm build && vite build --ssr e2e/server.ts --outDir .vercel/e2e && playwright test",
     "test:server": "vitest run"
   },
   "devDependencies": {

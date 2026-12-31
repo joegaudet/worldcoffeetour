@@ -37,7 +37,7 @@ export default class AccountPage extends Component<{
       );
       if (answer.ok) form.reset();
       this.message = answer.ok
-        ? 'The password is changed. Your other sessions ended.'
+        ? 'Password changed. Your other devices are signed out.'
         : answer.message;
     } finally {
       this.busy = false;

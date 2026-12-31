@@ -10,7 +10,7 @@ import type { Stop } from 'worldcoffeetour/utils/tour';
 import { nearest } from 'worldcoffeetour/utils/geo';
 import HostCard from './host-card';
 import Rolodex from './rolodex';
-import { STACKED } from 'worldcoffeetour/utils/format';
+import { countOf, STACKED } from 'worldcoffeetour/utils/format';
 
 export interface GlobeSet {
   title: string;
@@ -197,11 +197,14 @@ export default class GlobeSteps extends Component<Signature> {
       <section class="globe-intro">
         <span class="kicker">{{@set.kicker}}</span>
         <h1 class="display">{{@set.title}}</h1>
-        <p class="muted">{{@set.stops.length}}
-          stops. Flip the cards with the wheel, a swipe, or
-          <kbd>J</kbd>
-          and
-          <kbd>K</kbd>. Drag the globe to look around.</p>
+        <p class="muted">{{countOf @set.stops.length "stop"}}.
+          <span class="for-mouse">Scroll or press
+            <kbd>J</kbd>
+            and
+            <kbd>K</kbd>
+            to flip the cards.</span>
+          <span class="for-touch">Swipe the cards to go from stop to stop.</span>
+          Drag the globe to look around.</p>
         {{#if @set.whole}}<HostCard />{{/if}}
         {{#unless @set.whole}}<LinkTo @route="index" class="btn small">← The
             whole tour</LinkTo>{{/unless}}

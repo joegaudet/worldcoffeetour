@@ -20,7 +20,7 @@
     "visited_on": {
       "type": "string",
       "format": "date",
-      "x-formwright": { "label": "Visited on" }
+      "x-formwright": { "label": "Visited on", "control": "date" }
     },
     "rating": { "enum": ["1", "2", "3", "4", "5", "5+"] },
     "caption": {

@@ -40,18 +40,49 @@ export const THEME_SCRIPT =
 /** The passport stamp logo as the tab and home screen icons (rendered from the stamp SVG with Playwright). */
 export { ICON_LINKS } from './head-tags';
 
-/** The link preview: the passport stamp card (public/og.png, 1200 × 630). */
+/** The picture of a link preview: the passport stamp card (public/og.png, 1200 × 630). */
+const STAMP_CARD = [
+  '<meta property="og:image" content="https://worldcoffeetour.com/og.png">',
+  '<meta property="og:image:width" content="1200">',
+  '<meta property="og:image:height" content="630">',
+  '<meta property="og:image:alt" content="The World Coffee Tour passport stamp">',
+].join('');
+
+/** The link preview of the site. A stop has its own (`stopMeta`). */
 export const SHARE_META = [
   '<meta property="og:type" content="website">',
   '<meta property="og:site_name" content="World Coffee Tour">',
   '<meta property="og:title" content="World Coffee Tour">',
   '<meta property="og:description" content="Joe\'s honest reviews of a coffee in every city he visits, on a globe.">',
-  '<meta property="og:image" content="https://worldcoffeetour.com/og.png">',
-  '<meta property="og:image:width" content="1200">',
-  '<meta property="og:image:height" content="630">',
-  '<meta property="og:image:alt" content="The World Coffee Tour passport stamp">',
   '<meta name="twitter:card" content="summary_large_image">',
+  STAMP_CARD,
 ].join('');
+
+const attribute = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/** The link preview of one stop: its name, its words and its first photo. */
+function stopMeta(stop: TourStop): string {
+  const words = stop.caption.replace(/\s+/g, ' ').trim();
+  const about =
+    words.length > 200 ? `${words.slice(0, 199).trimEnd()}…` : words;
+  const [photo] = stop.photos;
+  const tags = [
+    '<meta property="og:type" content="article">',
+    '<meta property="og:site_name" content="World Coffee Tour">',
+    `<meta property="og:title" content="${attribute(`${stop.title}, ${stop.city}`)}">`,
+    ...(about
+      ? [`<meta property="og:description" content="${attribute(about)}">`]
+      : []),
+    '<meta name="twitter:card" content="summary_large_image">',
+  ];
+  return (
+    tags.join('') +
+    (photo?.startsWith('https://')
+      ? `<meta property="og:image" content="${attribute(photo)}">`
+      : STAMP_CARD)
+  );
+}
 
 const TOUR_TTL_MS = 60_000;
 
@@ -83,7 +114,7 @@ const withDecisions = (shell: string, decisions: unknown, user: unknown) =>
 /** True when the tour has the page of this path. */
 function exists(tour: ReturnType<typeof buildTour>, pathname: string): boolean {
   const [, kind, id = '', rest] =
-    /^\/(?:([a-z]+)\/([^/]+)(\/?))?$/.exec(decodeURI(pathname)) ?? [];
+    /^\/(?:([a-z]+)\/([^/]+)(\/?))?$/.exec(pathname) ?? [];
   if (pathname === '/' || pathname === '/about') return true;
   if (kind === 'coffee') return rest === '/' && tour.bySlug.has(id);
   if (kind === 'region') return tour.regions.some((r) => r.id === id);
@@ -195,6 +226,8 @@ export function createServer({
   const tour = () => {
     if (!cached || Date.now() - cached.at > TOUR_TTL_MS)
       cached = { at: Date.now(), stops: repo.loadTour() };
+    // A load that failed is not kept: the next page tries again.
+    cached.stops.catch(() => (cached = null));
     return cached.stops;
   };
 
@@ -296,9 +329,29 @@ export function createServer({
     c.redirect(`${new URL(c.req.url).pathname}/`, 301),
   );
   app.get('*', async (c) => {
+    let pathname: string;
+    try {
+      pathname = decodeURI(new URL(c.req.url).pathname);
+    } catch {
+      // The address is not valid text ("/%E0%A4%A"): no page can have it, and Ember cannot read it.
+      return c.redirect('/not-found', 302);
+    }
     const stops = await tour();
-    const found = exists(buildTour(stops), new URL(c.req.url).pathname);
-    return veneer.render(c, { tour: stops }, found ? {} : { status: 404 });
+    const all = buildTour(stops);
+    const found = exists(all, pathname);
+    const page = await veneer.render(
+      c,
+      { tour: stops },
+      found ? {} : { status: 404 },
+    );
+    const stop = found && all.bySlug.get(pathname.split('/')[2] ?? '');
+    if (!stop) return page;
+    // Veneer has one head for all pages, so the preview of the stop replaces that of the site.
+    const html = await page.text();
+    return c.newResponse(
+      html.replace(SHARE_META, () => stopMeta(stop)),
+      page,
+    );
   });
 
   return app;

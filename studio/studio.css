@@ -1713,7 +1713,8 @@ html:has(.capture) body {
   flex: 1;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: clamp(1rem, 0.6rem + 1.6vw, 1.25rem);
+  white-space: nowrap;
   text-align: center;
 }
 
@@ -2025,12 +2026,14 @@ html:has(.capture) body {
 }
 
 .capture-phase {
+  display: block;
   padding: 0.35rem 0.25rem;
   border: 0;
   background: none;
   color: #7a7a7a;
   font-family: var(--font-mono);
   font-size: 0.75rem;
+  line-height: 1.5;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -2141,12 +2144,12 @@ button.capture-phase {
   font-size: 0.875rem;
 }
 
-/* The Ask phase: a question of the Interviewer (studio/ask/registry.gts). */
-.capture-ask {
-  display: contents;
-}
-
-/* The content box of the Foreman livery. */
+/*
+ * The Ask phase: a question of the Interviewer (studio/ask/registry.gts). Foreman lays its chat
+ * out as a grid with a side column; here the column of the capture is enough.
+ */
+.capture-ask,
+.foreman-chat.capture-ask,
 .foreman-livery.capture-ask > div {
   display: contents;
 }
@@ -2813,9 +2816,8 @@ button.capture-phase {
   min-block-size: 0;
 }
 
-/* The menu button floats over the start of the list: the title keeps clear of it. */
-.studio[data-chrome="rail"]:not(.is-menu-open)
-  .studio-split-list
+/* On the open Duo the menu button floats over the start of the page: the title keeps clear of it. */
+.studio[data-chrome="rail"][data-posture="openLandscape"]:not(.is-menu-open)
   .studio-page
   [data-jn-page-title] {
   padding-inline-start: 3.75rem;
@@ -2847,7 +2849,7 @@ button.capture-phase {
   align-self: center;
 }
 
-.studio-review .studio-post-meta a {
+.studio-post-meta a {
   display: inline-flex;
   gap: 0.3rem;
   align-items: center;
@@ -3075,7 +3077,7 @@ button.capture-phase {
 
 @media (prefers-reduced-motion: reduce) {
   .capture-talk.is-on .capture-mic,
-  .studio:not([data-chrome="bar"]) .studio-body > .studio-post {
+  .studio:not([data-chrome="bar"]) .studio-body .studio-post {
     animation: none;
   }
 }
@@ -3702,8 +3704,63 @@ button.capture-phase {
   margin-block-start: 1.25rem;
 }
 
+/* Two cards, or a card and a button, never touch. The page with the rail has its own gap. */
+.studio:not([data-chrome="rail"])
+  .studio-page
+  :is([data-slot="item"], .studio-user-add)
+  + :is([data-slot="item"], .studio-user-add, .jn-button) {
+  margin-block-start: 1rem;
+}
+
+/*
+ * A desktop: a button has the width of its words, and a short form does not fill the page. The
+ * wide buttons are for a thumb.
+ */
+.studio[data-chrome="bar"] .studio-page [data-slot="item"][data-slot="item"] {
+  flex-direction: row;
+  align-items: center;
+}
+
+.studio[data-chrome="bar"] .studio-page [data-slot="item-content"] {
+  flex: 1 1 20rem;
+}
+
+.studio[data-chrome="bar"] .studio-page [data-slot="item-actions"] {
+  display: flex;
+  align-items: center;
+  inline-size: auto;
+}
+
+.studio[data-chrome="bar"] .studio-post-head .studio-post-actions {
+  display: flex;
+}
+
+.studio[data-chrome="bar"]
+  :is(
+    .studio-post-actions .jn-button,
+    .studio-page [data-slot="item-actions"] .jn-button,
+    .studio-page [data-jn-page-body] > .jn-button,
+    .studio-post-head .studio-post-interview,
+    .studio-form button[type="submit"],
+    .studio-user-add button[type="submit"]
+  ) {
+  place-self: flex-start start;
+  inline-size: auto;
+  padding-inline: 1.25rem;
+}
+
+.studio[data-chrome="bar"] .studio-user-add {
+  max-inline-size: 32rem;
+}
+
+/* The menu of the roles is as wide as the other fields of its form. */
+.studio-user-add :has(> select) {
+  inline-size: 100%;
+}
+
 /* The date control of a form: the same box as a field. */
-.studio-form .fw-control-area [data-test-jn="popover"] > .jn-button {
+.studio-form .fw-control-area [data-test-jn="popover"] > .jn-button,
+.studio-form input[type="date"] {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: 2.75rem;
@@ -3781,8 +3838,11 @@ button.capture-phase {
 }
 
 /* The Interview of a post (studio/post-page.gts): three actions in one row, and one in the form. */
+.studio[data-chrome="rail"] .studio-review-actions {
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+}
+
 .studio[data-chrome="rail"] .studio-review-actions .studio-review-action {
-  flex: 1 1 0;
   min-inline-size: 0;
   padding-inline: 0.5rem;
   font-size: 0.9rem;
@@ -3808,7 +3868,8 @@ button.capture-phase {
   display: block;
 }
 
-.dictate-host > :is(textarea, [contenteditable]) {
+/* The class is there two times to win over the padding of a form field. */
+.dictate-host.dictate-host > :is(textarea, [contenteditable]) {
   padding-inline-end: 3.25rem;
 }
 

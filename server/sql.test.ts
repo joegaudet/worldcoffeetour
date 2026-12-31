@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { isNeon, pgSql, type PgPool } from './sql';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { closePools, connect, isNeon, pgSql, type PgPool } from './sql';
 
 /** A pg Pool in memory: it records each statement and gives one row back. */
 function fakePool(fail?: string) {
@@ -80,5 +81,65 @@ describe('the Postgres adapter', () => {
       'rollback',
       'release',
     ]);
+  });
+});
+
+/**
+ * The smallest Postgres: it lets everyone in, and finishes each statement with no rows. It closes
+ * the connection, with no answer, on a statement with `lost`.
+ */
+async function tinyPostgres() {
+  const sockets: Socket[] = [];
+  const message = (type: string, body: Buffer) => {
+    const size = Buffer.alloc(4);
+    size.writeInt32BE(body.length + 4);
+    return Buffer.concat([Buffer.from(type), size, body]);
+  };
+  const ready = message('Z', Buffer.from('I'));
+  const server = createServer((socket) => {
+    sockets.push(socket);
+    socket.on('error', () => {});
+    socket.once('data', () => {
+      socket.write(Buffer.concat([message('R', Buffer.alloc(4)), ready]));
+      socket.on('data', (data) => {
+        if (data.includes('lost')) socket.destroy();
+        else if (data.toString('latin1', 0, 1) === 'Q')
+          socket.write(
+            Buffer.concat([message('C', Buffer.from('SELECT 0\0')), ready]),
+          );
+      });
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  return { server, sockets, url: `postgresql://u:p@127.0.0.1:${port}/db` };
+}
+
+// An `error` event that nobody hears stops Node. Vitest hears it, and fails the run.
+describe('a connection that Postgres closes', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not stop the server when it is idle: the next query gets a new one', async () => {
+    const heard = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { server, sockets, url } = await tinyPostgres();
+    const sql = connect(url);
+    await sql.query('select 1');
+    sockets[0]!.destroy();
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
+    expect(await sql.query('select 1')).toEqual([]);
+    expect(sockets).toHaveLength(2);
+    await closePools();
+    server.close();
+  });
+
+  it('does not stop the server in a transaction: the caller gets the error', async () => {
+    const { server, sockets, url } = await tinyPostgres();
+    const sql = connect(url);
+    await expect(
+      sql.transaction([sql.query('select 1'), sql.query('select lost')]),
+    ).rejects.toThrow();
+    expect(await sql.query('select 1')).toEqual([]);
+    expect(sockets).toHaveLength(2);
+    server.close();
   });
 });

@@ -1,7 +1,7 @@
 import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
-import { api } from 'worldcoffeetour/utils/api';
+import { api, serverError } from 'worldcoffeetour/utils/api';
 import type { AccountResult } from '../../../studio/types';
 
 const resultOf = ({
@@ -13,7 +13,7 @@ const resultOf = ({
 }): AccountResult =>
   status === 200
     ? { ok: true }
-    : { ok: false, message: data?.error ?? `The server answered ${status}.` };
+    : { ok: false, message: data?.error ?? serverError(status) };
 
 /** The password of the signed-in user (server/studio-auth.ts). */
 export default class StudioAccountRoute extends Route {

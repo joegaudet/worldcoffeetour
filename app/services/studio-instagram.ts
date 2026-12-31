@@ -2,7 +2,7 @@ import Service, { service } from '@ember/service';
 import type RouterService from '@ember/routing/router-service';
 import type Store from 'worldcoffeetour/services/store';
 import type StudioListsService from 'worldcoffeetour/services/studio-lists';
-import { api } from 'worldcoffeetour/utils/api';
+import { api, serverError } from 'worldcoffeetour/utils/api';
 import type { SyncResult } from '../../server/ig-sync';
 import type { SyncAnswer } from '../../studio/instagram-check';
 
@@ -24,7 +24,7 @@ export default class StudioInstagramService extends Service {
     if (answer.status !== 200 || !answer.data || answer.data.error)
       return {
         ok: false,
-        message: answer.data?.error ?? `The server answered ${answer.status}.`,
+        message: answer.data?.error ?? serverError(answer.status),
       };
     // The new drafts go in the list.
     if (answer.data.added.length) {

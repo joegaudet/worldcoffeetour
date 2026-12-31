@@ -36,6 +36,8 @@ export interface TellFacts {
   last: boolean;
   /** The count of answers of the Interviewer that ended. */
   replies: number;
+  /** A turn of the Interviewer runs now. */
+  running: boolean;
   /** The count of versions of the copy. */
   versions: number;
 }
@@ -145,8 +147,9 @@ export class TellPhases extends Machine<TellPhase> {
     to: AskView.Thinking,
   })
   answer() {
-    const { replies, last } = this.#facts();
-    this.#replied = replies;
+    const { replies, running, last } = this.#facts();
+    // The end of the turn that runs now is not a reply to this answer.
+    this.#replied = replies + (running ? 1 : 0);
     this.#final = last;
   }
 
@@ -201,7 +204,7 @@ export class TellPhases extends Machine<TellPhase> {
 
   @after('patience', { from: AskView.Waiting, to: AskView.Failed })
   silent() {
-    this.problem = 'Claude did not answer.';
+    this.problem = 'Claude did not answer. Try again, or skip to the caption.';
   }
 
   /** The server refused a message of the page. */

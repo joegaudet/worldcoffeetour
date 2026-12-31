@@ -72,7 +72,7 @@ module('Integration | Studio | users page', function (hooks) {
     ]);
     await page.users.should.eql(['joe owner', 'ana editor', 'bo moderator']);
     await page.status.should.equal(
-      'Added bo. Give the password to bo yourself.',
+      'Added bo. Send them the password: the studio does not.',
     );
   });
 
@@ -104,7 +104,9 @@ module('Integration | Studio | users page', function (hooks) {
     await page.setRole('joe', 'editor');
     await page.status.should.equal('The studio needs one owner at least.');
     assert.strictEqual(await page.roleOf('joe'), 'owner');
-    await page.remove('ana');
+    await page.askToRemove('ana');
+    await page.users.should.eql(['joe owner', 'ana editor']);
+    await page.confirmRemove('ana');
     await page.users.should.eql(['joe owner']);
     assert.deepEqual(calls, ['id-joe editor', 'remove id-ana']);
   });

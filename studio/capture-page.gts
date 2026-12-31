@@ -60,6 +60,7 @@ import { igTakes } from '../server/ig-publish';
 import { cleanFillers, fillerNote } from '../server/fillers';
 import type { Check, Edit } from '../server/voice-checks';
 import type { CafeSummary, PostFields } from '../server/posts-store';
+import { listOf } from '../app/utils/format';
 import type { PostResult, StudioPostDetail } from './types';
 import {
   ArrowRight,
@@ -120,7 +121,7 @@ export type DirectAnswer =
 const MAX_QUESTIONS = 3;
 /** The labels of the open mic, for each state of the voice machine. */
 const MIC_LABELS = {
-  idle: 'Talk',
+  idle: 'Start a recording',
   connecting: 'Opening the mic',
   listening: 'Stop listening',
   thinking: 'Writing it down',
@@ -237,6 +238,8 @@ interface Signature {
   };
 }
 
+const MIC_OFF =
+  'Allow the microphone in your browser settings, then try again.';
 /** The ratings, as the cups of the site: the label is what a screen reader says. */
 const RATINGS = ['1', '2', '3', '4', '5', '5+'];
 const cupsLabel = (r: string) => `${r} ${r === '1' ? 'cup' : 'cups'}`;
@@ -583,7 +586,7 @@ export default class CapturePage extends Component<Signature> {
 
   get cafePlace(): string {
     const c = this.post.cafe;
-    if (!c) return 'Tap to find it or add it';
+    if (!c) return 'Find it or add it';
     return [c.city, c.country].filter(Boolean).join(', ') || 'No place yet';
   }
 
@@ -602,7 +605,7 @@ export default class CapturePage extends Component<Signature> {
       this.#hint(
         step === 'tell'
           ? 'Take a photo or a clip first.'
-          : `To post, add ${needs.join(', ')}.`,
+          : `To post, add ${listOf(needs)}.`,
       );
       return;
     }
@@ -703,8 +706,8 @@ export default class CapturePage extends Component<Signature> {
     this.#mic = (
       navigator.mediaDevices?.getUserMedia({ audio: true }) ??
       Promise.reject(new Error('This browser has no microphone API.'))
-    ).catch((error: unknown) => {
-      this.micMessage = `The microphone is not available: ${(error as Error).message}`;
+    ).catch(() => {
+      this.micMessage = MIC_OFF;
       this.#mic = null;
       return null;
     });
@@ -929,6 +932,7 @@ export default class CapturePage extends Component<Signature> {
         answered: this.interviewerAnswered,
         last: !this.canAskMore,
         replies: this.replies,
+        running: Boolean(this.session?.agentsHoldTurn),
         versions: this.versions.length,
       }),
       this.args.patience,
@@ -939,13 +943,24 @@ export default class CapturePage extends Component<Signature> {
     return this.tell.id;
   }
 
+  /**
+   * The messages that wait for the end of a turn of Claude, the first one first. Foreman refuses
+   * a message during a turn, and a question shows before its turn ends.
+   */
+  #held: (() => void)[] = [];
+
   /** Each change of the feed of the interview is an event of the phases. */
   #heard(inner: ChatConnection): ChatConnection {
     const heard = () => {
+      if (!this.session?.agentsHoldTurn) this.#held.shift()?.();
       if (this.tell.can.heard) this.tell.heard();
     };
     return {
-      send: (command) => inner.send(command),
+      send: async (command) => {
+        if (command.type === 'message' && this.session?.agentsHoldTurn)
+          await new Promise<void>((go) => this.#held.push(go));
+        return inner.send(command);
+      },
       connect: (sink) =>
         inner.connect({
           ...sink,
@@ -1189,14 +1204,14 @@ export default class CapturePage extends Component<Signature> {
         ? 'Listening. Answer out loud, or tap what is true.'
         : 'Tap to answer out loud, or tap what is true.';
     return this.listening
-      ? 'Listening. Tap to stop. Your words stay as you say them.'
-      : 'Tap to talk. Then let Claude ask, or write it yourself.';
+      ? 'Listening. Tap to stop.'
+      : 'Tap to talk, or write it yourself.';
   }
 
   get nextLabel(): string {
     return this.canAskMore && !this.interviewerDone
       ? 'Next question'
-      : 'What you liked';
+      : 'See what you liked';
   }
 
   /** Skip: the copy now, from the takes and the likes so far. */
@@ -1357,7 +1372,7 @@ export default class CapturePage extends Component<Signature> {
     this.args.onDirect?.(take) ??
     Promise.resolve({
       ok: false,
-      message: 'The narration is not set up on this server.',
+      message: 'Dictation is off on this server.',
     });
 
   /** What the mic that Joe holds says, for the phase. */
@@ -1468,10 +1483,10 @@ export default class CapturePage extends Component<Signature> {
   get missing(): string[] {
     const cafe = Boolean(this.post.cafe?.name);
     return [
-      ...this.post.needs.filter(
-        (n) => BLOCKERS.includes(n) && !(n === 'title' && cafe),
-      ),
-      ...(this.caption.trim() ? [] : ['caption']),
+      ...this.post.needs
+        .filter((n) => BLOCKERS.includes(n) && !(n === 'title' && cafe))
+        .map((n) => `a ${n}`),
+      ...(this.caption.trim() ? [] : ['a caption']),
       ...(this.post.photos.length ? [] : ['a photo']),
     ];
   }
@@ -1488,18 +1503,18 @@ export default class CapturePage extends Component<Signature> {
   get status(): string {
     if (this.message) return this.message;
     if (this.countdown !== null)
-      return `Posting to Instagram and WCT in ${this.countdown} s.`;
+      return `Posts to Instagram and the site in ${this.countdown} s.`;
     if (this.post.publish_error)
       return `The post did not go out: ${this.post.publish_error}`;
     if (this.post.publish_at)
-      return `Goes out after ${new Date(this.post.publish_at).toLocaleString()}, within 15 minutes.`;
+      return `Goes out within 15 minutes of ${new Date(this.post.publish_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`;
     if (this.published)
       return 'Posted to Instagram and to worldcoffeetour.com.';
     // The server checks again; this only explains the disabled buttons.
     if (!this.post.can.publish)
       return 'Only the author of this post or an owner can publish it.';
     if (this.missing.length)
-      return `Before you publish, add: ${this.missing.join(', ')}.`;
+      return `Before you publish, add ${listOf(this.missing)}.`;
     return 'Ready to publish. You cannot undo an Instagram post.';
   }
 
@@ -1586,9 +1601,9 @@ export default class CapturePage extends Component<Signature> {
   get polishSteps() {
     const read = this.polishSeconds >= 2;
     return [
-      { label: 'Reading your 6 newest reviews', done: read, now: !read },
+      { label: 'Reading your latest reviews', done: read, now: !read },
       { label: 'Writing the caption and story', done: false, now: read },
-      { label: 'Tone check', done: false, now: false },
+      { label: 'Checking the tone', done: false, now: false },
     ];
   }
 
@@ -1604,7 +1619,7 @@ export default class CapturePage extends Component<Signature> {
     this.#polishTimer = setInterval(() => {
       this.polishSeconds = Math.floor((Date.now() - started) / 1000);
     }, 500);
-    this.message = 'Polishing in your voice. It takes up to a minute.';
+    this.message = 'Polishing in your voice. This takes up to a minute.';
     await this.#correcting;
     const answer = await this.args.onPolish(input).finally(() => {
       this.polishing = false;
@@ -1786,7 +1801,7 @@ export default class CapturePage extends Component<Signature> {
         {{else}}
           <RailAction
             @icon={{Send}}
-            @label="Publish to both"
+            @label="Publish to Instagram and the site"
             @push={{false}}
             disabled={{if this.canPublish false true}}
             {{on "click" this.publish}}
@@ -1896,7 +1911,14 @@ export default class CapturePage extends Component<Signature> {
                 </li>
               {{/each}}
               {{#each this.uploads as |u|}}
-                <li class="capture-pending" aria-label="{{u.name}}, uploading">
+                <li
+                  class="capture-pending"
+                  aria-label="{{u.name}}, {{if
+                    u.failed
+                    'upload failed'
+                    'uploading'
+                  }}"
+                >
                   {{#if u.failed}}
                     <button
                       type="button"
@@ -2000,7 +2022,7 @@ export default class CapturePage extends Component<Signature> {
               </ToggleGroup>
             {{/if}}
             {{#if this.isSuggestPhase}}
-              <h2 class="capture-title">From your words</h2>
+              <h2 class="capture-title">Caption and story</h2>
             {{/if}}
             {{#if this.isDirectPhase}}
               <h2 class="capture-title">How should it change?</h2>
@@ -2053,7 +2075,7 @@ export default class CapturePage extends Component<Signature> {
                           </li>
                         {{/each}}
                       </ol>
-                    {{else}}
+                    {{else if (not this.askFailed)}}
                       <h2 class="capture-title">Claude looks at your shots</h2>
                       <p class="capture-note">The first question comes in a
                         moment. Keep talking if you like.</p>
@@ -2111,8 +2133,8 @@ export default class CapturePage extends Component<Signature> {
               {{/if}}
             {{else if this.isLikedView}}
               <h2 class="capture-title">What you liked</h2>
-              <p class="capture-note">Only these and your takes go into the
-                copy.</p>
+              <p class="capture-note">The caption and the story use only these
+                and your takes.</p>
               <ul
                 class="capture-edits capture-liked"
                 data-testid="capture-liked"
@@ -2171,7 +2193,11 @@ export default class CapturePage extends Component<Signature> {
                 <button
                   type="button"
                   class="capture-mic"
-                  aria-label={{if this.talking "Stop" "Talk"}}
+                  aria-label={{if
+                    this.talking
+                    "Stop the recording"
+                    "Start a recording"
+                  }}
                   disabled={{this.busy}}
                   {{hold this.pressMic this.releaseMic}}
                   {{on "click" this.clickMic}}
@@ -2505,9 +2531,9 @@ export default class CapturePage extends Component<Signature> {
                             <button
                               type="button"
                               class="text-button"
-                              aria-label="Reject edit {{e.n}}"
+                              aria-label="Undo edit {{e.n}}"
                               {{on "click" (fn this.reject e.i)}}
-                            ><Icon @icon={{Undo2}} />Keep</button>
+                            ><Icon @icon={{Undo2}} />Undo</button>
                           {{/unless}}
                         {{/if}}
                       {{/if}}
@@ -2519,7 +2545,7 @@ export default class CapturePage extends Component<Signature> {
                     {{#each this.notes as |note|}}<li>{{note}}</li>{{/each}}
                   </ul>
                 {{else}}
-                  <p class="capture-ok">Tone check: sounds like you.</p>
+                  <p class="capture-ok">Sounds like you.</p>
                 {{/if}}
               {{/if}}
               <div class="capture-actions">
@@ -2705,7 +2731,7 @@ export default class CapturePage extends Component<Signature> {
                   type="button"
                   class="pill-button is-quiet"
                   {{on "click" this.unschedule}}
-                ><Icon @icon={{X}} />Do not post later</button>
+                ><Icon @icon={{X}} />Cancel the scheduled post</button>
               {{else if this.choosingTime}}
                 <label class="capture-when">Post after
                   <input
@@ -2748,7 +2774,7 @@ export default class CapturePage extends Component<Signature> {
                       class="capture-group-button is-primary"
                       disabled={{if this.canPublish false true}}
                       {{on "click" this.publish}}
-                    ><Icon @icon={{Send}} />Publish to both</button>
+                    ><Icon @icon={{Send}} />Publish to Instagram and the site</button>
                     {{#if @onSchedule}}
                       <button
                         type="button"
@@ -2761,7 +2787,7 @@ export default class CapturePage extends Component<Signature> {
                       type="button"
                       class="capture-group-button"
                       {{on "click" this.saveText}}
-                    ><Icon @icon={{Save}} />Save the text</button>
+                    ><Icon @icon={{Save}} />Save draft</button>
                     {{#if @onDelete}}
                       <button
                         type="button"

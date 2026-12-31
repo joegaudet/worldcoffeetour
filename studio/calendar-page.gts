@@ -148,8 +148,7 @@ export default class CalendarPage extends Component<Signature> {
     >
       <page.Header>
         <page.Title>Calendar</page.Title>
-        <page.Description>The visits of the tour, and the posts that go out
-          later.</page.Description>
+        <page.Description>Past visits and scheduled posts.</page.Description>
       </page.Header>
       <page.Body>
         <div class="calendar-bar">

@@ -8,6 +8,13 @@ import type { StudioComments } from './types';
 import { Check, Trash2 } from './icons';
 
 type State = 'approved' | 'removed';
+const DONE: Record<State, string> = {
+  approved: 'Approved',
+  removed: 'Removed',
+};
+/** The city of a suggestion, and what to order there when the reader said it. */
+const placeAndOrder = (s: { city: string; order: string }) =>
+  [s.city, s.order].filter(Boolean).join(' · ');
 const day = (iso: string) => iso.slice(0, 10);
 const stopUrl = (c: StudioComment) =>
   `/coffee/${encodeURIComponent(c.postSlug)}`;
@@ -46,8 +53,8 @@ export default class CommentsPage extends Component<{
     const ok = await this.args.onSetState(comment.id, state);
     if (ok) this.moved = { ...this.moved, [comment.id]: state };
     this.message = ok
-      ? `The comment of ${comment.name} is ${state}.`
-      : `The server did not change the comment of ${comment.name}.`;
+      ? `${DONE[state]} the comment from ${comment.name}.`
+      : `The comment from ${comment.name} did not change. Try again.`;
   };
 
   <template>
@@ -101,7 +108,7 @@ export default class CommentsPage extends Component<{
             {{else}}
               <Empty data-testid="studio-comments-empty" as |e|>
                 <e.Header>
-                  <e.Title>No comment waits for review.</e.Title>
+                  <e.Title>Nothing to review.</e.Title>
                   <e.Description>New comments from readers show here.</e.Description>
                 </e.Header>
               </Empty>
@@ -143,7 +150,7 @@ export default class CommentsPage extends Component<{
               <Item @variant="outline" data-testid="studio-comment" as |i|>
                 <i.Content>
                   <i.Title>{{s.name}}</i.Title>
-                  <i.Description>{{s.city}} · {{s.order}}</i.Description>
+                  <i.Description>{{placeAndOrder s}}</i.Description>
                   <span class="muted">{{day s.createdAt}}</span>
                 </i.Content>
               </Item>
@@ -151,7 +158,7 @@ export default class CommentsPage extends Component<{
               <Empty data-testid="studio-comments-empty" as |e|>
                 <e.Header>
                   <e.Title>No suggestions yet.</e.Title>
-                  <e.Description>Readers suggest cafes on the tour.</e.Description>
+                  <e.Description>Cafes that readers suggest show here.</e.Description>
                 </e.Header>
               </Empty>
             {{/each}}

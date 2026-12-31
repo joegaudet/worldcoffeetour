@@ -146,7 +146,7 @@ module('Integration | Studio | photos panel', function (hooks) {
     assert.strictEqual(photoProblem(file('image/jpeg')), null);
     assert.strictEqual(
       photoProblem(file('image/heic')),
-      'f: give a JPEG, PNG, WebP or AVIF photo.',
+      'f: use a JPEG, PNG, WebP or AVIF photo.',
     );
     assert.strictEqual(
       photoProblem(file('image/png', 20 * 1024 * 1024 + 1)),

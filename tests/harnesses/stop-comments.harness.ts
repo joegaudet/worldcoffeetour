@@ -43,8 +43,8 @@ export const StopCommentsHarness = host(
     }
 
     async write(name: string, body: string): Promise<void> {
-      await this.#q(label(/^Your name/)).fill(name);
-      await this.#q(label(/^Comment(?!s)/)).fill(body);
+      await this.#q(label(/Your name/)).fill(name);
+      await this.#q(label(/Comment(?!s)/)).fill(body);
     }
 
     async post(): Promise<void> {
@@ -64,12 +64,11 @@ export const StopCommentsHarness = host(
     async invalidFields(): Promise<string[]> {
       const out: string[] = [];
       if (
-        (await this.#q(label(/^Your name/)).attribute('aria-invalid')) ===
-        'true'
+        (await this.#q(label(/Your name/)).attribute('aria-invalid')) === 'true'
       )
         out.push('name');
       if (
-        (await this.#q(label(/^Comment(?!s)/)).attribute('aria-invalid')) ===
+        (await this.#q(label(/Comment(?!s)/)).attribute('aria-invalid')) ===
         'true'
       )
         out.push('body');
@@ -77,7 +76,7 @@ export const StopCommentsHarness = host(
     }
 
     async draft(): Promise<string> {
-      return this.#q(label(/^Comment(?!s)/)).inputValue();
+      return this.#q(label(/Comment(?!s)/)).inputValue();
     }
 
     /** The trap field for bots: its tab index and its autocomplete. */

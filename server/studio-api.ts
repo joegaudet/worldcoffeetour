@@ -2,6 +2,7 @@
 // the sign-in sets the principal. Each route checks the principal with the studio policy
 // (server/studio-policy.ts). It checks each body with the JSON Schemas of app/schema, which the
 // studio forms also use.
+import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Context, MiddlewareHandler } from 'hono';
 import { Validator } from '@cfworker/json-schema';
@@ -134,7 +135,7 @@ const kindOf = (payload: unknown): UploadKind => {
   }
 };
 
-const NO_NARRATOR = 'The narration is not set up on this server.';
+const NO_NARRATOR = 'Dictation is off on this server.';
 const NO_INTERVIEWER = 'The Ask phase is not set up on this server.';
 /** How many published reviews the polish reads for Joe's voice. */
 const REVIEWS = 6;
@@ -177,25 +178,86 @@ function refusal(post: PostDetail): Refusal | null {
   return null;
 }
 
+/** What Instagram gets of the post: a change makes the kept containers old. */
+const versionOf = ({ caption, photos }: PostDetail) =>
+  createHash('sha256')
+    .update(JSON.stringify([caption, photos.map((p) => p.url)]))
+    .digest('hex');
+
 type Step =
   | { kind: 'working' }
   | { kind: 'done'; post: PostDetail }
-  | { kind: 'refused'; status: 404 | 409 | 422 | 502; body: { error: string } };
+  | {
+      kind: 'refused';
+      status: 404 | 409 | 422 | 502;
+      body: { error: string };
+      /** The publish can still be at work: the claim stays until it ends by itself. */
+      unsure?: boolean;
+    };
 
 /**
- * One step of the publish: Instagram first, then the site. The site blockers and the voice
- * checks come before any Instagram call, so a post cannot be on Instagram and stuck as a draft
- * here. The studio button and the runner of "Post later" both use it.
+ * The post, with its Instagram media from the sync ledger when it has none of its own: a post
+ * that came from Instagram must not go there again.
+ */
+async function withPosted(
+  posts: PostsStore,
+  { ledger }: Publisher,
+  post: PostDetail,
+): Promise<PostDetail> {
+  if (post.instagram.media) return post;
+  const posted = await ledger.posted(post.id);
+  return posted
+    ? ((await posts.setInstagram(post.id, { ...post.instagram, ...posted })) ??
+        post)
+    : post;
+}
+
+/**
+ * One step of the publish, with the post claimed: a second publish at the same time waits, as
+ * for a slow Instagram.
  */
 export async function publishStep(
   posts: PostsStore,
   publisher: Publisher,
   id: string,
   files?: PhotoFiles,
+  /** Asked just before the publish to Instagram. */
+  wanted?: () => Promise<boolean>,
 ): Promise<Step> {
-  const post = await posts.get(id);
-  if (!post)
-    return { kind: 'refused', status: 404, body: { error: 'No such post.' } };
+  if (!(await posts.claimPublish(id)))
+    return (await posts.get(id)) ? { kind: 'working' } : NO_POST;
+  let unsure = false;
+  try {
+    const step = await claimedStep(posts, publisher, id, files, wanted);
+    unsure = step.kind === 'refused' && step.unsure === true;
+    return step;
+  } finally {
+    // The claim also ends by itself, so a failure here must not hide what the step did.
+    if (!unsure) await posts.releasePublish(id).catch(() => {});
+  }
+}
+
+const NO_POST: Step = {
+  kind: 'refused',
+  status: 404,
+  body: { error: 'No such post.' },
+};
+
+/**
+ * Instagram first, then the site. The site blockers and the voice
+ * checks come before any Instagram call, so a post cannot be on Instagram and stuck as a draft
+ * here. The studio button and the runner of "Post later" both use it.
+ */
+async function claimedStep(
+  posts: PostsStore,
+  publisher: Publisher,
+  id: string,
+  files?: PhotoFiles,
+  wanted: () => Promise<boolean> = () => Promise.resolve(true),
+): Promise<Step> {
+  const found = await posts.get(id);
+  if (!found) return NO_POST;
+  const post = await withPosted(posts, publisher, found);
   const refused = refusal(post);
   if (refused) return { kind: 'refused', ...refused };
   let ig = post.instagram;
@@ -208,18 +270,33 @@ export async function publishStep(
           url: await readableUrl(files, m.url),
         })),
       );
+      const version = versionOf(post);
       const step = await igStep(
-        { caption: post.caption, media },
+        { caption: post.caption, media, version },
         ig,
         publisher,
+        // Joe can archive or edit the post while Instagram works.
+        async () => {
+          const last = await posts.get(post.id);
+          return (
+            last !== null &&
+            last.status !== 'archived' &&
+            versionOf(last) === version &&
+            (await wanted())
+          );
+        },
       );
       ig = step.ig;
     } catch (error) {
-      if (error instanceof IgError) await posts.setInstagram(post.id, error.ig);
+      const unsure = error instanceof IgError && error.unsure;
+      // Nothing changed when it is unsure, and a failed write here would give the claim back.
+      if (error instanceof IgError && !unsure)
+        await posts.setInstagram(post.id, error.ig);
       return {
         kind: 'refused',
         status: 502,
         body: { error: (error as Error).message },
+        unsure,
       };
     }
     await posts.setInstagram(post.id, ig);
@@ -248,11 +325,13 @@ export async function publishStep(
       },
     };
   }
+  // Read again: an archive during the publish stays.
+  const last = await posts.get(post.id);
   const done =
-    post.status === 'published'
-      ? await posts.get(post.id)
-      : await posts.setStatus(post.id, 'published');
-  return { kind: 'done', post: done! };
+    last?.status === 'draft'
+      ? await posts.setStatus(post.id, 'published')
+      : last;
+  return done ? { kind: 'done', post: done } : NO_POST;
 }
 
 /**
@@ -284,18 +363,21 @@ export async function publishDue(
   };
   const end = Date.now() + budgetMs;
   for (const id of await posts.due(now)) {
-    let step = await publishStep(posts, publisher, id, files);
-    while (step.kind === 'working' && Date.now() < end) {
-      await pause(5000);
-      step = await publishStep(posts, publisher, id, files);
+    // Joe can take the time off, or archive the post, while Instagram works.
+    const isDue = async () => (await posts.due(now)).includes(id);
+    while (await isDue()) {
+      const step = await publishStep(posts, publisher, id, files, isDue);
+      if (step.kind === 'working' && Date.now() < end) {
+        await pause(5000);
+        continue;
+      }
+      if (step.kind === 'done') result.published.push(id);
+      else if (step.kind === 'refused') {
+        await posts.setPublishError(id, step.body.error);
+        result.failed.push(id);
+      } else result.waiting.push(id);
+      break;
     }
-    if (step.kind === 'done') {
-      await posts.schedule(id, null);
-      result.published.push(id);
-    } else if (step.kind === 'refused') {
-      await posts.setPublishError(id, step.body.error);
-      result.failed.push(id);
-    } else result.waiting.push(id);
   }
   return result;
 }
@@ -664,16 +746,6 @@ export function createStudioApi({
     const order = (await body(c))?.['order'];
     const post = await posts.get(c.req.param('id'));
     if (!post) return notFound(c);
-    // Instagram has part of the old order: a new one gives a carousel with slides in the wrong place.
-    const ig = post.instagram;
-    if ((ig.children.length || ig.container) && !ig.media)
-      return c.json(
-        {
-          error:
-            'A publish to Instagram is under way. Change the order after it.',
-        },
-        409,
-      );
     const ids = post.photos.map((p) => p.id);
     if (
       !Array.isArray(order) ||
@@ -961,7 +1033,7 @@ export function createStudioApi({
       if (!publisher) return c.json({ error: NO_INSTAGRAM }, 503);
       if (post.status !== 'draft')
         return c.json({ error: 'Only a draft can be posted later.' }, 409);
-      const refused = refusal(post);
+      const refused = refusal(await withPosted(posts, publisher, post));
       if (refused) return c.json(refused.body, refused.status);
     }
     const saved = await posts.schedule(

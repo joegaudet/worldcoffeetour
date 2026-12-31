@@ -10,7 +10,7 @@ import { fn, get } from '@ember/helper';
 import { htmlSafe } from '@ember/template';
 import { modifier } from 'ember-modifier';
 import Crema from './crema';
-import { stampDate } from 'worldcoffeetour/utils/format';
+import { countOf, stampDate } from 'worldcoffeetour/utils/format';
 import type { Stop } from 'worldcoffeetour/utils/tour';
 
 interface Signature {
@@ -128,7 +128,7 @@ export default class Rolodex extends Component<Signature> {
     const total = this.args.stops.length;
     return this.started || this.spinning
       ? `${this.front + 1} / ${total}`
-      : `${total} stops`;
+      : countOf(total, 'stop');
   }
 
   get atStart() {

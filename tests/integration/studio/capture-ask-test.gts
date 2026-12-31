@@ -340,7 +340,10 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
   test('when the Interviewer does not answer, Ask says so; Try again asks again', async function (assert) {
     const { page, connection } = await setup();
     await page.askMe();
-    await page.askProblem.should.equal('Claude did not answer.');
+    await page.askProblem.should.equal(
+      'Claude did not answer. Try again, or skip to the caption.',
+    );
+    assert.dom('.capture').doesNotIncludeText('comes in a moment');
     await page.retryAsk();
     assert.deepEqual(messages(connection), ['Ask me.', 'Ask me.']);
     await connection.agentTurn(question(1, 'And the cortado itself?'));
@@ -365,6 +368,18 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     await settled();
     await page.phase.should.equal('Suggest');
     assert.deepEqual(polishes[0]?.interview, { likes: [like], asked: 1 });
+  });
+
+  test('an answer while the turn of Claude still runs waits for the end of the turn, then goes', async function (assert) {
+    const { page, connection } = await setup();
+    await page.askMe();
+    // Foreman shows a question before its turn ends, and refuses each message until then.
+    await connection.session$('submit', ['interviewer']);
+    await connection.agentTurn(question(1, 'And the cortado itself?'));
+    await page.tapChip('Silky milk');
+    assert.deepEqual(messages(connection), ['Ask me.']);
+    await connection.session$('agentDone');
+    assert.deepEqual(messages(connection), ['Ask me.', 'Like: Silky milk']);
   });
 
   test('a spoken answer goes to the Interviewer and shows; the like it records goes to the polish', async function (assert) {
@@ -549,7 +564,7 @@ module('Integration | Studio | capture page: the Ask phase', function (hooks) {
     await page.skip();
     await settled();
     await page.edits.should.deep.equal([
-      'So this is Metropolis → Metropolis Keep',
+      'So this is Metropolis → Metropolis Undo',
       'ASK · CORTADO + The milk was silky. Drop',
     ]);
     await page.dropEdit(2);

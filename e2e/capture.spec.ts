@@ -42,7 +42,7 @@ test.describe('the steps of a capture on the closed iPhone Duo', () => {
     await expect
       .poll(() =>
         page
-          .locator('.capture-mic[aria-label="Stop"]')
+          .locator('.capture-mic[aria-label="Stop the recording"]')
           .evaluate((ball) => getComputedStyle(ball).animationName),
       )
       .toBe('capture-throb');

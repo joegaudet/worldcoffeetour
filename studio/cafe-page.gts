@@ -50,7 +50,7 @@ const FORM_SCHEMA = { ...cafeSchema, properties: formFields };
 /** OpenStreetMap place search through Photon: no key. */
 const PLACES = defineMeridian({ geocoding: photon() }).geocoding;
 
-const BAD_COORDS = 'Give the coordinates as: latitude, longitude.';
+const BAD_COORDS = 'Write the coordinates like 43.6532, -79.3832.';
 
 /** "43.65, -79.4" (as Google Maps copies it) as a pin, or null. */
 export function readCoords(text: string): Pin | null {
@@ -224,7 +224,7 @@ export default class CafePage extends Component<Signature> {
           <section>
             <h2>Pin</h2>
             <p data-testid="cafe-pin">{{if this.pin this.pinText "No pin"}}</p>
-            <p class="muted">Search the map, click it, or drag the pin.</p>
+            <p class="muted">Search, tap the map, or drag the pin.</p>
           </section>
           <MeridianMap
             @mapStyle={{this.theme.mapStyle}}
@@ -241,6 +241,7 @@ export default class CafePage extends Component<Signature> {
               @zoom={{16}}
               @onSelect={{this.chosen}}
               @position="top-left"
+              placeholder="Search places"
             />
             <map.NavigationControl @position="bottom-right" />
             {{#if this.lngLat}}
