@@ -1,6 +1,7 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'worldcoffeetour/tests/helpers';
 import {
+  click,
   find,
   render,
   settled,
@@ -1111,6 +1112,77 @@ module('Integration | Studio | capture page', function (hooks) {
     await waitFor('[data-testid="shutter"]:not([disabled])', { timeout: 3000 });
     return { sent, page: new StudioCaptureHarness(ember()) };
   }
+
+  /** Replaces a property of an object for one test. Gives the undo. */
+  function stub(target: object, name: string, value: unknown) {
+    const before = Object.getOwnPropertyDescriptor(target, name);
+    Object.defineProperty(target, name, { configurable: true, value });
+    return () => {
+      if (before) Object.defineProperty(target, name, before);
+      else Reflect.deleteProperty(target, name);
+    };
+  }
+
+  test('a photo gives one short vibration, and a drag gives none', async function (assert) {
+    const buzzed: unknown[] = [];
+    const undo = stub(navigator, 'vibrate', (ms: unknown) => buzzed.push(ms));
+    try {
+      const { sent } = await liveCamera();
+      assert
+        .dom('[data-testid="shutter-tick"]')
+        .doesNotExist('no switch where the browser can vibrate');
+      const shutter = find('[data-testid="shutter"]')!;
+      void triggerEvent(shutter, 'pointerdown', {
+        pointerId: 1,
+        clientY: 500,
+      });
+      void triggerEvent(shutter, 'pointermove', {
+        pointerId: 1,
+        clientY: 370,
+      });
+      await triggerEvent(shutter, 'pointerup', { pointerId: 1, clientY: 370 });
+      assert.deepEqual(buzzed, []);
+      void triggerEvent(shutter, 'pointerdown', {
+        pointerId: 1,
+        clientY: 500,
+      });
+      await triggerEvent(shutter, 'pointerup', { pointerId: 1, clientY: 500 });
+      await waitUntil(() => sent.length > 0, { timeout: 3000 });
+      assert.deepEqual(buzzed, [15]);
+    } finally {
+      undo();
+    }
+  });
+
+  test('on an iPhone the finger taps a native switch over the shutter: one photo, and one toggle', async function (assert) {
+    // Chrome has `vibrate` on the prototype of the navigator, and no switch.
+    const proto = Object.getPrototypeOf(navigator) as object;
+    const vibrate = Object.getOwnPropertyDescriptor(proto, 'vibrate');
+    Reflect.deleteProperty(proto, 'vibrate');
+    const undo = stub(HTMLInputElement.prototype, 'switch', false);
+    try {
+      const { sent } = await liveCamera();
+      const label = find('[data-testid="shutter-tick"]')!;
+      const shutter = find('[data-testid="shutter"]')!;
+      const box = shutter.getBoundingClientRect();
+      assert.strictEqual(
+        document
+          .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          ?.closest('label'),
+        label,
+        'the label is what the finger touches',
+      );
+      void triggerEvent(label, 'pointerdown', { pointerId: 1, clientY: 500 });
+      await triggerEvent(label, 'pointerup', { pointerId: 1, clientY: 500 });
+      await click(label);
+      await waitUntil(() => sent.length > 0, { timeout: 3000 });
+      assert.deepEqual(sent, ['photo'], 'one photo');
+      assert.true(label.querySelector('input')!.checked, 'the switch toggles');
+    } finally {
+      undo();
+      if (vibrate) Object.defineProperty(proto, 'vibrate', vibrate);
+    }
+  });
 
   test('a drag on the shutter zooms and takes no photo; the wheel shows the zoom', async function (assert) {
     const { sent, page } = await liveCamera();
