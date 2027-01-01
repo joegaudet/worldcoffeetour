@@ -896,8 +896,34 @@ html:has(.capture) body {
   transform: scale(0.55);
 }
 
-.shutter:active .shutter-dot {
+.shutter:active .shutter-dot,
+.shutter:has(+ .shutter-tick:active) .shutter-dot {
   transform: scale(0.9);
+}
+
+.shutter-seat {
+  position: relative;
+  display: grid;
+}
+
+/* On an iPhone: the label of a native switch over the shutter (studio/haptics.ts). */
+.shutter-tick {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shutter-tick input {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .pill-button {
@@ -2548,7 +2574,7 @@ button.capture-phase {
  */
 .studio[data-chrome="rail"]
   :is(
-    .shutter,
+    .shutter-seat,
     .capture-group-button.is-primary,
     .capture-count,
     .capture-eyebrow,

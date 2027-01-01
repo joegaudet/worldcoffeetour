@@ -19,14 +19,19 @@ import {
   type ForemanServer,
   type ServerTool,
 } from '@foreman-ts/server';
-import type { ContentPart, JsonObject, JsonValue } from '@foreman-ts/protocol';
+import type {
+  ContentPart,
+  JsonObject,
+  JsonValue,
+  ProviderChunk,
+  ProviderRequest,
+} from '@foreman-ts/protocol';
 import { AnthropicProvider } from '@foreman-ts/provider-anthropic';
 import polishRules from '../voice/polish-review.md?raw';
 import styleGuide from '../voice/style-guide.md?raw';
-import { MODEL, type Narrator } from './narrate';
+import { MODEL } from './narrate';
 import { baseType } from './photo-rules';
 import type { PostDetail, PostsStore } from './posts-store';
-import { polishDraft } from './studio-api';
 import {
   INTERVIEWER,
   interviewRoom,
@@ -40,9 +45,28 @@ export const MAX_QUESTIONS = 3;
 /** The Anthropic Messages API of the Vercel AI Gateway. On Railway, `AI_GATEWAY_API_KEY` signs it. */
 export const GATEWAY_URL = 'https://ai-gateway.vercel.sh';
 
-/** The model of the polish, through the gateway. */
-export const gatewayProvider = (apiKey: string): Provider =>
-  new AnthropicProvider({ apiKey, baseURL: GATEWAY_URL });
+/**
+ * The model of the polish, through the gateway, at low effort: a question is short, and Joe waits
+ * for it. Haiku 5.5 thinks by default, at medium effort. The provider of Foreman 0.2.0 has no
+ * effort option, so the field goes into the body here.
+ */
+export const gatewayProvider = (
+  apiKey: string,
+  http: typeof globalThis.fetch = globalThis.fetch,
+): Provider =>
+  new AnthropicProvider({
+    apiKey,
+    baseURL: GATEWAY_URL,
+    thinking: 'adaptive',
+    fetch: (url, init) =>
+      http(url, {
+        ...init,
+        body: JSON.stringify({
+          ...(JSON.parse(init?.body as string) as object),
+          output_config: { effort: 'low' },
+        }),
+      }),
+  });
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
 
@@ -61,9 +85,8 @@ export interface InterviewLimits {
   /** The time of one turn. */
   timeoutMs: number;
 }
-// Steps are for the whole draft: each message of Joe takes two or more (a tool call, then the
-// text), so 3 questions, the taps, more talk and suggest_copy take 20 to 30. A step with 8 photos
-// is about 12k input tokens (less from the cache), about $0.0015 at the price of Haiku 5.5, so
+// Steps are for the whole draft, and a step that `steer` answers counts too: 3 questions, the taps
+// and more talk take 10 to 20. A step with 8 photos is about 12k input tokens (less from the cache), about $0.0015 at the price of Haiku 5.5, so
 // the cost limit is the guard of the bill.
 const LIMITS: InterviewLimits = {
   maxSteps: 40,
@@ -86,16 +109,18 @@ Do these steps:
 1. Read the narration and look at the photos. Find what a reader wants to know that the talk
    does not say: the taste of the coffee, the drink, the place, the people.
 2. Ask with the \`ask\` tool: one question at a time, about one photo (its id), with 3 to 5 short
-   options that Joe can tap. In \`why\`, name the photo and what the talk did not say. Ask fewer
+   options that Joe can tap. Your turn ends with the question: write no text with it. In \`why\`, name the photo and what the talk did not say. Ask fewer
    questions when the talk answers them. When the talk answers all of them, ask none.
 3. You can ask one "Anything off?" question (kind "dislike"). Ask it only when the talk says
    nothing bad.
 4. When Joe answers, call \`record_like\` once for each thing that he confirmed: the label of a
    chip that he tapped ("Like: chocolatey" is a tap, via "tap"), or his own words (via "said").
    Give the photo of the question, or null. Record nothing that Joe did not tap or say. A chip
-   that he did not tap is dropped.
+   that he did not tap is dropped. Make all these calls and the \`ask\` of the next question in
+   one step: Joe waits for each step. A tap that has its \`record_like\` already is recorded.
 5. More narration can answer a question that you did not ask yet. Then do not ask it.
-6. When the questions are done, or when Joe says to go on, call \`suggest_copy\`.
+6. When the questions are done, or when Joe says to go on, answer "Done." and call no tool. The
+   studio writes the copy.
 
 Write each question as Joe talks: short and plain, no emoji, no exclamation mark, none of the
 words of the "Never add" list below. Do not write the caption or the story yourself.`;
@@ -148,16 +173,6 @@ const TOOLS: {
       },
     },
   },
-  {
-    name: 'suggest_copy',
-    description:
-      'Writes the caption and the story from the narration and the recorded likes (the polish).',
-    inputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      properties: {},
-    },
-  },
 ];
 
 /** Plain text, for a match of Joe's words. */
@@ -165,6 +180,97 @@ const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** A value as JSON data, for a tool result. */
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as JsonValue;
+
+/** A chip that Joe tapped, as the studio sends it (`askActions` of studio/capture-page.gts). */
+const TAP = /^(Like|Dislike): (.+)$/s;
+/** Starts the id of a `record_like` call that `steer` made from a tap. */
+const TAPPED = 'tap-';
+const STOP: ProviderChunk[] = [{ type: 'finish', reason: 'stop' }];
+
+/** The questions in the history, the newest first. */
+const questionsIn = ({ messages }: ProviderRequest) =>
+  messages
+    .flatMap((m) =>
+      m.content.flatMap((part) =>
+        part.type === 'tool-call' && part.name === 'ask'
+          ? [part.arguments as unknown as PhotoQuestionProps]
+          : [],
+      ),
+    )
+    .reverse();
+
+/**
+ * The steps that need no model, or null when the model must answer:
+ * - A tap on a chip is a `record_like` call: the chip has the words, and its question the photo.
+ * - A turn ends with its question. Without this, the loop asks the model for a closing line, and
+ *   the studio shows the question only after that line.
+ * - After a tap, the turn ends when no question is left, or when the tap was for a question
+ *   before the one that shows now.
+ */
+export function steer(
+  request: ProviderRequest,
+  questionsLeft: boolean,
+): ProviderChunk[] | null {
+  const last = request.messages.at(-1)?.content ?? [];
+  const end = last.at(-1);
+  const questions = questionsIn(request);
+
+  if (end?.type === 'text') {
+    const [, how, label] = TAP.exec(end.text) ?? [];
+    const question = questions.find((q) => q.options.includes(label ?? ''));
+    if (!label || !question) return null;
+    return [
+      {
+        type: 'tool-call',
+        id: `${TAPPED}${randomUUID()}`,
+        name: 'record_like',
+        arguments: {
+          text: label,
+          kind: how === 'Dislike' ? 'dislike' : 'like',
+          photoId: question.photoId,
+          via: 'tap',
+        },
+      },
+      { type: 'finish', reason: 'tool-use' },
+    ];
+  }
+
+  // The model must see a call that failed.
+  if (last.some((p) => p.type === 'tool-result' && p.isError)) return null;
+  const calls = (request.messages.at(-2)?.content ?? []).filter(
+    (p) => p.type === 'tool-call',
+  );
+  if (calls.some((c) => c.name === 'ask')) return STOP;
+  const tap = calls.find((c) => c.id.startsWith(TAPPED));
+  if (!tap) return null;
+  const isForNewest = questions[0]?.options.includes(
+    tap.arguments['text'] as string,
+  );
+  return questionsLeft && isForNewest ? null : STOP;
+}
+
+/** A line of the log: how long the interview took. It has no words of Joe. */
+export type InterviewTiming =
+  | {
+      event: 'interview.model';
+      session: string;
+      /** The time to the first output, in ms. */
+      firstMs: number | null;
+      ms: number;
+      inputTokens: number;
+      cacheReadTokens: number;
+      outputTokens: number;
+    }
+  | {
+      event: 'interview.turn';
+      session: string;
+      /** The time to read the draft and its photos, in ms. */
+      draftMs: number;
+      ms: number;
+      /** The steps that went to the model, and those that did not. */
+      modelCalls: number;
+      steered: number;
+    };
 
 const isClip = (p: PostDetail['photos'][number]) =>
   (p.media_type ?? '').startsWith('video/');
@@ -175,12 +281,12 @@ export interface InterviewerOptions {
   provider: Provider;
   /** Signs the Foreman tokens (STUDIO_SESSION_SECRET). */
   secret: string;
-  /** The polish of `suggest_copy`. Without it, the tool fails. */
-  narrator?: Narrator | undefined;
   /** Default: `shrinkPhotos()`. */
   readPhoto?: PhotoReader;
   limits?: Partial<InterviewLimits>;
   clock?: () => Date;
+  /** Where the timings go. Default: one JSON line on the console for each. */
+  log?: (timing: InterviewTiming) => void;
 }
 
 export interface Interviewer {
@@ -208,10 +314,10 @@ export function createInterviewer({
   posts,
   provider,
   secret,
-  narrator,
   readPhoto = shrinkPhotos(),
   limits = {},
   clock = () => new Date(),
+  log = (timing) => console.info(JSON.stringify(timing)),
 }: InterviewerOptions): Interviewer {
   const budget = { ...LIMITS, ...limits };
   const sign = (payload: string) =>
@@ -303,7 +409,7 @@ export function createInterviewer({
       if (!interview) {
         if (props.kind === 'dislike') dislikeAsked.delete(session);
         throw new Error(
-          'You asked three questions. Ask no more: record the answers, then suggest the copy.',
+          'You asked three questions. Ask no more: record the answers, then answer "Done."',
         );
       }
       const question = json(props) as JsonObject;
@@ -345,17 +451,6 @@ export function createInterviewer({
       const like: Like = { id: randomUUID(), kind, text, photoId, via };
       await posts.addLike(post.id, like);
       return json(like);
-    },
-
-    async suggest_copy(_args, { session }) {
-      if (!narrator)
-        throw new Error('The polish is not set up on this server.');
-      const post = await postOf(session);
-      const polished = await polishDraft({ posts, narrator }, post, {
-        offered: await offered(post.id),
-      });
-      if (polished.status !== 200) throw new Error(polished.body.error);
-      return json(polished.body);
     },
   };
 
@@ -415,17 +510,84 @@ export function createInterviewer({
     ];
   }
 
+  /** The provider of one turn: `steer` first, then the model, with its time in the log. */
+  const steered = (
+    session: string,
+    count: { model: number; steered: number },
+  ) =>
+    ({
+      name: provider.name,
+      async *stream(request, options) {
+        const { asked = 0 } = (await postOf(session)).interview ?? {};
+        const known = steer(request, asked < MAX_QUESTIONS);
+        if (known) {
+          count.steered++;
+          yield* known;
+          return;
+        }
+        count.model++;
+        const started = performance.now();
+        const since = () => Math.round(performance.now() - started);
+        let firstMs: number | null = null;
+        const used = { inputTokens: 0, cacheReadTokens: 0, outputTokens: 0 };
+        try {
+          for await (const chunk of provider.stream(request, options)) {
+            if (chunk.type === 'usage') {
+              used.inputTokens += chunk.inputTokens;
+              used.cacheReadTokens += chunk.cacheReadTokens ?? 0;
+              used.outputTokens += chunk.outputTokens;
+            } else firstMs ??= since();
+            yield chunk;
+          }
+        } finally {
+          log({
+            event: 'interview.model',
+            session,
+            firstMs,
+            ms: since(),
+            ...used,
+          });
+        }
+      },
+    }) satisfies Provider;
+
   /** The LoopAgent, with the draft first in the history of each turn. */
-  const agentFor = (loop: LoopAgent, session: string): Agent => ({
+  const agentFor = (
+    loop: LoopAgent,
+    session: string,
+    count: { model: number; steered: number },
+  ): Agent => ({
     name: loop.name,
     async *run(input: TurnInput, options?: RunOptions) {
+      const started = performance.now();
       const parts = await draft(await postOf(session));
-      const [first, ...rest] = input.history;
-      const history =
-        first?.role === 'user'
-          ? [{ ...first, content: [...parts, ...first.content] }, ...rest]
-          : [{ role: 'user' as const, content: parts }, ...input.history];
-      return yield* loop.run({ ...input, history }, options);
+      const draftMs = Math.round(performance.now() - started);
+      // A turn can end with a tool result, and the next one starts with the words of Joe: those
+      // are two user messages, which go to the model as one.
+      const history: TurnInput['history'][number][] = [
+        { role: 'user', content: parts },
+      ];
+      for (const message of input.history) {
+        const before = history.at(-1)!;
+        if (message.role === 'user' && before.role === 'user')
+          history[history.length - 1] = {
+            ...before,
+            content: [...before.content, ...message.content],
+          };
+        else history.push(message);
+      }
+      try {
+        return yield* loop.run({ ...input, history }, options);
+      } finally {
+        log({
+          event: 'interview.turn',
+          session,
+          draftMs,
+          ms: Math.round(performance.now() - started),
+          modelCalls: count.model,
+          steered: count.steered,
+        });
+      }
     },
   });
 
@@ -436,10 +598,11 @@ export function createInterviewer({
     agents: async (record, { tools: registryTools, session }) => {
       const limit = session.relationships?.budget?.data?.id;
       const spent = limit ? await foreman.resources.get('budget', limit) : null;
+      const count = { model: 0, steered: 0 };
       return agentFor(
         new LoopAgent({
           name: record.attributes.name,
-          provider,
+          provider: steered(session.id, count),
           model: MODEL,
           instructions: SYSTEM,
           tools: registryTools,
@@ -454,6 +617,7 @@ export function createInterviewer({
           ],
         }),
         session.id,
+        count,
       );
     },
   });

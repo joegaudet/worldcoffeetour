@@ -25,6 +25,7 @@ import {
   zoomStops,
   type ZoomSpan,
 } from './camera-gesture';
+import { asSwitch, tick, ticksBySwitch } from './haptics';
 import { Icon } from '@ember-joinery/ember';
 
 interface Signature {
@@ -186,6 +187,13 @@ export default class CaptureCamera extends Component<Signature> {
   /** The zoom of a camera that has no zoom of its own. */
   @tracked digital = 1;
 
+  /** On an iPhone a label of a switch is over the shutter: its tap is the haptic tick. */
+  #hasSwitch = ticksBySwitch();
+
+  get showsTick(): boolean {
+    return this.#hasSwitch && this.isLive;
+  }
+
   /** One press on a shutter: a tap, a hold or a drag. */
   gesture = machine(
     this,
@@ -277,6 +285,7 @@ export default class CaptureCamera extends Component<Signature> {
   async #photo() {
     const video = this.#video;
     if (!video || this.capture.state !== CaptureState.Live) return;
+    tick();
     this.args.onPhoto(
       this.digital === 1
         ? await photoOf(video)
@@ -410,7 +419,7 @@ export default class CaptureCamera extends Component<Signature> {
     const down = (event: PointerEvent) => {
       // A finger on a control is not part of a pinch.
       const control = (event.target as Element).closest(
-        'button, a, input, [role="dialog"]',
+        'button, a, input, label, [role="dialog"]',
       );
       if (control && element.contains(control)) return;
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -590,15 +599,31 @@ export default class CaptureCamera extends Component<Signature> {
                 @count
               }}</span>{{/if}}
         </button>
-        <button
-          type="button"
-          class="shutter {{if this.isRecording 'is-recording'}}"
-          aria-label={{if this.isRecording "Stop the clip" "Take photo"}}
-          data-testid="shutter"
-          disabled={{if this.isLive false true}}
-          {{this.shutter}}
-          {{on "click" this.clicked}}
-        ><span class="shutter-dot" aria-hidden="true"></span></button>
+        <div class="shutter-seat">
+          <button
+            type="button"
+            class="shutter {{if this.isRecording 'is-recording'}}"
+            aria-label={{if this.isRecording "Stop the clip" "Take photo"}}
+            data-testid="shutter"
+            disabled={{if this.isLive false true}}
+            {{this.shutter}}
+            {{on "click" this.clicked}}
+          ><span class="shutter-dot" aria-hidden="true"></span></button>
+          {{#if this.showsTick}}
+            {{! The finger lands here, and VoiceOver and the keyboard use the button. }}
+            <label
+              class="shutter-tick"
+              aria-hidden="true"
+              data-testid="shutter-tick"
+              {{this.shutter}}
+            ><input
+                type="checkbox"
+                tabindex="-1"
+                aria-label="Haptic tick"
+                {{asSwitch}}
+              /></label>
+          {{/if}}
+        </div>
         <div class="viewfinder-next">{{yield to="next"}}</div>
       </div>
       <input

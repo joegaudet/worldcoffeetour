@@ -73,7 +73,6 @@ export function siteServer(
           posts,
           provider: gatewayProvider(AI_GATEWAY_API_KEY),
           secret: STUDIO_SESSION_SECRET,
-          narrator: gatewayNarrator,
           readPhoto: shrinkPhotos({
             http: async (url) => http(await readableUrl(files, url)),
           }),

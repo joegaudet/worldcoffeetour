@@ -1,9 +1,8 @@
-// A scripted interview for the tests: Claude asks three questions, records each answer of Joe, and
-// writes the copy. No model runs. The real Interviewer (server/interviewer.ts) runs the script.
+// A scripted interview for the tests: Claude asks three questions and records each answer of Joe.
+// No model runs. The real Interviewer (server/interviewer.ts) runs the script.
 import type { Provider } from '@foreman-ts/core';
 import type { ProviderChunk } from '@foreman-ts/protocol';
 import { createInterviewer, type Interviewer } from '../server/interviewer';
-import type { Narrator } from '../server/narrate';
 import type { PostsStore } from '../server/posts-store';
 
 export interface Question {
@@ -15,7 +14,6 @@ export interface Question {
 export interface Script {
   posts: PostsStore;
   questions: Question[];
-  narrator: Narrator;
   /** How long Claude works on each step, in ms. */
   delay?: number;
 }
@@ -30,7 +28,6 @@ const textOf = (content: { type: string; text?: string }[]) =>
 export function scriptedInterviewer({
   posts,
   questions,
-  narrator,
   delay = 0,
 }: Script): Interviewer {
   let calls = 0;
@@ -79,7 +76,6 @@ export function scriptedInterviewer({
   return createInterviewer({
     posts,
     provider,
-    narrator,
     secret: 'secret',
     // The smallest picture: the script needs the id of the photo, not the photo.
     readPhoto: () =>

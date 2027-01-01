@@ -70,7 +70,6 @@ const narrator: Narrator = {
 
 const interviewer = scriptedInterviewer({
   posts,
-  narrator,
   // The turn of Claude goes on after its question shows, as with a model.
   delay: 250,
   questions: [
