@@ -11,11 +11,12 @@ import { memoryPosts, type PostRow } from './posts-store';
 import { decode, encode } from 'jpeg-js';
 import {
   createInterviewer,
+  gatewayProvider,
+  type InterviewTiming,
   MAX_QUESTIONS,
   shrinkJpeg,
   shrinkPhotos,
 } from './interviewer';
-import type { Narrator } from './narrate';
 import {
   INTERVIEWER,
   interviewRoom,
@@ -91,17 +92,6 @@ const question = (over: Partial<PhotoQuestionProps> = {}): JsonObject => ({
   ...over,
 });
 
-const narrator: Narrator = {
-  transcribe: () => Promise.resolve(''),
-  polish: () =>
-    Promise.resolve({
-      caption: 'A chocolatey iced latte at Pace. #worldcoffeetour',
-      story: 'Story.',
-      edits: [],
-      tone: { sounds_like_joe: true, notes: [] },
-    }),
-};
-
 async function setup(
   script: ProviderChunk[][],
   {
@@ -118,10 +108,11 @@ async function setup(
   await posts.setTranscript('p', take.id, transcript, 'transcribed');
   const provider = new FakeProvider(script);
   const read: string[] = [];
+  const timings: InterviewTiming[] = [];
   const interviewer = createInterviewer({
     posts,
     provider,
-    narrator,
+    log: (timing) => timings.push(timing),
     secret: 'test-secret',
     readPhoto: (url) => {
       read.push(url);
@@ -211,6 +202,7 @@ async function setup(
     posts,
     provider,
     read,
+    timings,
     interviewer,
     opened,
     call,
@@ -264,7 +256,6 @@ describe('the Interviewer', () => {
   it('asks a question about a photo of the post, as a PhotoQuestion surface', async () => {
     const { say, posts, surfaces } = await setup([
       FakeProvider.toolCall('ask', question()),
-      FakeProvider.text('Tap what is true.'),
     ]);
     await say('Ask me.');
     expect((await posts.get('p'))?.interview?.asked).toBe(1);
@@ -285,7 +276,6 @@ describe('the Interviewer', () => {
   it('gives the chips that it offered, for the checks of the polish', async () => {
     const { say, interviewer } = await setup([
       FakeProvider.toolCall('ask', question()),
-      FakeProvider.text('Tap what is true.'),
     ]);
     expect(await interviewer.offered('p')).toEqual([]);
     await say('Ask me.');
@@ -321,6 +311,9 @@ describe('the Interviewer', () => {
       FakeProvider.text('Done.'),
     ]);
     await say('Ask me.');
+    await say('Next question.');
+    await say('Next question.');
+    await say('One more question.');
     expect(MAX_QUESTIONS).toBe(3);
     const calls = await toolCalls();
     expect(calls.map((c) => c.error === null)).toEqual([
@@ -340,6 +333,7 @@ describe('the Interviewer', () => {
       FakeProvider.text('Done.'),
     ]);
     await say('Ask me.');
+    await say('Next question.');
     const calls = await toolCalls();
     expect(calls.map((c) => c.error === null)).toEqual([true, false]);
   });
@@ -398,14 +392,7 @@ describe('the Interviewer', () => {
   it('records a tap in the next turn, with a history that the model takes', async () => {
     const { say, posts, provider } = await setup([
       FakeProvider.toolCall('ask', question()),
-      FakeProvider.text('Tap what is true.'),
-      FakeProvider.toolCall('record_like', {
-        text: 'chocolatey',
-        kind: 'like',
-        photoId: 'p-photo-1',
-        via: 'tap',
-      }),
-      FakeProvider.text('Noted.'),
+      FakeProvider.text('Done.'),
     ]);
     await say('Ask me.');
     await say('Like: chocolatey');
@@ -413,7 +400,7 @@ describe('the Interviewer', () => {
       asked: 1,
       likes: [{ text: 'chocolatey', photoId: 'p-photo-1', via: 'tap' }],
     });
-    const history = provider.requests[2]!.messages;
+    const history = provider.requests[1]!.messages;
     expect(history.every((m) => m.content.length > 0)).toBe(true);
     expect(history.map((m) => m.role)).toEqual([
       'user',
@@ -434,10 +421,95 @@ describe('the Interviewer', () => {
       ),
     );
     expect(drafts).toHaveLength(1);
-    expect(history.at(-1)!.content.at(-1)).toEqual({
+    // The result of the question and the tap are one user message.
+    expect(history[2]!.content.at(-1)).toEqual({
       type: 'text',
       text: 'Like: chocolatey',
     });
+  });
+
+  it('ends the turn with the question, with no second call to the model', async () => {
+    const { say, provider } = await setup([
+      FakeProvider.toolCall('ask', question()),
+    ]);
+    await say('Ask me.');
+    expect(provider.requests).toHaveLength(1);
+  });
+
+  it('runs an interview of taps with one call to the model for each question', async () => {
+    const ask = (n: number) =>
+      FakeProvider.toolCall(
+        'ask',
+        question({ question: `Q${n}?`, options: [`chip ${n}`] }),
+        `c${n}`,
+      );
+    const { say, provider, posts } = await setup([ask(1), ask(2), ask(3)]);
+    await say('Ask me.');
+    await say('Like: chip 1');
+    await say('Like: chip 2');
+    await say('Like: chip 3');
+    expect(provider.requests).toHaveLength(3);
+    const { asked, likes } = (await posts.get('p'))!.interview!;
+    expect(asked).toBe(3);
+    expect(likes.map((l) => l.text)).toEqual(['chip 1', 'chip 2', 'chip 3']);
+  });
+
+  it('records a late tap with the photo of its own question, and asks nothing', async () => {
+    const { say, provider, posts } = await setup([
+      FakeProvider.toolCall('ask', question(), 'c1'),
+      FakeProvider.toolCall(
+        'ask',
+        question({ photoId: 'p-photo-2', options: ['quiet'] }),
+        'c2',
+      ),
+    ]);
+    await say('Ask me.');
+    await say('Like: chocolatey');
+    await say('Like: nutty');
+    expect(provider.requests).toHaveLength(2);
+    expect((await posts.get('p'))?.interview).toMatchObject({
+      asked: 2,
+      likes: [
+        { text: 'chocolatey', photoId: 'p-photo-1' },
+        { text: 'nutty', photoId: 'p-photo-1' },
+      ],
+    });
+  });
+
+  it('gives the words that Joe typed to the model', async () => {
+    const { say, provider, posts } = await setup([
+      FakeProvider.toolCall('ask', question()),
+      FakeProvider.toolCall('record_like', {
+        text: 'like a brownie',
+        kind: 'like',
+        photoId: 'p-photo-1',
+        via: 'said',
+      }),
+      FakeProvider.text('Done.'),
+    ]);
+    await say('Ask me.');
+    await say('It was like a brownie.');
+    expect(provider.requests).toHaveLength(3);
+    expect((await posts.get('p'))?.interview?.likes).toMatchObject([
+      { text: 'like a brownie', via: 'said' },
+    ]);
+  });
+
+  it('logs the time of each turn and each call to the model, with no words of Joe', async () => {
+    const { say, timings } = await setup([
+      FakeProvider.toolCall('ask', question()),
+      FakeProvider.text('Done.'),
+    ]);
+    await say('Ask me.');
+    await say('Like: chocolatey');
+    expect(timings.map((t) => t.event)).toEqual([
+      'interview.model',
+      'interview.turn',
+      'interview.model',
+      'interview.turn',
+    ]);
+    expect(timings[3]).toMatchObject({ modelCalls: 1, steered: 1 });
+    expect(JSON.stringify(timings)).not.toContain('chocolatey');
   });
 
   it('refuses a like that Joe did not give', async () => {
@@ -469,19 +541,6 @@ describe('the Interviewer', () => {
     await say('Like: bright');
     expect((await toolCalls())[0]?.error).toMatch(/not a photo of this post/);
     expect((await posts.get('p'))?.interview).toBeUndefined();
-  });
-
-  it('suggests the copy with the polish', async () => {
-    const { say, toolCalls } = await setup([
-      FakeProvider.toolCall('suggest_copy', {}),
-      FakeProvider.text('Here it is.'),
-    ]);
-    await say('Go on.');
-    const [call] = await toolCalls();
-    expect(call?.error).toBeNull();
-    expect(call?.result).toMatchObject({
-      caption: 'A chocolatey iced latte at Pace. #worldcoffeetour',
-    });
   });
 
   it('counts the cost of each step, and a spent budget refuses the next turn', async () => {
@@ -548,6 +607,28 @@ describe('the Foreman routes of the Interviewer', () => {
       data: { type: 'session', attributes: { title: 'x' } },
     });
     expect(session.status).toBe(403);
+  });
+});
+
+describe('the provider of the gateway', () => {
+  it('asks for low effort', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const provider = gatewayProvider('key', (_url, init) => {
+      bodies.push(JSON.parse(init?.body as string) as Record<string, unknown>);
+      return Promise.resolve(new Response(''));
+    });
+    const request: ProviderRequest = {
+      model: 'm',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'Hi.' }] }],
+    };
+    for await (const _ of provider.stream(request)) void _;
+    expect(bodies).toEqual([
+      expect.objectContaining({
+        model: 'm',
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'low' },
+      }),
+    ]);
   });
 });
 

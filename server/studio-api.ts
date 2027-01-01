@@ -398,8 +398,7 @@ export interface PolishOptions {
 
 /**
  * The polish of a draft: the words, the cafe record and Joe's published reviews go to the
- * narrator, then the voice checks run on the result. The polish route and the `suggest_copy`
- * tool of the Interviewer (server/interviewer.ts) use it. Nothing is saved.
+ * narrator, then the voice checks run on the result. Nothing is saved.
  */
 export async function polishDraft(
   { posts, narrator }: { posts: PostsStore; narrator: Narrator },
