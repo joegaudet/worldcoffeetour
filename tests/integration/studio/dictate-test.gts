@@ -73,14 +73,12 @@ module('Integration | Studio | dictate', function (hooks) {
   test('an error of the server shows at the field, and the text stays', async function (assert) {
     const { page } = await setup({
       ok: false,
-      message: 'The narration is not set up on this server.',
+      message: 'Dictation is off on this server.',
     });
     await page.tap('Caption');
     await page.tap('Caption');
     await settled();
-    await page.status.should.equal(
-      'The narration is not set up on this server.',
-    );
+    await page.status.should.equal('Dictation is off on this server.');
     assert.strictEqual(await page.value('Caption'), 'A slow morning.');
   });
 });

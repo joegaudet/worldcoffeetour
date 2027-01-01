@@ -59,11 +59,13 @@ export default class CafePicker extends Component<Signature> {
       <h2>Cafe</h2>
       {{#if @cafe}}
         <p><strong data-testid="cafe-current">{{@cafe.name}}</strong></p>
-        <p class="muted">
-          {{#if @cafe.city}}{{@cafe.city}}, {{@cafe.country}}{{/if}}
-          {{#unless @cafe.pinned}}The cafe needs a pin, a city, a country and a
-            continent.{{/unless}}
-        </p>
+        {{#if @cafe.city}}
+          <p class="muted">{{@cafe.city}}, {{@cafe.country}}</p>
+        {{/if}}
+        {{#unless @cafe.pinned}}
+          <p class="muted">The cafe needs a pin, a city, a country and a
+            continent.</p>
+        {{/unless}}
         <p class="cafe-picker-links">
           <LinkTo @route="studio.cafe" @model={{@cafe.id}}><Icon
               @icon={{Pencil}}

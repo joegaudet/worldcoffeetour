@@ -107,7 +107,7 @@ module('Unit | Studio | upload', function (hooks) {
     const file = new File(['x'], 'cup.jpg', { type: 'image/jpeg' });
     await assert.rejects(
       uploadFile(store, 'p1', file, file.name, 'photo'),
-      /The bucket refused the file \(403\)\./,
+      /The upload failed \(403\)\./,
     );
     assert.strictEqual(posts, 1);
   });

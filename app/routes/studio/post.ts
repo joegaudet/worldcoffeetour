@@ -2,7 +2,7 @@ import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type RouterService from '@ember/routing/router-service';
 import type Store from 'worldcoffeetour/services/store';
-import { api } from 'worldcoffeetour/utils/api';
+import { api, serverError } from 'worldcoffeetour/utils/api';
 import type {
   CafeDetail,
   CafeSummary,
@@ -33,7 +33,7 @@ export function resultOf({
     ...(data?.errors ?? []).map((e) => `${e.path.slice(1)}: ${e.message}`),
     ...(data?.needs?.length ? [`needs ${data.needs.join(', ')}`] : []),
   ];
-  const message = data?.error ?? `The server answered ${status}.`;
+  const message = data?.error ?? serverError(status);
   return {
     ok: false,
     message: details.length ? `${message} (${details.join('; ')})` : message,
@@ -68,7 +68,7 @@ export async function speechToText(
     );
     return status === 200 && typeof data?.text === 'string'
       ? { ok: true, text: data.text }
-      : { ok: false, message: data?.error ?? `The server answered ${status}.` };
+      : { ok: false, message: data?.error ?? serverError(status) };
   } catch (error) {
     return { ok: false, message: (error as Error).message };
   }
@@ -150,8 +150,7 @@ export default class StudioPostRoute extends Route {
           ? setCafe(made.data.cafe.id)
           : {
               ok: false,
-              message:
-                made.data?.error ?? `The server answered ${made.status}.`,
+              message: made.data?.error ?? serverError(made.status),
             };
       },
       ui: this.modelFor('studio') as Studio,
@@ -172,7 +171,7 @@ export default class StudioPostRoute extends Route {
         if (status !== 200 || !data?.deleted)
           return {
             ok: false,
-            message: data?.error ?? `The server answered ${status}.`,
+            message: data?.error ?? serverError(status),
           };
         void this.router.transitionTo('studio.index');
         return { ok: true };

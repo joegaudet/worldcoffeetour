@@ -58,7 +58,20 @@ export default class UsersPage extends Component<Signature> {
       : answer.message;
   };
 
+  /** The first tap on Remove asks; the second removes. */
+  @tracked confirming: string | null = null;
+  asks = (user: StudioUser) => this.confirming === user.id;
+  removeText = (user: StudioUser) =>
+    this.asks(user) ? 'Remove for good' : 'Remove';
+  removeLook = (user: StudioUser) =>
+    this.asks(user) ? 'destructive' : 'outline';
+
   remove = async (user: StudioUser) => {
+    if (this.confirming !== user.id) {
+      this.confirming = user.id;
+      return;
+    }
+    this.confirming = null;
     const answer = await this.args.onRemove(user.id);
     if (answer.ok) this.users = this.users.filter((u) => u.id !== user.id);
     this.message = answer.ok ? `Removed ${user.username}.` : answer.message;
@@ -86,7 +99,7 @@ export default class UsersPage extends Component<Signature> {
         form.reset();
       }
       this.message = answer.ok
-        ? `Added ${answer.user.username}. Give the password to ${answer.user.username} yourself.`
+        ? `Added ${answer.user.username}. Send them the password: the studio does not.`
         : answer.message;
     } finally {
       this.busy = false;
@@ -124,10 +137,13 @@ export default class UsersPage extends Component<Signature> {
               </NativeSelect>
               <Button
                 @size="sm"
-                @variant="outline"
-                aria-label="Remove {{u.username}}"
+                @variant={{this.removeLook u}}
+                aria-label="Remove {{u.username}}{{if
+                  (this.asks u)
+                  ' for good'
+                }}"
                 {{on "click" (fn this.remove u)}}
-              ><Icon @icon={{Trash2}} />Remove</Button>
+              ><Icon @icon={{Trash2}} />{{this.removeText u}}</Button>
             </i.Actions>
           </Item>
         {{/each}}

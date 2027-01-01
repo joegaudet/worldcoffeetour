@@ -250,7 +250,10 @@ export interface PostsStore {
   reassign(fromUserId: string, toUserId: string): Promise<void>;
   /** Changes the given fields. Null when no post has this id. */
   update(id: string, fields: Partial<PostFields>): Promise<PostDetail | null>;
-  /** Sets the status. The first publish records `published_at`. */
+  /**
+   * Sets the status. The first publish records `published_at`. A change takes the "Post later"
+   * time off, so an old time never publishes a draft again.
+   */
   setStatus(id: string, status: PostStatus): Promise<PostDetail | null>;
   /** The cafes whose name or city has the text, by name (at most 25). */
   /** The cafes by name, 25 at most (the picker), or `limit`. */
@@ -288,6 +291,12 @@ export interface PostsStore {
     status: NarrationStatus,
   ): Promise<PostDetail | null>;
   setInstagram(id: string, ig: IgState): Promise<PostDetail | null>;
+  /**
+   * Takes the post for one step of its publish. False when another step has it, or no post has
+   * this id. The claim ends with `releasePublish`, or after PUBLISH_CLAIM_MS.
+   */
+  claimPublish(id: string): Promise<boolean>;
+  releasePublish(id: string): Promise<void>;
   /** "Post later": sets the time (null: none). It clears the last error. */
   schedule(id: string, at: string | null): Promise<PostDetail | null>;
   /** Keeps why the runner could not publish the post. */
@@ -311,6 +320,9 @@ export interface PostsStore {
   /** The ids of the drafts whose time is at `now` or before, the oldest time first. */
   due(now: Date): Promise<string[]>;
 }
+
+/** Longer than the longest step of a publish (CALL_LIMIT_MS in server/ig-publish.ts). */
+export const PUBLISH_CLAIM_MS = 10 * 60_000;
 
 const plain = (s: string) =>
   s.replace(/#\w+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -518,6 +530,7 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
   };
   const copy = (p: PostDetail | undefined) =>
     Promise.resolve(p ? structuredClone(withCafe(p)) : null);
+  const claims = new Map<string, number>();
   return {
     list({ status, q }) {
       const words = q?.trim().toLowerCase();
@@ -578,7 +591,7 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
     setStatus(id, status) {
       const post = find(id);
       if (!post) return copy(undefined);
-      post.status = status;
+      Object.assign(post, { status, publish_at: null, publish_error: null });
       if (status === 'published') post.published_at ??= NOW();
       return copy(post);
     },
@@ -638,6 +651,16 @@ export function memoryPosts(rows: PostRow[]): PostsStore {
       const post = find(id);
       if (post) post.instagram = structuredClone(ig);
       return copy(post);
+    },
+    claimPublish(id) {
+      if (!find(id) || (claims.get(id) ?? 0) > Date.now())
+        return Promise.resolve(false);
+      claims.set(id, Date.now() + PUBLISH_CLAIM_MS);
+      return Promise.resolve(true);
+    },
+    releasePublish(id) {
+      claims.delete(id);
+      return Promise.resolve();
     },
     schedule(id, at) {
       const post = find(id);
@@ -959,11 +982,31 @@ export function neonPosts(databaseUrl: string): PostsStore {
       if (!UUID.test(id)) return null;
       const rows = await sql.query(
         `update posts set ig_children = $2, ig_container_id = $3, ig_media_id = $4,
-          ig_permalink = $5, updated_at = now()
+          ig_permalink = $5, ig_made_from = $6, updated_at = now()
         where id = $1 returning id`,
-        [id, ig.children, ig.container, ig.media, ig.permalink],
+        [
+          id,
+          ig.children,
+          ig.container,
+          ig.media,
+          ig.permalink,
+          ig.made ?? null,
+        ],
       );
       return rows.length ? get(id) : null;
+    },
+    // One statement, so only one of two publishes at the same time gets the post.
+    async claimPublish(id) {
+      if (!UUID.test(id)) return false;
+      const rows = await sql.query(
+        `update posts set publish_claimed_until = now() + $2 * interval '1 millisecond'
+        where id = $1 and coalesce(publish_claimed_until, '-infinity') < now() returning id`,
+        [id, PUBLISH_CLAIM_MS],
+      );
+      return rows.length > 0;
+    },
+    async releasePublish(id) {
+      await sql`update posts set publish_claimed_until = null where id = ${id}`;
     },
     async setPhotoCaption(id, photoId, caption) {
       if (!UUID.test(id) || !UUID.test(photoId)) return null;
@@ -1096,7 +1139,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
     async setStatus(id, status) {
       if (!UUID.test(id)) return null;
       const rows = await sql.query(
-        `update posts set status = $2, updated_at = now(),
+        `update posts set status = $2, updated_at = now(), publish_at = null,
+          publish_error = null,
           published_at = case when $2 = 'published' then coalesce(published_at, now())
             else published_at end
         where id = $1 returning id`,
@@ -1123,7 +1167,8 @@ export function neonPosts(databaseUrl: string): PostsStore {
             'duration_seconds', n.duration_seconds, 'transcript', n.transcript,
             'status', n.status) order by n.created_at)
           from narrations n where n.post_id = p.id), '[]') as narrations,
-        p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink, p.created_by,
+        p.ig_children, p.ig_container_id, p.ig_media_id, p.ig_permalink, p.ig_made_from,
+        p.created_by,
         p.source,
         to_char(p.publish_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as publish_at,
         p.publish_error, p.interview
@@ -1160,6 +1205,7 @@ export function neonPosts(databaseUrl: string): PostsStore {
         container: text(r['ig_container_id']),
         media: text(r['ig_media_id']),
         permalink: text(r['ig_permalink']),
+        made: text(r['ig_made_from']),
       },
       created_by: text(r['created_by']),
       source: r['source'] as PostSource,

@@ -1,7 +1,7 @@
 import Route from '@ember/routing/route';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
-import { api } from 'worldcoffeetour/utils/api';
+import { api, serverError } from 'worldcoffeetour/utils/api';
 import type { CafeDetail, CafeInput } from '../../../server/posts-store';
 import type { CafeResult } from '../../../studio/types';
 
@@ -24,7 +24,7 @@ function resultOf({
   const fields = (data?.errors ?? []).map(
     (e) => `${e.path.slice(1)}: ${e.message}`,
   );
-  const message = data?.error ?? `The server answered ${status}.`;
+  const message = data?.error ?? serverError(status);
   return {
     ok: false,
     message: fields.length ? `${message} (${fields.join('; ')})` : message,

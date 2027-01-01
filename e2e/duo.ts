@@ -73,6 +73,19 @@ export async function openStudio(
   await page.locator('[data-testid="studio-shell"]').waitFor();
 }
 
+/** Opens or folds the device while the studio shows. */
+export async function foldTo(page: Page, posture: Posture): Promise<void> {
+  await page.evaluate(
+    (value) => Object.assign(globalThis, { JOINERY_DEVICE_POSTURE: value }),
+    posture,
+  );
+  // Joinery reads the posture again on this resize.
+  await page.setViewportSize({
+    width: posture.outerWidth,
+    height: posture.outerHeight,
+  });
+}
+
 interface Studio {
   rail: RailHarness;
   posts: PostsHarness;

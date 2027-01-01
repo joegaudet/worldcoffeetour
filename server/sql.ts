@@ -108,6 +108,18 @@ export function connect(url: string): Sql {
     );
   }
   let pool = pools.get(url);
-  if (!pool) pools.set(url, (pool = new pg.Pool({ connectionString: url })));
+  if (!pool) pools.set(url, (pool = newPool(url)));
   return pgSql(pool);
+}
+
+/** Postgres can close a connection at any time. An `error` event that nobody hears stops Node. */
+function newPool(url: string) {
+  const pool = new pg.Pool({ connectionString: url });
+  // The pool drops the idle connection. Only the message: the error has the password in it.
+  pool.on('error', (error) =>
+    console.error('Postgres closed an idle connection:', error.message),
+  );
+  // The pool does not listen in a transaction. The query of the caller gives the error.
+  pool.on('connect', (client) => client.on('error', () => {}));
+  return pool;
 }

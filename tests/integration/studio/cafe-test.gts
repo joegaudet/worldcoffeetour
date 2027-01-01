@@ -183,7 +183,7 @@ module('Integration | Studio | cafe page', function (hooks) {
     const page = new StudioCafeHarness(ember());
     await page.fill('Coordinates', 'near the park');
     await page.message.should.equal(
-      'Give the coordinates as: latitude, longitude.',
+      'Write the coordinates like 43.6532, -79.3832.',
     );
     await page.pin.should.equal('43.65, -79.4');
     await page.clickRemovePin();

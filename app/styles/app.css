@@ -159,6 +159,7 @@ kbd {
 }
 
 .display {
+  text-wrap: balance;
   font-family: var(--font-display);
   letter-spacing: -0.03em;
   line-height: 0.95;
@@ -426,6 +427,33 @@ kbd {
   cursor: pointer;
 }
 
+/* The icons of the reader pages (components/glyph.gts): the size and the color of the text. */
+.glyph {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The words for a mouse and a keyboard, or for a finger. */
+.for-touch {
+  display: none;
+}
+
+@media (hover: none) {
+  .for-mouse {
+    display: none;
+  }
+
+  .for-touch {
+    display: inline;
+  }
+}
+
 /* The header menu (components/site-menu.gts): only where Tour and About do not fit. */
 .site-menu {
   position: relative;
@@ -539,6 +567,12 @@ kbd {
 
 [data-theme="dark"] .maplibregl-ctrl-attrib.maplibregl-compact {
   background: #1d1a17;
+}
+
+/* The credit of the map must be readable on the dark theme. */
+[data-theme="dark"] .maplibregl-ctrl-attrib-inner,
+[data-theme="dark"] .maplibregl-ctrl-attrib a {
+  color: var(--muted-foreground);
 }
 
 [data-theme="dark"] .maplibregl-ctrl-attrib-button {
@@ -1227,7 +1261,9 @@ body.has-sheet .dock {
   height: 2.6rem;
   border-radius: 50%;
   background: color-mix(in oklab, var(--primary) 14%, transparent);
-  font-size: 1.2rem;
+  box-sizing: border-box;
+  padding: 0.65rem;
+  color: var(--primary);
 }
 
 .comment-list {
@@ -1474,13 +1510,14 @@ body.has-sheet .dock {
   line-height: 1.7;
 }
 
-.lede {
+.page-card .lede {
   color: var(--foreground);
-  font-size: 1.25rem !important;
+  font-size: 1.25rem;
 }
 
 .empty {
   display: grid;
+  align-content: start;
   gap: 0.6rem;
   justify-items: start;
 }
@@ -1848,6 +1885,20 @@ body.has-sheet .dock {
   }
 }
 
+/* Scribe makes the shade from the text color, so on the dark theme the page went gray. */
+[data-theme="dark"] .scribe-palette-backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+[data-theme="dark"] .scribe-palette {
+  box-shadow: 0 16px 48px rgb(0 0 0 / 55%);
+}
+
+/* A step that asks for text has no list: "No results" there reads as an error. */
+.scribe-palette:has(.scribe-palette-step) .scribe-palette-empty {
+  display: none;
+}
+
 /* The palette field shows focus with its caret; the site's focus ring would clip in the dialog. */
 .scribe-palette-input:focus-visible {
   outline: none;
@@ -1903,6 +1954,18 @@ body.has-sheet .dock {
 
   .globe-deck {
     width: min(30rem, calc(env(viewport-segment-width 0 0) - 3rem));
+  }
+}
+
+/* A finger needs 44 px. */
+@media (pointer: coarse) {
+  .theme-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .search-btn {
+    min-height: 2.75rem;
   }
 }
 
@@ -1963,6 +2026,7 @@ body.has-sheet .dock {
 .sign-in .btn {
   min-block-size: 2.75rem;
   inline-size: 100%;
+  justify-content: center;
   border-radius: 999px;
   font-size: 1rem;
 }

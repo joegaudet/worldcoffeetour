@@ -202,26 +202,20 @@ describe('the photos of a post', () => {
     ).toBe(400);
   });
 
-  it('refuses a new order while a publish to Instagram is under way', async () => {
+  it('takes a new order after a publish that stopped: the next one makes the slides again', async () => {
     const { call, posts } = setup();
     const order = (await photosOf(await call('GET', '/posts/ready')))
       .map((p) => p.id)
       .reverse();
-    const under = {
+    await posts.setInstagram('ready', {
       children: ['c1'],
       container: null,
       media: null,
       permalink: null,
-    };
-    await posts.setInstagram('ready', under);
+    });
     const res = await call('PATCH', '/posts/ready/photos', { order });
-    expect(res.status).toBe(409);
-    expect(((await res.json()) as { error: string }).error).toMatch(/publish/);
-    // A finished publish does not stop a new order: the site uses it.
-    await posts.setInstagram('ready', { ...under, media: 'm1' });
-    expect((await call('PATCH', '/posts/ready/photos', { order })).status).toBe(
-      200,
-    );
+    expect(res.status).toBe(200);
+    expect((await photosOf(res)).map((p) => p.id)).toEqual(order);
   });
 
   it('changes the caption of a photo, and clears it with an empty one', async () => {

@@ -159,7 +159,9 @@ export default class Dictate extends Component<Signature> {
     } catch {
       this.#end();
       if (this.dictation.can.fail)
-        this.dictation.fail('The microphone is not available.');
+        this.dictation.fail(
+          'Allow the microphone in your browser settings, then try again.',
+        );
     } finally {
       waiter.endAsync(token);
     }

@@ -9,6 +9,7 @@ import { htmlSafe } from '@ember/template';
 import { modifier } from 'ember-modifier';
 import type TourService from 'worldcoffeetour/services/tour';
 import type StageService from 'worldcoffeetour/services/stage';
+import { countOf } from 'worldcoffeetour/utils/format';
 import type { Stop } from 'worldcoffeetour/utils/tour';
 
 type Mode = 'regions' | 'timeline';
@@ -110,7 +111,7 @@ export function monthsOf(timeline: Stop[]): Month[] {
   return months;
 }
 
-const count = (n: number) => `${n} ${n === 1 ? 'stop' : 'stops'}`;
+const count = (n: number) => countOf(n, 'stop');
 
 const eq = (a: unknown, b: unknown) => a === b;
 

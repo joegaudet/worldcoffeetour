@@ -2,10 +2,17 @@ import { defineConfig } from '@playwright/test';
 
 const PORT = 8798;
 
+/** Sessions, not the bearer token: the reader pages, and the sign-in of the studio. */
+const NO_TOKEN = { extraHTTPHeaders: {} };
+const DESKTOP = {
+  browserName: 'chromium',
+  viewport: { width: 1440, height: 900 },
+} as const;
+
 /**
- * The studio in a real browser, at the sizes of the iPhone Duo and of a phone. The tests use the
- * build in `.vercel/output` (run `pnpm build` first: `pnpm test:e2e` does), and the test server
- * of `e2e/server.ts`, which has its stores in memory.
+ * The reader pages and the studio in a real browser, on a desktop, an iPhone and the iPhone Duo.
+ * The tests use the build in `.vercel/output` and the test server of `e2e/server.ts`, which has
+ * its stores in memory. `pnpm test:e2e` builds both first.
  */
 export default defineConfig({
   testDir: 'e2e',
@@ -19,17 +26,34 @@ export default defineConfig({
     extraHTTPHeaders: { authorization: 'Bearer e2e-token' },
   },
   webServer: {
-    command: 'tsx e2e/server.ts',
+    command: 'node .vercel/e2e/server.mjs',
     env: { E2E_PORT: String(PORT) },
     url: `http://localhost:${PORT}/studio/login`,
-    reuseExistingServer: !process.env['CI'],
+    // Always a new server: its stores are in memory, and the server of a different checkout can
+    // be on the same port.
+    reuseExistingServer: false,
   },
   projects: [
     // Safari is the browser of the iPhone.
     {
       name: 'webkit',
       use: { browserName: 'webkit' },
-      testIgnore: '**/capture*.spec.ts',
+      testMatch: '**/duo.spec.ts',
+    },
+    {
+      name: 'site',
+      testMatch: '**/site.spec.ts',
+      use: { ...DESKTOP, ...NO_TOKEN },
+    },
+    {
+      name: 'site-phone',
+      testMatch: '**/site-phone.spec.ts',
+      use: { browserName: 'webkit', ...NO_TOKEN },
+    },
+    {
+      name: 'studio-desktop',
+      testMatch: '**/studio-desktop.spec.ts',
+      use: { ...DESKTOP, ...NO_TOKEN },
     },
     // The capture needs a microphone: Chromium has one for tests.
     {

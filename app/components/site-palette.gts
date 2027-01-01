@@ -17,6 +17,11 @@ export default class SitePalette extends Component {
     this.machine = this.palette.install();
   }
 
+  /** A step of a command asks for its own value, and does not search the tour. */
+  get placeholder(): string {
+    return this.machine.step?.title ?? 'Search cafes, cities, notes…';
+  }
+
   slash = modifier(() => {
     const onKey = (event: KeyboardEvent) => {
       const typing = (event.target as Element | null)?.closest?.(
@@ -36,7 +41,7 @@ export default class SitePalette extends Component {
       <CommandPalette
         @palette={{this.machine}}
         @label="Search the tour and run commands"
-        @placeholder="Search cafes, cities, notes…"
+        @placeholder={{this.placeholder}}
       />
     </div>
   </template>

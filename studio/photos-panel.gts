@@ -23,7 +23,7 @@ interface Signature {
 /** Why the studio refuses this file, or null. */
 export function photoProblem(file: File): string | null {
   if (!PHOTO_TYPES.includes(file.type))
-    return `${file.name}: give a JPEG, PNG, WebP or AVIF photo.`;
+    return `${file.name}: use a JPEG, PNG, WebP or AVIF photo.`;
   if (file.size > PHOTO_MAX_BYTES)
     return `${file.name}: a photo can be ${PHOTO_MAX_BYTES / 1024 / 1024} MB at most.`;
   return null;

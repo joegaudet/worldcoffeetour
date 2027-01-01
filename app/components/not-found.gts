@@ -5,7 +5,10 @@ import { LinkTo } from '@ember/routing';
   {{pageTitle "Not found"}}
   <div class="page-card empty">
     <h1 class="display">This page is not on the tour.</h1>
-    <p class="muted">Press <kbd>⌘K</kbd> to search, or go back to the globe.</p>
+    <p class="muted"><span class="for-mouse">Press <kbd>⌘K</kbd></span><span
+        class="for-touch"
+      >Use the search at the top</span>
+      to find a cafe, or go back to the globe.</p>
     <LinkTo @route="index" class="btn">Back to the tour</LinkTo>
   </div>
 </template>

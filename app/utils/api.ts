@@ -8,6 +8,12 @@ export interface ApiAnswer<T> {
   data: T | null;
 }
 
+/** The words for an answer that has no words of its own. */
+export const serverError = (status: number) =>
+  status === 0
+    ? 'No connection. Try again.'
+    : `Something broke on the server (${status}). Try again.`;
+
 export async function api<T>(
   store: Store,
   url: string,

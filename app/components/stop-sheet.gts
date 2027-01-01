@@ -10,7 +10,7 @@ import type StageService from 'worldcoffeetour/services/stage';
 import type SearchService from 'worldcoffeetour/services/search';
 import type TourService from 'worldcoffeetour/services/tour';
 import type { Stop } from 'worldcoffeetour/utils/tour';
-import { stampDate, STACKED } from 'worldcoffeetour/utils/format';
+import { cupsOf, stampDate, STACKED } from 'worldcoffeetour/utils/format';
 import { htmlSafe } from '@ember/template';
 import Crema from './crema';
 import StopComments from './stop-comments';
@@ -61,6 +61,16 @@ export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
     return () => document.body.classList.remove('has-sheet');
   });
 
+  get hasMedia(): boolean {
+    const { photos, videos } = this.args.stop;
+    return photos.length > 0 || Boolean(videos?.length);
+  }
+
+  altOf = (index: number) => {
+    const { title, photos } = this.args.stop;
+    return `${title}, photo ${index + 1} of ${photos.length}`;
+  };
+
   get trip() {
     return (
       this.tour.tour.trips.find((t) => t.id === this.args.stop.tripId) ?? null
@@ -78,11 +88,11 @@ export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
       <div class="sheet-inner">
         <LinkTo @route="index" @query={{hash at=@stop.slug}} class="btn small">←
           Back to the globe</LinkTo>
-        {{#if @stop.photos.length}}
-          <div class="sheet-photos" aria-label="Photos">
-            {{#each @stop.photos as |src|}}<img
+        {{#if this.hasMedia}}
+          <div class="sheet-photos" role="group" aria-label="Photos">
+            {{#each @stop.photos as |src i|}}<img
                 src={{src}}
-                alt=""
+                alt={{this.altOf i}}
                 loading="lazy"
                 decoding="async"
               />{{/each}}
@@ -105,7 +115,7 @@ export default class StopSheet extends Component<{ Args: { stop: Stop } }> {
         {{#if @stop.rating}}<p class="sheet-rating"><Crema
               @rating={{@stop.rating}}
             />
-            <span class="mono">{{@stop.rating}} cups</span></p>{{/if}}
+            <span class="mono">{{cupsOf @stop.rating}}</span></p>{{/if}}
         {{#if @stop.storyHtml}}
           {{! HTML from server/data.ts: micromark escapes raw HTML and unsafe links. }}
           <div class="sheet-story sheet-story-long">{{trustedHtml

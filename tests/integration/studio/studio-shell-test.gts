@@ -89,7 +89,7 @@ module('Integration | Studio | shell', function (hooks) {
       'Cafes',
       'Comments 3',
       'Users',
-      'The tour',
+      'View the site',
     ]);
     assert.strictEqual(await shell.page(), 'The page');
   });
@@ -182,7 +182,7 @@ module('Integration | Studio | shell', function (hooks) {
     assert.deepEqual(await shell.menuRows(), [
       'Users',
       'Check Instagram',
-      'The tour',
+      'View the site',
       'Password',
       'Passkeys',
       'Sign out',
@@ -287,7 +287,7 @@ module('Integration | Studio | shell', function (hooks) {
       'Comments 2',
       'Users',
       'Check Instagram',
-      'The tour',
+      'View the site',
       'Password',
       'Passkeys',
       'Sign out',
@@ -333,7 +333,7 @@ module('Integration | Studio | shell', function (hooks) {
     assert.deepEqual(await shell.openUserMenu(), [
       'Password',
       'Passkeys',
-      'The tour',
+      'View the site',
       'Sign out',
     ]);
     assert.strictEqual(await shell.signOutAction(), '/studio/logout');
@@ -346,7 +346,7 @@ module('Integration | Studio | shell', function (hooks) {
     );
     const shell = new StudioShellHarness(ember());
     await shell.groups.should.eql(['Content', 'Site']);
-    await shell.links.should.eql(['Comments 2', 'The tour']);
+    await shell.links.should.eql(['Comments 2', 'View the site']);
     await shell.user.should.equal('bo Moderator');
   });
 });

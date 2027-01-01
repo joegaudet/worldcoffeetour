@@ -4,6 +4,7 @@ import { on } from '@ember/modifier';
 import { LinkTo } from '@ember/routing';
 import type PaletteService from 'worldcoffeetour/services/palette';
 import type ThemeService from 'worldcoffeetour/services/theme';
+import Glyph from './glyph';
 import PassportStamp from './passport-stamp';
 import SiteMenu from './site-menu';
 
@@ -30,11 +31,12 @@ export default class SiteHeader extends Component {
       <button
         class="search-btn"
         type="button"
-        aria-label="Search, or press Command K"
+        aria-label="Search"
+        aria-keyshortcuts="Meta+K Control+K"
         {{on "click" this.open}}
       >
-        <span aria-hidden="true">⌕</span><span class="search-label">Search
-          cafes, cities…</span><kbd>⌘K</kbd>
+        <Glyph @name="search" /><span class="search-label">Search cafes, cities…</span><kbd
+        >⌘K</kbd>
       </button>
       <nav class="site-nav" aria-label="Main"><LinkTo
           @route="index"
@@ -44,10 +46,10 @@ export default class SiteHeader extends Component {
         type="button"
         aria-label={{this.themeLabel}}
         {{on "click" this.toggle}}
-      ><span class="sun" aria-hidden="true">☀</span><span
+      ><Glyph @name="sun" class="sun" /><Glyph
+          @name="moon"
           class="moon"
-          aria-hidden="true"
-        >☾</span></button>
+        /></button>
       <SiteMenu />
     </header>
   </template>

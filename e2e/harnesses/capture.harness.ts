@@ -31,12 +31,16 @@ export const CaptureHarness = host(
 
     /** Whether the ball of the microphone shows in the page. */
     async ballShows(): Promise<boolean> {
-      return this.#q(role('button', { name: /^(Talk|Stop)$/ })).isVisible();
+      return this.#q(
+        role('button', { name: /^(Start a|Stop the) recording$/ }),
+      ).isVisible();
     }
 
     /** A press on the ball: it starts a take, or stops it. */
     async pressBall(): Promise<void> {
-      await this.#q(role('button', { name: /^(Talk|Stop)$/ })).click();
+      await this.#q(
+        role('button', { name: /^(Start a|Stop the) recording$/ }),
+      ).click();
     }
 
     /** Whether a take records: the page says "Listening". */

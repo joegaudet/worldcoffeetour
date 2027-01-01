@@ -75,11 +75,11 @@ module('Integration | Studio | comments page', function (hooks) {
     );
     const page = new StudioCommentsHarness(ember());
     await page.act('Approve', 'Ana');
-    assert.strictEqual(await page.status(), 'The comment of Ana is approved.');
+    assert.strictEqual(await page.status(), 'Approved the comment from Ana.');
     await page.openTab(/Approved/);
     await page.act('Remove', 'Bo');
     assert.deepEqual(calls, ['c1 approved', 'c2 removed']);
-    assert.strictEqual(await page.status(), 'The comment of Bo is removed.');
+    assert.strictEqual(await page.status(), 'Removed the comment from Bo.');
   });
 
   test('an empty list says so', async function (assert) {
@@ -97,7 +97,7 @@ module('Integration | Studio | comments page', function (hooks) {
     const page = new StudioCommentsHarness(ember());
     assert.strictEqual(
       await page.empty(),
-      'No comment waits for review. New comments from readers show here.',
+      'Nothing to review. New comments from readers show here.',
     );
   });
 });

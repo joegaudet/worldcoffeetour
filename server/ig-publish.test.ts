@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { eligible, igStep, NO_IG, type IgCall } from './ig-publish';
+import {
+  CALL_LIMIT_MS,
+  composioCall,
+  eligible,
+  igStep,
+  NO_IG,
+  type IgCall,
+} from './ig-publish';
+import { PUBLISH_CLAIM_MS } from './posts-store';
 
 const jpg = (n: number) => ({
   url: `https://b/p/${n}.jpg`,
@@ -43,6 +51,25 @@ async function run(
   return ig;
 }
 
+describe('composioCall', () => {
+  it('gives each call a time limit, so a claim of a publish outlives its step', async () => {
+    let signal: AbortSignal | null | undefined;
+    const call = composioCall({
+      apiKey: 'k',
+      userId: 'u',
+      accountId: 'a',
+      http: (_, init) => {
+        signal = init?.signal;
+        return Promise.resolve(Response.json({ successful: true, data: {} }));
+      },
+    });
+    await call('INSTAGRAM_GET_POST_STATUS', {});
+    expect(signal).toBeInstanceOf(AbortSignal);
+    // The longest step makes the 10 items, one after the other.
+    expect(10 * CALL_LIMIT_MS).toBeLessThan(PUBLISH_CLAIM_MS);
+  });
+});
+
 describe('eligible', () => {
   it('takes JPEG photos and MP4 clips, at most 10', () => {
     const items = [
@@ -54,6 +81,15 @@ describe('eligible', () => {
     const ok = eligible(items);
     expect(ok).toHaveLength(10);
     expect(ok.every((m) => m.media_type === 'image/jpeg')).toBe(true);
+  });
+
+  it('knows a JPEG with no type by its name, also in a signed address', () => {
+    const signed = {
+      url: 'https://b/p/1.JPG?X-Amz-Signature=abc',
+      media_type: null,
+    };
+    const other = { url: 'https://b/p/1.png?name=1.jpg', media_type: null };
+    expect(eligible([signed, other])).toEqual([signed]);
   });
 });
 
@@ -165,6 +201,86 @@ describe('igStep', () => {
         deps(f.call),
       ),
     ).rejects.toMatchObject({ ig: { children: [], container: null } });
+  });
+
+  it.each([
+    ['the parent', { children: ['c1', 'c2'], container: 'c3' }],
+    ['an item', { children: ['c1', 'c2'], container: null }],
+  ])(
+    'makes the containers again when %s expired (24 hours), with no error',
+    async (_, kept) => {
+      const f = fake((id) =>
+        id === 'c3' || id === 'c2' ? 'EXPIRED' : 'FINISHED',
+      );
+      const step = await igStep(
+        { caption: 'x', media: [jpg(1), jpg(2)] },
+        { ...start, ...kept },
+        deps(f.call),
+      );
+      expect(step).toEqual({ ig: start, waiting: true });
+    },
+  );
+
+  describe('a container that is on Instagram already (the answer of the publish was lost)', () => {
+    const kept = { ...start, children: ['c1', 'c2'], container: 'c3' };
+    const published =
+      (captions: string[], log: string[] = []): IgCall =>
+      (tool) => {
+        log.push(tool);
+        return Promise.resolve(
+          tool === 'INSTAGRAM_GET_POST_STATUS'
+            ? { status_code: 'PUBLISHED' }
+            : {
+                data: captions.map((caption, i) => ({
+                  id: `m${i}`,
+                  caption,
+                  permalink: `https://www.instagram.com/p/m${i}/`,
+                  timestamp: '2026-12-08T10:00:00+0000',
+                })),
+              },
+        );
+      };
+
+    it('finds the media by its caption, and does not post again', async () => {
+      const log: string[] = [];
+      const step = await igStep(
+        { caption: 'Good\n#worldcoffeetour ', media: [jpg(1), jpg(2)] },
+        kept,
+        deps(published(['A dog', 'Good #worldcoffeetour'], log)),
+      );
+      expect(step.ig).toMatchObject({
+        media: 'm1',
+        permalink: 'https://www.instagram.com/p/m1/',
+        timestamp: '2026-12-08T10:00:00+0000',
+      });
+      expect(log).toEqual([
+        'INSTAGRAM_GET_POST_STATUS',
+        'INSTAGRAM_GET_IG_USER_MEDIA',
+      ]);
+    });
+
+    it('says what to do when no media has the caption, and keeps the container', async () => {
+      await expect(
+        igStep(
+          { caption: 'New words', media: [jpg(1), jpg(2)] },
+          kept,
+          deps(published(['Old words'])),
+        ),
+      ).rejects.toMatchObject({
+        message: expect.stringContaining('Put the caption back') as string,
+        ig: kept,
+      });
+    });
+  });
+
+  it('keeps an old container when its state cannot be read: it can be on Instagram', async () => {
+    const kept = { ...start, children: ['c1'], container: 'c3', made: 'old' };
+    const step = await igStep(
+      { caption: 'x', media: [jpg(1)], version: 'new' },
+      kept,
+      deps(() => Promise.resolve({})),
+    );
+    expect(step).toEqual({ ig: kept, waiting: true });
   });
 
   it('refuses a post with nothing that Instagram takes', async () => {

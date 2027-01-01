@@ -3,7 +3,7 @@ import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import type RouterService from '@ember/routing/router-service';
 import type StudioCaptureService from 'worldcoffeetour/services/studio-capture';
-import { api } from 'worldcoffeetour/utils/api';
+import { api, serverError } from 'worldcoffeetour/utils/api';
 import type { StatusFilter, StudioPostList } from '../../../studio/types';
 import type StudioInstagramService from 'worldcoffeetour/services/studio-instagram';
 import type StudioListsService from 'worldcoffeetour/services/studio-lists';
@@ -75,7 +75,7 @@ export default class StudioIndexRoute extends Route {
         if (status !== 200)
           return {
             ok: false,
-            message: data?.error ?? `The server answered ${status}.`,
+            message: data?.error ?? serverError(status),
           };
         this.studioLists.clear();
         void this.refresh();
@@ -97,7 +97,7 @@ export default class StudioIndexRoute extends Route {
         if (status !== 200 || !data?.deleted)
           return {
             ok: false,
-            message: data?.error ?? `The server answered ${status}.`,
+            message: data?.error ?? serverError(status),
           };
         this.studioLists.clear();
         void this.refresh();

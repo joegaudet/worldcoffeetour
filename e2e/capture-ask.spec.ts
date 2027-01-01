@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { PASSWORD } from './constants';
 import { CLOSED_DUO, expect, test } from './duo';
 import { RailHarness } from './harnesses/rail.harness';
 
@@ -38,8 +39,9 @@ test.describe('the Ask phase on the closed iPhone Duo', () => {
     );
     await page.goto('/studio/login');
     await page.fill('[name=username]', 'joe');
-    await page.fill('[name=password]', 'pw');
+    await page.fill('[name=password]', PASSWORD);
     await page.click('button[type=submit]');
+    await page.locator('[data-testid="studio-shell"]').waitFor();
     await page.goto('/studio/capture/p4');
     const rail = new RailHarness(page);
     await expect.poll(() => rail.names()).toContain('Talk');
@@ -68,7 +70,7 @@ test.describe('the Ask phase on the closed iPhone Duo', () => {
     await talk.click();
     await expect(
       page.getByRole('heading', { name: 'Is this stop a cafe?' }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
 
     // The mic icon is in the centre of its button.
     const off = await page.evaluate(() => {

@@ -307,7 +307,7 @@ export default class StudioShell extends Component<Signature> {
                                 {{#if count}}
                                   <span
                                     class="studio-nav-count"
-                                    aria-label="{{count}} wait for review"
+                                    aria-label="{{count}} to review"
                                   >{{count}}</span>
                                 {{/if}}
                               {{/let}}
@@ -353,7 +353,7 @@ export default class StudioShell extends Component<Signature> {
                           data-testid="studio-menu-row"
                         >
                           <Icon @icon={{Globe}} />
-                          <span>The tour</span>
+                          <span>View the site</span>
                         </s.MenuButton>
                       </s.MenuItem>
                     </s.Menu>
@@ -447,7 +447,7 @@ export default class StudioShell extends Component<Signature> {
                               {{#if count}}
                                 <span
                                   class="studio-nav-count"
-                                  aria-label="{{count}} wait for review"
+                                  aria-label="{{count}} to review"
                                 >{{count}}</span>
                               {{/if}}
                             {{/let}}
@@ -494,10 +494,10 @@ export default class StudioShell extends Component<Signature> {
                           href="/"
                           target="_blank"
                           rel="noopener noreferrer"
-                          @tooltip="The tour"
+                          @tooltip="View the site"
                         >
                           <Icon @icon={{Globe}} />
-                          <span>The tour</span>
+                          <span>View the site</span>
                         </s.MenuButton>
                       </s.MenuItem>
                     </s.Menu>
@@ -543,7 +543,7 @@ export default class StudioShell extends Component<Signature> {
                           <Icon @icon={{KeyRound}} />Passkeys
                         </m.Item>
                         <m.Item @onSelect={{fn this.go "/"}}>
-                          <Icon @icon={{Globe}} />The tour
+                          <Icon @icon={{Globe}} />View the site
                         </m.Item>
                         <m.Separator />
                         <m.Item @onSelect={{this.signOut}}>

@@ -14,6 +14,7 @@ import PostActions from './post-actions';
 import { Camera, Plus } from './icons';
 import { LatticeGrid } from '@ember-lattice/ember';
 import type { StatusFilter, StudioPost, StudioPostList } from './types';
+import { cupsOf } from '../app/utils/format';
 
 interface Signature {
   Args: {
@@ -167,12 +168,11 @@ export default class PostsPage extends Component<Signature> {
         meta: [
           placeOf(post),
           post.visited,
-          post.rating
-            ? `${post.rating} ${post.rating === '1' ? 'cup' : 'cups'}`
-            : null,
+          post.rating ? cupsOf(post.rating).replace(' ', '\u00a0') : null,
         ]
           .filter(Boolean)
-          .join(' · '),
+          // A line break is after the dot, and not between a number and its word.
+          .join('\u00a0· '),
         // One line for a post that is not published: its status, and what it still needs.
         line:
           post.status === 'published'

@@ -7,6 +7,8 @@ import { waitForPromise } from '@ember/test-waiters';
 import { service } from '@ember/service';
 import type Store from 'worldcoffeetour/services/store';
 import { api } from 'worldcoffeetour/utils/api';
+import { countOf } from 'worldcoffeetour/utils/format';
+import Glyph from './glyph';
 
 interface Comment {
   id: string;
@@ -22,6 +24,7 @@ interface Signature {
 
 const MAX = 1000;
 const draftKey = (slug: string) => `wct-draft-${slug}`;
+const isEmpty = (comments: Comment[]) => comments.length === 0;
 const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
 const ago = (iso: string) => {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -50,22 +53,33 @@ export default class StopComments extends Component<Signature> {
   @tracked body = '';
   @tracked errors: { name?: string; body?: string; form?: string } = {};
   @tracked posting = false;
+  @tracked failed = false;
 
-  load = modifier(() => {
+  /** Runs again for each stop: the page of a stop can change to a different stop. */
+  load = modifier((_section: Element, [slug]: [string]) => {
     const draft = JSON.parse(
-      sessionStorage.getItem(draftKey(this.args.stop.slug)) ?? '{}',
-    ) as { name?: string; body?: string };
+      sessionStorage.getItem(draftKey(slug)) ?? '{}',
+    ) as {
+      name?: string;
+      body?: string;
+    };
+    this.comments = [];
+    this.mine = [];
+    this.errors = {};
+    this.failed = false;
     this.name = draft.name ?? '';
     this.body = draft.body ?? '';
-    void waitForPromise(this.fetchComments());
+    void waitForPromise(this.fetchComments(slug));
   });
 
-  async fetchComments() {
+  async fetchComments(slug: string) {
     const { data } = await api<{ comments: Comment[] }>(
       this.store,
-      `/api/comments/${encodeURIComponent(this.args.stop.slug)}`,
+      `/api/comments/${encodeURIComponent(slug)}`,
     );
-    if (data?.comments) this.comments = data.comments;
+    if (slug !== this.args.stop.slug) return;
+    this.failed = !data?.comments;
+    this.comments = data?.comments ?? [];
   }
 
   get all() {
@@ -154,14 +168,14 @@ export default class StopComments extends Component<Signature> {
       class="comments"
       id="comments"
       aria-labelledby="comments-h"
-      {{this.load}}
+      {{this.load @stop.slug}}
     >
       <header class="comments-head">
         <h2 class="display" id="comments-h">Comments
           <span
             class="comments-count"
             data-testid="comments-count"
-            aria-label="{{this.all.length}} comments"
+            aria-label={{countOf this.all.length "comment"}}
           >{{this.all.length}}</span></h2>
         <p class="muted">Been to {{@stop.title}}? Tell Joe what you had.</p>
       </header>
@@ -183,13 +197,16 @@ export default class StopComments extends Component<Signature> {
           </li>
         {{/each}}
       </ol>
-      {{#unless this.all.length}}
-        <div class="comments-empty"><span
+      {{#if this.failed}}
+        <p class="composer-error" role="alert">The comments did not load. Reload
+          the page to try again.</p>
+      {{else if (isEmpty this.all)}}
+        <div class="comments-empty"><Glyph
+            @name="cup"
             class="comments-empty-cup"
-            aria-hidden="true"
-          >☕</span><p><b>No comments yet.</b>
-            Be the first to add a note on this stop.</p></div>
-      {{/unless}}
+          /><p><b>No comments yet.</b>
+            Add the first one.</p></div>
+      {{/if}}
       <form
         class="composer"
         novalidate

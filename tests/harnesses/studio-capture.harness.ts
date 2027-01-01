@@ -33,7 +33,7 @@ export const StudioCaptureHarness = host(
       return Promise.resolve(railChosen());
     }
 
-    /** Presses a button of the rail: "Back", "Take photo", "Talk", "Stop", "Publish to both". */
+    /** Presses a button of the rail: "Back", "Take photo", "Talk", "Stop", "Publish to Instagram and the site". */
     async pressRail(name: string): Promise<void> {
       await pressRail(name);
     }
@@ -176,7 +176,9 @@ export const StudioCaptureHarness = host(
     }
 
     async cancelLater(): Promise<void> {
-      await this.#q(role('button', { name: 'Do not post later' })).click();
+      await this.#q(
+        role('button', { name: 'Cancel the scheduled post' }),
+      ).click();
     }
 
     async next(): Promise<void> {
@@ -199,13 +201,14 @@ export const StudioCaptureHarness = host(
       );
     }
 
-    /** Starts a voice take ("Talk"), or stops it ("Stop"). */
+    /** Starts a voice take. */
     async talk(): Promise<void> {
-      await this.#q(role('button', { name: 'Talk' })).click();
+      await this.#q(role('button', { name: 'Start a recording' })).click();
     }
 
+    /** Stops the voice take. */
     async stopTalking(): Promise<void> {
-      await this.#q(role('button', { name: 'Stop' })).click();
+      await this.#q(role('button', { name: 'Stop the recording' })).click();
     }
 
     /** Stops the countdown before the post. */
@@ -363,7 +366,7 @@ export const StudioCaptureHarness = host(
     }
 
     async whatYouLiked(): Promise<void> {
-      await this.#q(role('button', { name: 'What you liked' })).click();
+      await this.#q(role('button', { name: 'See what you liked' })).click();
     }
 
     /** The likes of "What you liked": "text MARK · PHOTO". */
@@ -421,6 +424,18 @@ export const StudioCaptureHarness = host(
       await this.#q(role('button', { name: `Remove ${name}` })).click();
     }
 
+    /** Tries a failed upload again. */
+    async retryUpload(): Promise<void> {
+      await this.#q(role('button', { name: 'Retry' })).click();
+    }
+
+    /** Gives a failed upload up: "photo", "clip". */
+    async dropUpload(name: string): Promise<void> {
+      await this.#q(
+        role('button', { name: `Remove the failed ${name}` }),
+      ).click();
+    }
+
     async undo(): Promise<void> {
       await this.#q(role('button', { name: 'Undo' })).click();
     }
@@ -461,7 +476,7 @@ export const StudioCaptureHarness = host(
     }
 
     async reject(n: number): Promise<void> {
-      await this.#q(role('button', { name: `Reject edit ${n}` })).click();
+      await this.#q(role('button', { name: `Undo edit ${n}` })).click();
     }
 
     /** The failed checks and the tone notes. */
@@ -547,8 +562,13 @@ export const StudioCaptureHarness = host(
       await this.#q(role('textbox', { name: 'Caption' })).fill(text);
     }
 
+    /** Taps in the caption, and types nothing. */
+    async touchCaption(): Promise<void> {
+      await this.#q(role('textbox', { name: 'Caption' })).click();
+    }
+
     async saveText(): Promise<void> {
-      await this.#q(role('button', { name: 'Save the text' })).click();
+      await this.#q(role('button', { name: 'Save draft' })).click();
     }
 
     /** The buttons of the Post step's group, in order. */
@@ -567,11 +587,19 @@ export const StudioCaptureHarness = host(
     }
 
     async canPublish(): Promise<boolean> {
-      return this.#q(role('button', { name: 'Publish to both' })).isEnabled();
+      return this.#q(
+        role('button', { name: 'Publish to Instagram and the site' }),
+      ).isEnabled();
+    }
+
+    async canPostLater(): Promise<boolean> {
+      return this.#q(role('button', { name: 'Post later' })).isEnabled();
     }
 
     async publish(): Promise<void> {
-      await this.#q(role('button', { name: 'Publish to both' })).click();
+      await this.#q(
+        role('button', { name: 'Publish to Instagram and the site' }),
+      ).click();
     }
 
     async status(): Promise<string> {

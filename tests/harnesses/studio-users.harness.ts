@@ -37,8 +37,15 @@ export const StudioUsersHarness = host(
       ).selectOption(value);
     }
 
-    async remove(username: string): Promise<void> {
+    /** Presses Remove, which asks first. */
+    async askToRemove(username: string): Promise<void> {
       await this.#q(role('button', { name: `Remove ${username}` })).click();
+    }
+
+    async confirmRemove(username: string): Promise<void> {
+      await this.#q(
+        role('button', { name: `Remove ${username} for good` }),
+      ).click();
     }
 
     /** Fills the form of a new user and sends it. */
@@ -53,7 +60,7 @@ export const StudioUsersHarness = host(
         user.username,
       );
       if (user.name)
-        await this.#q(role('textbox', { name: 'Name' }), form).fill(user.name);
+        await this.#q(role('textbox', { name: /^Name/ }), form).fill(user.name);
       await this.#q(role('combobox', { name: 'Role' }), form).selectOption(
         user.role,
       );

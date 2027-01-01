@@ -13,6 +13,7 @@ const NONE: TellFacts = {
   answered: false,
   last: false,
   replies: 0,
+  running: false,
   versions: 0,
 };
 
@@ -93,7 +94,10 @@ module('Unit | Studio | tell phases', function () {
     tell.request();
     await new Promise((done) => setTimeout(done, 40));
     assert.true(tell.matches(AskView.Failed));
-    assert.strictEqual(tell.problem, 'Claude did not answer.');
+    assert.strictEqual(
+      tell.problem,
+      'Claude did not answer. Try again, or skip to the caption.',
+    );
     tell.retry();
     assert.true(tell.matches(AskView.Waiting));
     assert.strictEqual(tell.problem, '');
@@ -163,6 +167,21 @@ module('Unit | Studio | tell phases', function () {
     tell.heard();
     assert.true(tell.matches(AskView.Question));
     assert.false(tell.thinking);
+    tell.stop();
+  });
+
+  test('the end of the turn that asked the question is not a reply to a fast answer', function (assert) {
+    const { tell, now } = started({ questions: 1, running: true });
+    tell.go('ask');
+    tell.heard();
+    tell.answer();
+    now.replies = 1;
+    now.running = false;
+    tell.heard();
+    assert.true(tell.matches(AskView.Thinking));
+    now.replies = 2;
+    tell.heard();
+    assert.true(tell.matches(AskView.Question));
     tell.stop();
   });
 

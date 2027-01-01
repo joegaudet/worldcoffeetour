@@ -33,7 +33,7 @@ module('Integration | Studio | account page', function (hooks) {
     await page.status.should.equal('The current password is not correct.');
     await page.changePassword('right', 'a new long password');
     await page.status.should.equal(
-      'The password is changed. Your other sessions ended.',
+      'Password changed. Your other devices are signed out.',
     );
     assert.deepEqual(calls, [
       'wrong -> a new long password',

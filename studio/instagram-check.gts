@@ -22,9 +22,9 @@ export function syncMessage(answer: SyncAnswer): string {
       .map((a) => a.title)
       .join(', ')}.`,
     ...(failed.length
-      ? [`${plural(failed.length, 'photo', 'photos')} did not copy.`]
+      ? [`${plural(failed.length, 'photo', 'photos')} failed to copy.`]
       : []),
-    ...(more ? ['More posts wait: check again.'] : []),
+    ...(more ? ['There are more posts. Check again.'] : []),
   ].join(' ');
 }
 
